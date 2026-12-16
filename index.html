@@ -495,7 +495,8 @@ function sparkData(id){
  const h=histories[id],a=map[id],period=Number($('period').value||60);let pts=h.points.slice();
  if(a.type==='perp'){
   const obs=h.observed.filter(q=>q.t>=Date.now()-period*60000);
-  if(period===1&&obs.length>=2){const first=obs[0].t;pts=pts.filter(q=>q.t<first).concat(obs);}
+  // Up to 15 minutes, the page's own per-second prices replace the candle points for the time they cover.
+  if(period<=15&&obs.length>=2){const first=obs[0].t;pts=pts.filter(q=>q.t<first).concat(obs);}
   else if(obs.length){const latest=obs[obs.length-1],last=pts[pts.length-1];if(!last||latest.t>last.t)pts.push(latest);else if(latest.t===last.t)pts[pts.length-1]=latest;}
   if(!pts.length)pts=obs;
  }else if(pts.length<2)pts=h.observed.slice();
@@ -697,7 +698,10 @@ async function binanceHistory(id,attempt=0){
  try{const data=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(sym)+'&interval='+interval+'&limit='+limit,6000);
   if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
   if(!Array.isArray(data)||data.length<2)throw Error('历史格式错误');
-  histories[id].error='';setHistory(id,data.map(x=>({t:Number(x[0]),p:Number(x[4])})),'币安 '+interval+' 永续成交K线');
+  // 1-minute candles (periods up to 1 hour) are drawn as open → low/high → high/low → close inside each minute,
+  // four points per candle instead of one, so short periods aren't a handful of straight segments.
+  const pts=interval==='1m'?data.flatMap(x=>{const t=Number(x[0]),o=Number(x[1]),h=Number(x[2]),l=Number(x[3]),c=Number(x[4]),up=c>=o;return [{t,p:o},{t:t+20000,p:up?l:h},{t:t+40000,p:up?h:l},{t:t+59000,p:c}];}).filter(q=>q.t<=Date.now()):data.map(x=>({t:Number(x[0]),p:Number(x[4])}));
+  histories[id].error='';setHistory(id,pts,'币安 '+interval+' 永续成交K线');
  }catch(e){
   if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
   if(attempt<3){setTimeout(()=>binanceHistory(id,attempt+1),[800,2000,5000][attempt]);return;}
