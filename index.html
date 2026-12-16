@@ -25,7 +25,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .tile{-webkit-user-select:none}
 }
 /* ===== Page shell & toolbar ===== */
-.app{height:100dvh;min-height:0;max-width:2440px;margin:auto;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
+.app{height:100dvh;min-height:0;max-width:2440px;margin:auto;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) 7px max(9px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
 .compact-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto;min-height:40px}
 .brand::before{content:"";display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:2px;background:var(--accent);vertical-align:middle;transform:translateY(-2px)}
 .brand{margin-right:0;padding-left:4px;font-size:22px;font-weight:700;letter-spacing:.5px;color:#f2f2f2;white-space:nowrap;user-select:none}
@@ -274,12 +274,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 }
 @media(min-width:700px){
  .app.split-open{height:100dvh;min-height:0}
- .market-layout.with-liq>.market-liq{width:var(--liq-width,clamp(230px,21vw,400px));align-self:stretch}
+ .market-layout.with-liq>.market-liq{width:clamp(230px,21.5%,400px);flex:none;align-self:stretch}
  .market-layout.with-liq .liq-head{flex-wrap:nowrap;gap:4px}
  .market-layout.with-liq .liq-head h4{min-width:0;overflow:hidden;text-overflow:ellipsis}
  .market-layout.with-liq .liq-head h4{font-size:14px;white-space:nowrap}
  .market-layout.with-liq .liq-head button{padding:4px;font-size:10px}
- .market-layout.with-liq .ml-cols,.market-layout.with-liq .ml-rows .liq-row{grid-template-columns:minmax(0,1fr) auto 58px;column-gap:8px}
+ .market-layout.with-liq .ml-cols,.market-layout.with-liq .ml-rows .liq-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px;column-gap:6px}
+ .market-layout.with-liq .ml-cols>span:nth-child(2),.market-layout.with-liq .ml-rows .liq-row>span:nth-child(2){text-align:center}
  .market-layout.with-liq .ml-cols{font-size:11px;padding:0 6px 0 9px}
  .market-layout.with-liq .ml-rows .liq-row{height:44px;min-height:44px;padding:0 6px;align-items:center;font-size:12px}
  .market-layout.with-liq .ml-rows .ml-sym{font-size:14px;font-weight:600;color:#ececec}
@@ -1243,19 +1244,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!perpW
 window.addEventListener('online',()=>{restartPerps();checkPerpREST(true);});
 for(const type of ['pointerdown','touchend','keydown'])document.addEventListener(type,()=>{if(ML.sound&&!mlAudioRunning())mlUnlockNow();},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ML.sound)mlAudioReady();});
-// The liquidation sidebar has a fixed share of the board (≈21.5%, 230–400 px); the quote grid gets the rest.
+// The liquidation sidebar's width is pure CSS (21.5% of the board, 230–400 px), so it can't get stuck at a value
+// measured mid-transition (iPad app switching fires resizes at intermediate sizes). This only sets the column count.
 // With it the grid keeps 4 columns on a 1920px screen at 175% scaling.
 const marketSplitLayout=document.querySelector('.market-layout');
 const SPLIT_DEFAULT=.215;
 function applyMarketSplit(){
  if(!marketSplitLayout.classList.contains('with-liq')||innerWidth<700)return;
  const w=marketSplitLayout.clientWidth;if(!w)return;
- const width=Math.round(Math.max(Math.min(230,w*.38),Math.min(400,w-208,w*SPLIT_DEFAULT)));
- marketSplitLayout.style.setProperty('--liq-width',width+'px');
  const boardWidth=$('grid').clientWidth;const cols=Math.max(1,Math.min(4,Math.floor((boardWidth+7)/175)));
  $('grid').style.setProperty('--split-cols',cols);scheduleRefit();
 }
-window.addEventListener('resize',applyMarketSplit);document.addEventListener('fullscreenchange',applyMarketSplit);
+window.addEventListener('resize',applyMarketSplit);window.addEventListener('pageshow',applyMarketSplit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(applyMarketSplit,300);});document.addEventListener('fullscreenchange',applyMarketSplit);
 mlToggle(true); // the market-wide liquidation sidebar is always shown
 if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=new ResizeObserver(()=>{const w=$('grid').clientWidth;if(w===lastBoardWidth)return;lastBoardWidth=w;if(marketSplitLayout.classList.contains('with-liq')&&innerWidth>=700){$('grid').style.setProperty('--split-cols',Math.max(1,Math.min(4,Math.floor((w+7)/175))));}scheduleRefit();});boardResize.observe($('grid'));}
 </script>
