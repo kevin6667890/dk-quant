@@ -828,7 +828,7 @@ function attachDrag(){
 // Native real-time futures chart. Historical OHLCV is exchange data; latest trade only changes the live candle.
 let liveChart=null;
 const chartIntervals={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
-function destroyLiveChart(){const c=liveChart;liveChart=null;if(!c)return;clearTimeout(c.dataTimer);stopDerivatives(c);c.abort?.abort();c.resize?.disconnect();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}}
+function destroyLiveChart(){const c=liveChart;liveChart=null;if(!c)return;clearTimeout(c.dataTimer);stopDerivatives(c);c.abort?.abort();c.resize?.disconnect();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);if(c.ws){c.ws.onclose=null;c.ws.close();}}
 function openLiveChart(id){
  destroyLiveChart();const a=map[id],host=$('tv-chart-host');$('chart-name').textContent=a.name+' · 实时K线';$('chart-symbol').textContent=a.binance;$('chart-modal').classList.add('visible');$('chart-modal').setAttribute('aria-hidden','false');document.body.classList.add('modal-open');
  // Price, indicator row (with the interval picker) and chart share the left column, so the order book
@@ -885,20 +885,28 @@ function indicators(bars){const p=bars.map(b=>b.c),r=Array(p.length).fill(null),
  if(i>=27){const rr=r.slice(i-13,i+1),lo=Math.min(...rr),hi=Math.max(...rr);raw[i]=hi===lo?null:100*(r[i]-lo)/(hi-lo);}k[i]=mean(raw,i,3);d[i]=mean(k,i,3);
  const b=bars[i],utcDay=Math.floor(b.t/86400000);if(utcDay!==cvdDay){cvdDay=utcDay;net=0;}if(Number.isFinite(b.q)&&Number.isFinite(b.bq)&&b.q>=b.bq&&b.bq>=0){if(!valid)net=0;valid=true;net+=2*b.bq-b.q;cvd[i]=net;}else valid=false;
  }return {ma20,ma60,ma200,upper,lower,mid,k,d,cvd};}
+// Indicators are computed over all candles only when the history changes (load, new candle). While the newest
+// candle is still forming, only its own values are recomputed, from a 260-candle tail (enough for MA200/RSI).
+function indicatorsCached(c){const b=c.bars,n=b.length,key=n+'|'+b[0]?.t+'|'+b[n-2]?.t+'|'+b[n-2]?.c;
+ if(c.indKey!==key||!c.indCache||n<3){c.indKey=key;return c.indCache=indicators(b);}
+ const ind=c.indCache,i=n-1,tail=Math.min(n,260),t=indicators(b.slice(n-tail));
+ for(const k of ['ma20','ma60','ma200','upper','lower','mid','k','d'])ind[k][i]=t[k][tail-1];
+ const last=b[i],prev=b[i-1],sameDay=Math.floor(prev.t/86400000)===Math.floor(last.t/86400000),base=sameDay&&ind.cvd[i-1]!=null?ind.cvd[i-1]:0;
+ ind.cvd[i]=Number.isFinite(last.q)&&Number.isFinite(last.bq)&&last.q>=last.bq&&last.bq>=0?base+2*last.bq-last.q:null;return ind;}
 const compactFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 const compactNum=n=>Number.isFinite(n)?compactFormat.format(n):'—';
 const usdFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
 function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
  const side=c.host.querySelector('.lc-side');side.innerHTML='<section><h4>订单簿 · 买卖各3档 <span class="lc-note lc-bookstatus" data-bookstatus>连接中</span></h4><div class="lc-bookrow lc-note"><span>价格 USDT</span><span>挂单数量</span></div><div class="lc-bookscroll"><div data-asks></div><div data-spread class="lc-note">—</div><div data-bids></div></div></section><section><h4>最新成交 · 币安逐笔 <span class="lc-note" data-taperate>约1秒延迟</span></h4><div class="lc-taperow lc-tapehead"><span>时间</span><span>价格</span><span>金额</span></div><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
- // Grouped levels need depth far beyond the top 20, so take a 1000-level snapshot every 1.5 s.
- async function pollBook(){if(liveChart!==c)return;const began=Date.now();try{const r=await binanceFetch('/fapi/v1/depth?symbol='+encodeURIComponent(c.sym)+'&limit=1000',3000);if(liveChart===c&&Array.isArray(r.bids)&&Array.isArray(r.asks))c.book={b:r.bids,a:r.asks,at:Date.now()};}catch{}if(liveChart===c)c.extraTimers.push(setTimeout(pollBook,Math.max(300,1500-(Date.now()-began))));}
+ // Grouped levels need depth far beyond the top 20, so take a 1000-level snapshot every 3 s.
+ async function pollBook(){if(liveChart!==c)return;const began=Date.now();try{const r=await binanceFetch('/fapi/v1/depth?symbol='+encodeURIComponent(c.sym)+'&limit=1000',3000);if(liveChart===c&&Array.isArray(r.bids)&&Array.isArray(r.asks))c.book={b:r.bids,a:r.asks,at:Date.now()};}catch{}if(liveChart===c)c.extraTimers.push(setTimeout(pollBook,Math.max(300,3000-(Date.now()-began))));}
  pollBook();
  async function pollOI(){if(liveChart!==c)return;try{const r=await binanceFetch('/futures/data/openInterestHist?symbol='+encodeURIComponent(c.sym)+'&period=5m&limit=500',6000);if(liveChart===c&&Array.isArray(r)){c.oi=r.map(x=>({t:+x.timestamp,v:+x.sumOpenInterest})).filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.v)).sort((a,b)=>a.t-b.t);queueLive(c);}}catch{}}
  pollOI();c.oiTimer=setInterval(pollOI,30000);c.panelTimer=setInterval(()=>paintDerivatives(c),200);startTape(c);}
 // Tape = every individual fill, like a stock time & sales. Binance futures only streams aggregated trades,
 // so poll REST /fapi/v1/trades about once a second and replay each fill at its own exchange time with a
 // fixed lag a bit longer than one poll. Rows then arrive one by one in real order, about 1 s late.
-const TAPE_POLL_MS=1000,TAPE_KEEP=200;
+const TAPE_POLL_MS=500,TAPE_KEEP=200;
 function startTape(c){
  c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeTimes=[];
  async function poll(){
@@ -934,7 +942,9 @@ function startTape(c){
   if(added.length){if(c.tape.length>TAPE_KEEP)c.tape.length=TAPE_KEEP;c.tapeVersion+=added.length;paintTape(c,added);}
   while(c.tapeTimes.length&&c.tapeTimes[0]<now-5000)c.tapeTimes.shift();
   const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒延迟 · '+Math.round(c.tapeTimes.length/5)+' 笔/秒';if(rate.textContent!==text)rate.textContent=text;}
-  c.tapeFrame=requestAnimationFrame(drip);
+  // Frame-by-frame only while fills are due; otherwise sleep until the next one is (max 100 ms).
+  const next=c.tapeQueue[0],wait=next&&c.tapeLag!=null?next.t+c.tapeLag-Date.now():100;
+  if(wait<=16)c.tapeFrame=requestAnimationFrame(drip);else{c.tapeFrame=0;c.tapeTimer=setTimeout(drip,Math.min(100,wait-8));}
  }
  poll();c.tapeFrame=requestAnimationFrame(drip);
 }
@@ -986,12 +996,12 @@ function drawLiqMarks(g,liq,x,y,top,bottom){if(!liq.size)return;g.save();g.lineW
  const dot=(i,amt,pv,col)=>{if(!amt)return;const r=Math.min(14,3+Math.sqrt(amt/1e4)*1.4),yy=Math.max(top+r,Math.min(bottom-r,y(pv/amt)));g.beginPath();g.arc(x(i),yy,r,0,Math.PI*2);g.globalAlpha=.32;g.fillStyle=col;g.fill();g.globalAlpha=.95;g.strokeStyle=col;g.stroke();};
  for(const [i,v] of liq){dot(i,v.l,v.lp,'#1fb26f');dot(i,v.s,v.sp,'#f0485a');}g.restore();}
 function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const end=c.bars.length-c.offset,start=Math.max(0,end-c.count),arr=c.bars.slice(start,end);if(!arr.length)return;const last=c.bars.at(-1),price=c.latest?.p??last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const priceEl=c.host.querySelector('.lc-price');if(c.prevPrice!=null&&price!==c.prevPrice)priceEl.dataset.dir=price>c.prevPrice?'up':'down';c.prevPrice=price;const priceText=fmt(price);if(priceEl.textContent!==priceText)priceEl.textContent=priceText;
- const ind=indicators(c.bars),on=c.ind||{},axis=Math.min(w*.32,Math.max(75,fmt(price).length*8+14)),pw=w-axis,step=pw/Math.max(arr.length+2,10),x=i=>step*(i+.5),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=Math.min(100,Math.max(26,(h-25)*.13)),bottom=Math.max(35,h-25-panelH*panels.length-45),volTop=bottom+5,volBottom=bottom+40;
+ const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.32,Math.max(75,fmt(price).length*8+14)),pw=w-axis,step=pw/Math.max(arr.length+2,10),x=i=>step*(i+.5),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=Math.min(100,Math.max(26,(h-25)*.13)),bottom=Math.max(35,h-25-panelH*panels.length-45),volTop=bottom+5,volBottom=bottom+40;
  const hov=c.cross?Math.max(0,Math.min(arr.length-1,Math.floor(c.cross.x/step))):null,focus=hov==null?last:arr[hov],focusIndex=hov==null?c.bars.length-1:start+hov,before=c.bars[focusIndex-1];
  const barTime=t=>new Date(t).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
  const change=hov!=null&&before?'  涨跌 '+(focus.c>=before.c?'+':'')+((focus.c/before.c-1)*100).toFixed(2)+'%':'';
  const infoText=(hov!=null?barTime(focus.t)+'  ':'')+'开 '+fmt(focus.o)+'  高 '+fmt(focus.h)+'  低 '+fmt(focus.l)+'  收 '+fmt(focus.c)+change+'  量 '+compactNum(focus.v);
- const liq=liqMarks(c,arr),lq=hov!=null?liq.get(hov):null,infoLine=infoText+(lq?'  强平 多 '+mlMoney(lq.l)+' / 空 '+mlMoney(lq.s):'');
+ const lkey=ML.version+'|'+c.interval+'|'+arr[0]?.t+'|'+arr.length,liq=c.liqKey===lkey?c.liqCache:(c.liqKey=lkey,c.liqCache=liqMarks(c,arr)),lq=hov!=null?liq.get(hov):null,infoLine=infoText+(lq?'  强平 多 '+mlMoney(lq.l)+' / 空 '+mlMoney(lq.s):'');
  const infoEl=c.host.querySelector('.lc-info');if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
  const overlays=[];for(const k of ['ma20','ma60','ma200'])if(on[k])overlays.push([ind[k],indicatorDefs.find(x=>x[0]===k)[2]]);if(on.boll)overlays.push([ind.upper,'#aaaaaa'],[ind.lower,'#aaaaaa'],[ind.mid,'#7f7f7f']);let lo=Math.min(...arr.map(b=>b.l)),hi=Math.max(...arr.map(b=>b.h));for(const [v] of overlays)for(const p of v.slice(start,end))if(Number.isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p);}const pad=(hi-lo||Math.max(hi*.001,1e-12))*.08;lo-=pad;hi+=pad;const mid=(lo+hi)/2+(c.yPan||0),half=(hi-lo)/2/(c.yScale||1);lo=mid-half;hi=mid+half;c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;const y=p=>Math.max(top,Math.min(bottom,top+(hi-p)/(hi-lo)*(bottom-top)));g.font='10px system-ui';g.textBaseline='middle';g.lineWidth=1;
  function line(vals,col,yy){g.strokeStyle=col;g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
