@@ -305,6 +305,17 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-taperow.huge,.lc-bookrow span.flash{animation:none}
  .lc-bookrow i{transition:none}
 }
+
+/* Card v21: 24h % sits at the top right of the title row; the delta row is gone, its height goes to price and chart. */
+.market-layout.with-liq>.grid .delta-row{display:none}
+.top-pct{flex:none;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(13px,6.4cqw,19px);color:#9a9a9a}
+.top-pct.positive{color:var(--up)}.top-pct.negative{color:var(--down)}
+.market-layout.with-liq>.grid .tile-top{align-items:baseline}
+.market-layout.with-liq>.grid .name{font-size:clamp(17px,9.4cqw,30px)}
+.market-layout.with-liq>.grid .name small{font-size:.78em}
+.market-layout.with-liq>.grid .asset-label{min-width:0;flex:1 1 auto}
+.market-layout.with-liq>.grid .spark-head{justify-content:flex-start;gap:8px;font-size:clamp(11px,4.6cqw,13px)}
+.market-layout.with-liq>.grid .spark-head strong{font-size:1em}
 </style>
 </head>
 <body>
@@ -352,7 +363,7 @@ function schedulePaint(id){quoteFrame.add(id);if(!framePending){framePending=tru
 function buildCards(){
  for(const a of assets){finishCount(a.id);clearTimeout(state[a.id].flashTimer);state[a.id].flashTimer=null;state[a.id].shownValue=null;}
  $('grid').innerHTML=assets.map(a=>`<article class="tile neutral" draggable="true" data-id="${a.id}" id="tile-${a.id}">
-  <div class="tile-top"><div class="asset-label"><div class="name">${nameHTML(a.name)}</div></div><div class="tile-actions"></div></div>
+  <div class="tile-top"><div class="asset-label"><div class="name">${nameHTML(a.name)}</div></div><div class="tile-actions"></div><span class="top-pct neutral" id="toppct-${a.id}">—</span></div>
   <div class="valuearea"><div class="quote-side">
    <div class="price neutral" id="price-${a.id}" role="text" aria-label="${esc(a.name)} 正在获取最新价格"><span class="plain initial">— —</span></div>
    <div class="delta-row neutral" id="delta-${a.id}"><span class="delta">—</span><span class="pct">—</span><span class="baseline">等待行情数据</span></div>
@@ -474,6 +485,7 @@ function renderQuote(id){
  if(delta.dataset.direction!==color){delta.className='delta-row '+color;delta.dataset.direction=color;}
  if(amount.textContent!==amountText)amount.textContent=amountText;
  if(percent.textContent!==percentText)percent.textContent=percentText;
+ const top=$('toppct-'+id);if(top){if(top.textContent!==percentText)top.textContent=percentText;const tc='top-pct '+color;if(top.className!==tc)top.className=tc;}
  if(base.textContent!==baseText)base.textContent=baseText;
  const fitKey=amountText.replace(/\d/g,'0')+'|'+percentText.replace(/\d/g,'0');
  if(delta.dataset.fitKey!==fitKey||s.deltaFitNeeded){fitDelta(id);delta.dataset.fitKey=fitKey;s.deltaFitNeeded=false;}
