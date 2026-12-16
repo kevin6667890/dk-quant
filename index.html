@@ -698,9 +698,10 @@ async function binanceHistory(id,attempt=0){
  try{const data=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(sym)+'&interval='+interval+'&limit='+limit,6000);
   if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
   if(!Array.isArray(data)||data.length<2)throw Error('历史格式错误');
-  // 1-minute candles (periods up to 1 hour) are drawn as open → low/high → high/low → close inside each minute,
+  // 1-minute candles for periods up to 15 minutes are drawn as open → low/high → high/low → close inside each minute,
   // four points per candle instead of one, so short periods aren't a handful of straight segments.
-  const pts=interval==='1m'?data.flatMap(x=>{const t=Number(x[0]),o=Number(x[1]),h=Number(x[2]),l=Number(x[3]),c=Number(x[4]),up=c>=o;return [{t,p:o},{t:t+20000,p:up?l:h},{t:t+40000,p:up?h:l},{t:t+59000,p:c}];}).filter(q=>q.t<=Date.now()):data.map(x=>({t:Number(x[0]),p:Number(x[4])}));
+  // The 1-hour view keeps one close per minute, which reads cleaner at tile size.
+  const pts=interval==='1m'&&minutes<=15?data.flatMap(x=>{const t=Number(x[0]),o=Number(x[1]),h=Number(x[2]),l=Number(x[3]),c=Number(x[4]),up=c>=o;return [{t,p:o},{t:t+20000,p:up?l:h},{t:t+40000,p:up?h:l},{t:t+59000,p:c}];}).filter(q=>q.t<=Date.now()):data.map(x=>({t:Number(x[0]),p:Number(x[4])}));
   histories[id].error='';setHistory(id,pts,'币安 '+interval+' 永续成交K线');
  }catch(e){
   if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
