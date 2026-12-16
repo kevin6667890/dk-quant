@@ -563,7 +563,7 @@ async function stockHistory(id){
  markHistoryUnavailable(id);delete historyJobs[id];
 }
 function refreshHistories(){
- for(const a of assets){if(a.type==='stock')stockHistory(a.id);else if(a.type==='perp')binanceHistory(a.id);}
+ assets.forEach((a,i)=>setTimeout(()=>{if(a.type==='stock')stockHistory(a.id);else if(a.type==='perp')binanceHistory(a.id);},i*60));
 }
 function tencentTime(raw){
  const s=String(raw||'').replace(/\D/g,'');
@@ -686,17 +686,25 @@ function connectPerps(){
 }
 function schedulePerps(){clearTimeout(perpRetry);perpRetry=setTimeout(connectPerps,Math.min(15000,500*2**Math.min(perpRetryCount++,5))+Math.random()*250);}
 function restartPerps(){streamGeneration++;const old=perpWs;perpWs=null;clearTimeout(perpRetry);if(old)old.close();perpRetryCount=0;connectPerps();}
-async function binanceHistory(id){
+// History requests are retried (0.8 s, 2 s, 5 s apart) before a tile gives up; a tile that still failed is tried
+// again every 20 s. A request made stale by a stream restart starts over instead of being dropped.
+async function binanceHistory(id,attempt=0){
+ if(!map[id]||map[id].type!=='perp')return;
  const sym=map[id].binance,minutes=Number($('period').value||60),gen=streamGeneration;
  const interval=minutes>=10080?'1h':minutes>=1440?'15m':minutes>=240?'5m':'1m';
  const limit=minutes>=10080?170:minutes>=1440?100:minutes>=240?52:Math.max(3,minutes+2);
  const key=id+':'+sym+':'+minutes+':'+gen;if(historyJobs[key])return;historyJobs[key]=true;
  try{const data=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(sym)+'&interval='+interval+'&limit='+limit,6000);
-  if(gen!==streamGeneration||sym!==map[id].binance||minutes!==Number($('period').value))return;
-  if(!Array.isArray(data))throw Error('历史格式错误');
-  setHistory(id,data.map(x=>({t:Number(x[0]),p:Number(x[4])})),'币安 '+interval+' 永续成交K线');
- }catch(e){if(gen===streamGeneration&&sym===map[id].binance&&minutes===Number($('period').value))markHistoryUnavailable(id);}finally{delete historyJobs[key];}
+  if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
+  if(!Array.isArray(data)||data.length<2)throw Error('历史格式错误');
+  histories[id].error='';setHistory(id,data.map(x=>({t:Number(x[0]),p:Number(x[4])})),'币安 '+interval+' 永续成交K线');
+ }catch(e){
+  if(sym!==map[id]?.binance||minutes!==Number($('period').value))return;
+  if(attempt<3){setTimeout(()=>binanceHistory(id,attempt+1),[800,2000,5000][attempt]);return;}
+  markHistoryUnavailable(id);
+ }finally{delete historyJobs[key];}
 }
+setInterval(()=>{if(document.hidden)return;for(const a of assets)if(histories[a.id]?.error&&histories[a.id].points.length<2){if(a.type==='perp')binanceHistory(a.id);else if(a.type==='stock')stockHistory(a.id);}},20000);
 async function checkPerpREST(force=false){
  if(restBusy)return;const now=Date.now(),gen=streamGeneration;
  const need=assets.filter(a=>a.type==='perp'&&(force||!state[a.id].readAt||state[a.id].prev==null||now-state[a.id].readAt>4500));if(!need.length)return;
