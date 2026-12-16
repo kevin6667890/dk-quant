@@ -894,9 +894,12 @@ function startTape(c){
   if(liveChart!==c)return;const now=Date.now();const added=[];
   // Runs every display frame (60/120 Hz), so each fill appears at its own exchange time instead of in 50 ms steps.
   // Fills that are due now (a sweep of many fills in the same millisecond, or a poll that came back late)
-  // cascade in over ~8 frames instead of appearing as one block; a backlog longer than the list goes in at once.
+  // cascade in over ~0.3 s instead of appearing as one block; a backlog longer than the list goes in at once.
   let due=0;if(c.tapeLag!=null)while(due<c.tapeQueue.length&&c.tapeQueue[due].t+c.tapeLag<=now)due++;
-  const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due/8)));
+  // Release overdue fills at a pace that clears them in ~300 ms whatever the frame rate, so a sweep or a late poll
+  // pours in as a quick stream rather than landing as one block.
+  const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
+  const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
   const got=[];for(let k=0;k<take;k++){const x=c.tapeQueue.shift();if(!x.gap)c.tapeTimes.push(now);got.push(x);}
   for(const x of got){c.tape.unshift(x);added.push(x);}
   if(c.tapeQueue.length>5000)c.tapeQueue.splice(0,c.tapeQueue.length-5000);
