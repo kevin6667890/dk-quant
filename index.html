@@ -495,8 +495,9 @@ function sparkData(id){
  const h=histories[id],a=map[id],period=Number($('period').value||60);let pts=h.points.slice();
  if(a.type==='perp'){
   const obs=h.observed.filter(q=>q.t>=Date.now()-period*60000);
-  // Up to 15 minutes, the page's own per-second prices replace the candle points for the time they cover.
-  if(period<=15&&obs.length>=2){const first=obs[0].t;pts=pts.filter(q=>q.t<first).concat(obs);}
+  // Up to 15 minutes, the page's own per-second prices replace the candle points for the time they cover,
+  // Thinned to about 150–180 points (last price every 2 s for 5 min, every 5 s for 15 min) so tile-size lines stay clean.
+  if(period<=15&&obs.length>=2){const step=period>=15?5000:period>=5?2000:1000,thin=[];for(const q of obs){const last=thin[thin.length-1];if(last&&Math.floor(last.t/step)===Math.floor(q.t/step))thin[thin.length-1]=q;else thin.push(q);}const first=thin[0].t;pts=pts.filter(q=>q.t<first).concat(thin);}
   else if(obs.length){const latest=obs[obs.length-1],last=pts[pts.length-1];if(!last||latest.t>last.t)pts.push(latest);else if(latest.t===last.t)pts[pts.length-1]=latest;}
   if(!pts.length)pts=obs;
  }else if(pts.length<2)pts=h.observed.slice();
