@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V32 · 全球行情终端</title>
+<title>V33 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -430,7 +430,7 @@ function schedulePaint(id){if(document.body.classList.contains('modal-open')||do
 function buildCards(){
  for(const a of assets){finishCount(a.id);clearTimeout(state[a.id].flashTimer);state[a.id].flashTimer=null;state[a.id].shownValue=null;}
  $('grid').innerHTML=assets.map(a=>`<article class="tile neutral" draggable="true" data-id="${a.id}" id="tile-${a.id}">
-  <div class="tile-top"><div class="asset-label"><div class="name">${a.type==='perp'?'<b>'+esc(a.binance.replace(/USDT$/,''))+'</b>':nameHTML(a.name)}</div></div><div class="tile-actions"></div><span class="top-pct neutral" id="toppct-${a.id}">—</span></div>
+  <div class="tile-top"><div class="asset-label"><div class="name">${a.type==='perp'?'<b>'+esc(a.binance.replace(/USDT$/,''))+'</b> <small>SWAP</small>':nameHTML(a.name)}</div></div><div class="tile-actions"></div><span class="top-pct neutral" id="toppct-${a.id}">—</span></div>
   <div class="valuearea"><div class="quote-side">
    <div class="price neutral" id="price-${a.id}" role="text" aria-label="${esc(a.name)} 正在获取最新价格"><span class="plain initial">— —</span></div>
    <div class="delta-row neutral" id="delta-${a.id}"><span class="delta">—</span><span class="pct">—</span><span class="baseline">等待行情数据</span></div>
@@ -952,12 +952,12 @@ function openLiveChart(id){
  // Price, indicator row (with the interval picker) and chart share the left column, so the order book
  // and tape run the full height on the right. Zoom/pan by gesture; double-click or double-tap = back to live.
  host.innerHTML='<div class="live-chart"><div class="lc-work"><div class="lc-main"><div class="lc-quotehead"><div class="lc-price">—</div><div class="lc-summary"><div class="lc-info">正在读取币安历史K线</div></div><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i==='15m'?' selected':''}>${i}</option>`).join('')+'</select></div><canvas class="lc-canvas"></canvas></div><div class="lc-width" title="拖动调整图表宽度">↔</div><aside class="lc-side"></aside></div></div>';
- const c=liveChart={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:100,offset:0,gen:0,interval:'15m',latest:null,frame:0,drag:null};
+ const c=liveChart={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval:'15m',latest:null,frame:0,drag:null};
  const area=c.host.querySelector('.lc-work'),pane=c.host.querySelector('.lc-main');
  function fitChart(){
  if(liveChart!==c)return;
  if(area.clientHeight)pane.style.height=area.clientHeight+'px';
- if(!c.manualZoom&&c.canvas.clientWidth)c.count=Math.max(18,Math.min(300,Math.round((c.canvas.clientWidth-80)/8)));
+ if(!c.manualZoom&&c.canvas.clientWidth)c.count=Math.max(18,Math.min(60,Math.round((c.canvas.clientWidth-80)/12)));
  drawLive(c);
  }
  c.resize=new ResizeObserver(fitChart);c.resize.observe(c.canvas);c.resize.observe(area);fitChart();
