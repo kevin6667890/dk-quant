@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V30 · 全球行情终端</title>
+<title>V31 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -49,7 +49,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .tile:hover{border-color:#333}
 .tile:focus-visible{outline:2px solid #8facf4;outline-offset:-2px}
 .tile.dragging{opacity:.4}
-.alerted{box-shadow:inset 0 0 0 2px #f0bc59,0 0 12px #ffc34c50}
+.tile.alerted{animation:edge31 1.6s ease-out}
+@keyframes edge31{0%,20%{border-color:var(--edge31);box-shadow:inset 0 0 0 1px var(--edge31)}100%{border-color:var(--border);box-shadow:inset 0 0 0 1px transparent}}
+@media(prefers-reduced-motion:reduce){.tile.alerted{animation:none;border-color:var(--edge31)}}
 .tile-top{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:34px;flex:0 0 auto}
 .asset-label{min-width:0}
 .name{font-size:clamp(24px,1.9vw,32px);font-weight:600;line-height:1.15;letter-spacing:.2px;color:#e8e8e8}
@@ -304,7 +306,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-bookrow i{transition:none}
 }
 
-/* Card v21: 24h % sits at the top right of the title row; the delta row is gone, its height goes to price and chart. */
+/* Homepage only */
+.market-layout.with-liq>.grid .top-pct{order:-1;margin:0 4px 0 0}
+@container (width < 360px){
+ .market-layout.with-liq>.grid .valuearea{grid-template-rows:clamp(54px,min(46%,25cqw),95px) minmax(0,1fr);gap:1px}
+}
+.plot31{position:relative;flex:1;min-height:0;margin:0 1px 13px;container-type:size}
+.market-layout.with-liq>.grid .plot31 .spark-svg{position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.plot31 .guide{stroke:var(--line);opacity:.48}
+.plot31 .tip31{position:absolute;right:3%;top:0;transform:translate(50%,-50%);border-radius:50%;width:6px;height:6px;background:var(--line);box-shadow:0 0 0 3px color-mix(in srgb,var(--line) 23%,transparent);transition:box-shadow 100ms linear}
+.plot31 small{position:absolute;font:10px/11px Arial;color:#bbb;white-space:nowrap;max-width:100%;overflow:hidden}
+.plot31 .high31{top:0}.plot31 .low31{bottom:0}
+.spark:not(.chart-ready) .plot31{visibility:hidden}
+@container (height < 46px){.plot31 small{display:none}}
+@media(prefers-reduced-motion:reduce){.plot31 .tip31{transition:none}}
 .market-layout.with-liq>.grid .delta-row{display:none}
 .top-pct{flex:none;margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:clamp(13px,6.4cqw,19px);color:#9a9a9a}
 .top-pct.positive{color:var(--up)}.top-pct.negative{color:var(--down)}
@@ -422,9 +437,9 @@ function buildCards(){
    <div class="delta-row neutral" id="delta-${a.id}"><span class="delta">—</span><span class="pct">—</span><span class="baseline">等待行情数据</span></div>
   </div><section class="spark" id="spark-${a.id}" aria-label="${esc(a.name)} 最近一小时价格走势">
    <div class="spark-head"><span>${a.type==='perp'?'近 1 小时':'近 1 交易小时'}</span><strong id="trend-${a.id}">1H</strong></div>
-   <svg class="spark-svg" id="chart-${a.id}" viewBox="0 0 240 105" preserveAspectRatio="none" aria-hidden="true">
-    <path class="guide" d="M1 53 L239 53"/><path class="area" id="area-${a.id}" d=""/><path class="trace" id="trace-${a.id}" d=""/><circle class="last-point" id="point-${a.id}" cx="-15" cy="-15" r="3.2"/>
-   </svg>
+   <div class="plot31"><svg class="spark-svg" id="chart-${a.id}" viewBox="0 0 240 105" preserveAspectRatio="none" aria-hidden="true">
+    <path class="guide" id="guide-${a.id}"/><path class="area" id="area-${a.id}" d=""/><path class="trace" id="trace-${a.id}" d=""/><path class="area" id="fill31-${a.id}"/><path class="trace" id="tail-${a.id}"/>
+   </svg><i class="tip31" id="point-${a.id}"></i><small class="high31"></small><small class="low31"></small></div>
    <div class="spark-placeholder" id="hint-${a.id}">加载1H走势…</div>
    <div class="spark-axis"><span id="chart-from-${a.id}">—</span><span id="chart-to-${a.id}">—</span></div>
   </section></div></article>`).join('');
@@ -568,10 +583,19 @@ function recordObserved(id,price,stamp){
  const last=h.observed[h.observed.length-1];
  if(last&&last.t===slot)last.p=price;else if(!last||slot>last.t)h.observed.push({t:slot,p:price});
  if(h.observed.length>3700)h.observed.splice(0,h.observed.length-3700);
- if(!h.sparkPending&&(!h.lastRender||now-h.lastRender>=1000)){
-  h.sparkPending=true;
-  requestAnimationFrame(()=>{if(histories[id]!==h)return;h.sparkPending=false;h.lastRender=Date.now();drawSpark(id);});
- }
+ if(h.sparkPending||document.hidden||document.body.classList.contains('modal-open'))return;
+ const age=now-(h.lastRender||0);
+ if(age<125)return;
+ h.sparkPending=true;
+ requestAnimationFrame(()=>{
+  h.sparkPending=false;
+  if(histories[id]!==h||document.hidden||document.body.classList.contains('modal-open'))return;
+  h.lastRender=Date.now();
+  const m=h.tail31,q=h.observed.at(-1);
+  if(!m||!q||map[id].type==="stock"||h.lastRender-m.at>=m.ttl||m.flat&&q.p!==m.price||q.p<m.low||q.p>m.high||!m.wrap.isConnected)drawSpark(id);
+  else if(q.p!==m.price)m.update(q.p);
+ });
+
 }
 function timeText(ts){
  if(!Number.isFinite(ts))return '—';
@@ -587,7 +611,8 @@ function setHistory(id,points,source){
 function sparkData(id){
  const h=histories[id],a=map[id],period=Number($('period').value||60);let pts=h.points.slice();
  if(a.type==='perp'){
-  const obs=h.observed.filter(q=>q.t>=Date.now()-period*60000);
+  const since=Date.now()-period*60000;
+  const obs=period<=15||!pts.length?h.observed.filter(q=>q.t>=since):h.observed.slice(-1).filter(q=>q.t>=since);
   // Up to 15 minutes, the page's own per-second prices replace the candle points for the time they cover,
   // Thinned to about 150–180 points (last price every 2 s for 5 min, every 5 s for 15 min) so tile-size lines stay clean.
   if(period<=15&&obs.length>=2){const step=period>=15?5000:period>=5?2000:1000,thin=[];for(const q of obs){const last=thin[thin.length-1];if(last&&Math.floor(last.t/step)===Math.floor(q.t/step))thin[thin.length-1]=q;else thin.push(q);}const first=thin[0].t;pts=pts.filter(q=>q.t<first).concat(thin);}
@@ -605,28 +630,54 @@ function drawSpark(id){if(document.body.classList.contains('modal-open')||docume
  // a wall-clock window would come up empty right after the lunch break or the open.
  const all=sparkData(id),vals=a.type==='stock'?(period>=1440?all:all.slice(-(period+1))):all.filter(x=>x.t>=Date.now()-period*60000);
  if(vals.length<2){
-  wrap.classList.remove('chart-ready');$('trace-'+id).setAttribute('d','');$('area-'+id).setAttribute('d','');$('point-'+id).setAttribute('cx','-15');$('point-'+id).setAttribute('cy','-15');$('trend-'+id).textContent='—';$('chart-from-'+id).textContent='—';$('chart-to-'+id).textContent='—';hint.style.display='flex';hint.textContent=h.error?'历史走势暂不可用':'正在获取真实走势…';
+  h.tail31=null;wrap.classList.remove('chart-ready');$('trace-'+id).setAttribute('d','');$('area-'+id).setAttribute('d','');$('trend-'+id).textContent='—';$('chart-from-'+id).textContent='—';$('chart-to-'+id).textContent='—';hint.style.display='flex';hint.textContent=h.error?'历史走势暂不可用':'正在获取真实走势…';
   return;
  }
  const first=vals[0].p,last=vals[vals.length-1].p;
  let low=Math.min(...vals.map(p=>p.p)),high=Math.max(...vals.map(p=>p.p));
  const range=high-low||Math.max(Number.EPSILON,high*.002);
- const pad=range*.06;low-=pad;high+=pad;
- const xmin=vals[0].t,xmax=vals[vals.length-1].t;
- const xx=t=>5+(t-xmin)/(xmax-xmin||1)*230;
- const yy=p=>92-(p-low)/(high-low)*88;
- const path=vals.map((v,i)=>`${i?'L':'M'}${xx(v.t).toFixed(2)} ${yy(v.p).toFixed(2)}`).join(' ');
- const pathArea=path+` L${xx(vals[vals.length-1].t).toFixed(2)} 105 L${xx(vals[0].t).toFixed(2)} 105 Z`;
- const up=dir(last-first),line=up===0?'#e6e6e6':up>0?'var(--up)':'var(--down)';
- wrap.style.setProperty('--line',line);
+ const pad=range*.06, floor=low-pad,span=range+2*pad;
+ const xmin=vals[0].t,xmax=vals.at(-1).t;
+ const xx=t=>5+(t-xmin)/(xmax-xmin||1)*227.8;
+ const yy=p=>high===low?52.5:91-(p-floor)/span*77;
+ const coords=vals.slice(0,-1).map(v=>xx(v.t).toFixed(2)+' '+yy(v.p).toFixed(2));
+ const path='M'+coords.join(' L'),end=coords.at(-1);
  $('trace-'+id).setAttribute('d',path);
- $('area-'+id).setAttribute('d',pathArea);
- $('point-'+id).setAttribute('cx',xx(vals[vals.length-1].t).toFixed(2));
- $('point-'+id).setAttribute('cy',yy(last).toFixed(2));
+ $('area-'+id).setAttribute('d',path+' L'+xx(vals.at(-2).t)+' 105 L5 105 Z');
+ const fill=$('fill31-'+id),tail=$('tail-'+id),point=$('point-'+id),guide=$('guide-'+id),trend=$('trend-'+id);
+ const highEl=wrap.querySelector('.high31'),lowEl=wrap.querySelector('.low31');
+ function extremum(el,p,ratio){
+  el.textContent=digits(p,a.type==="stock"?2:(tickDecimals.get(a.binance)??state[id].inferredPrecision??(p<1?5:2)));
+  el.style.left=ratio+'%';el.style.transform='translateX(-'+ratio+'%)';
+ }
+ const m=h.tail31={at:Date.now(),flat:high===low,ttl:period<=1?1000:period<=15?2000:5000,wrap,low:floor,high:high+pad,update(p){
+  m.price=p;
+  const pos=yy(p).toFixed(2),up=dir(p-first),line=up===0?'#e6e6e6':up>0?'var(--up)':'var(--down)';
+  if(line!==m.line){wrap.style.setProperty('--line',line);trend.style.color=m.line=line}
+  const target=+pos,origin=m.y??target,started=performance.now();
+  cancelAnimationFrame(m.frame);
+  function move(t){
+   if(m!==h.tail31||document.hidden||document.body.classList.contains('modal-open')||!wrap.isConnected)return;
+   const u=Math.min(1,Math.max(0,(t-started)/100));
+   m.y=origin+(target-origin)*u;
+   const segment='M'+end+' L232.8 '+m.y;
+   tail.setAttribute('d',segment);fill.setAttribute('d',segment+' V105 H'+xx(vals.at(-2).t)+' Z');
+   guide.setAttribute('d','M1 '+m.y+' H232.8');
+   point.style.top=m.y/1.05+'%';
+   if(u<1)m.frame=requestAnimationFrame(move);
+  }
+  if(origin===target||reducedMotion.matches||config.motion===false)move(started+101);
+  else m.frame=requestAnimationFrame(move);
+  const txt=(up>0?'+':'')+((p/first-1)*100).toFixed(2)+'%';
+  if(trend.textContent!==txt)trend.textContent=txt;
+  if(m.max!==Math.max(p,pastHigh)){m.max=Math.max(p,pastHigh);extremum(highEl,m.max,p>=pastHigh?100:hx)}
+  if(m.min!==Math.min(p,pastLow)){m.min=Math.min(p,pastLow);extremum(lowEl,m.min,p<=pastLow?100:lx)}
+ }};
+ const prior=vals.slice(0,-1),peak=prior.reduce((a,b)=>a.p>b.p?a:b),trough=prior.reduce((a,b)=>a.p<b.p?a:b);
+ const pastHigh=peak.p,pastLow=trough.p,hx=xx(peak.t)/2.4,lx=xx(trough.t)/2.4;
+ m.update(last);
  $('chart-from-'+id).textContent=timeText(xmin);
  $('chart-to-'+id).textContent=timeText(xmax);
- $('trend-'+id).textContent=(up>0?'+':'')+((last/first-1)*100).toFixed(2)+'%';
- $('trend-'+id).style.color=line;
  wrap.classList.add('chart-ready');hint.style.display='none';
 }
 function markHistoryUnavailable(id){
@@ -848,7 +899,7 @@ function onNewTrade(id,price,stamp){
 function showAlert(id,msg,cooldown){const t=Date.now(),k=id+msg.replace(/[-+0-9.]/g,'');if(t-(alertsAt[k]||0)<cooldown)return;alertsAt[k]=t;
  const popup=document.createElement('div');popup.textContent=map[id].name+' · '+msg;
  $('alert-pop').append(popup);setTimeout(()=>popup.remove(),6500);
- const tile=$('tile-'+id);tile?.classList.add('alerted');setTimeout(()=>tile?.classList.remove('alerted'),1600);
+ const tile=$('tile-'+id);tile?.style.setProperty('--edge31',msg.includes('+')?'var(--up)':'var(--down)');tile?.classList.add('alerted');setTimeout(()=>tile?.classList.remove('alerted'),1600);
 }
 // Fallback symbols when Binance's contract list is unavailable.
 const curated=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','HYPEUSDT','WLFIUSDT','XAUUSDT','XAGUSDT','QQQUSDT','SPYUSDT','NVDAUSDT','MUUSDT','SNDKUSDT','ZHIPUUSDT','TSLAUSDT','AAPLUSDT','AMZNUSDT','GOOGLUSDT','MSFTUSDT','METAUSDT'];
