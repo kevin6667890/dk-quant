@@ -1790,7 +1790,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
  const dotPatterns=new WeakMap();
- let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
+ let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingAxis=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
  const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const fmt0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
  const startDay=t=>Math.floor(t/DAY)*DAY;
@@ -1846,31 +1846,49 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
  }
  // Floating time windows: cached historical raster, shifted with time; live tail is drawn separately.
- function resetRolling(){rollingLoads++;rollingLoaded=false;rollingLoading=false;rollingNote='';livePts=[];longPts=[];lastLiveSample=0;lastLongSample=0;rollingCache=null;rollingEq=null;rollingRev++;}
+ function resetRolling(){rollingLoads++;rollingLoaded=false;rollingLoading=false;rollingNote='';livePts=[];longPts=[];lastLiveSample=0;lastLongSample=0;rollingCache=null;rollingAxis=null;rollingEq=null;rollingRev++;}
  async function loadRollingHistory(){if(rollingLoaded||rollingLoading||!cfg.rows.length)return;const token=++rollingLoads,rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));rollingLoading=true;rollingNote='加载近4小时历史…';
  try{const results=await Promise.allSettled(held.map(r=>candles(r.s,'1m',242)));if(token!==rollingLoads||!active())return;
  const maps=new Map(held.map((r,i)=>[r.s,new Map(results[i].status==='fulfilled'?results[i].value.map(k=>[k.t,k]):[])]));const now=Date.now(),end=Math.floor(now/60000)*60000,back=[];
  for(let t=end-14400000;t<end;t+=60000){const q=rows.map(r=>stable(r.s)?{c:1}:maps.get(r.s)?.get(t)),v=valueAt(q,'c',cfg.debt);if(Number.isFinite(v))back.push({t:t+60000,v});}
  const first=longPts[0]?.t??Infinity;longPts=back.filter(p=>p.t<first).concat(longPts).filter(p=>p.t>=now-14520000).slice(-245);rollingLoaded=back.length>0;rollingNote=rollingLoaded?'':'历史不可用 · 仅显示本次记录';rollingRev++;rollingCache=null;
  }catch{if(token===rollingLoads)rollingNote='历史不可用 · 仅显示本次记录';}finally{if(token===rollingLoads)rollingLoading=false;}}
- function renderRolling(eq,now){const compact=true,cv=el('pm-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||h<36)return;const d=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;rollingCache=null;}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const span=floatSpan,first=now-span,right=w-7,left=5,top=16,bt=h-17,scale=(right-left)/span,gold='#e9c883',last={t:now,v:eq};
+ // Use one geometry for line + fill; stipple pattern stays in screen coordinates.
+ // Cache the historical path, not pixels, so scrolling and Y rescaling share one transform.
+ function renderRolling(eq,now){const compact=true,cv=el('pm-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||h<36)return;const d=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+ const span=floatSpan,first=now-span,right=w-7,left=5,top=17,bt=h-17,scale=Math.max(1,right-left)/span,gold='#e9c883',last={t:now,v:eq};
  if(!Number.isFinite(eq)){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('等待行情',w/2,h/2);return;}
- const cache=rollingCache,expired=!cache||cache.span!==span||cache.w!==w||cache.h!==h||cache.d!==d||cache.rev!==rollingRev||now-cache.now>=1000||eq<cache.lo||eq>cache.hi;
- if(expired){const source=span===120000?livePts:longPts;let i=0;while(i<source.length&&source[i].t<first)i++;const pts=i<source.length?source.slice(Math.max(0,i-1)):[];let low=null,high=null;for(const p of pts){if(p.t<first)continue;if(!low||p.v<low.v)low=p;if(!high||p.v>high.v)high=p;}const min=Math.min(eq,low?.v??eq),max=Math.max(eq,high?.v??eq),pad=Math.max(span===120000?.01:1,(max-min)*.09),lo=min-pad,hi=max+pad;
- const old=cache?.canvas||document.createElement('canvas');if(old.width!==cw||old.height!==ch){old.width=cw;old.height=ch;}const c=old.getContext('2d');c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);const xx=t=>left+(t-first)*scale,yy=v=>bt-(v-lo)/(hi-lo)*(bt-top);
- if(pts.length){const line=()=>{c.moveTo(xx(pts[0].t),yy(pts[0].v));for(let j=1;j<pts.length;j++)c.lineTo(xx(pts[j].t),yy(pts[j].v));};c.save();c.beginPath();c.rect(left,0,right-left,h);c.clip();c.beginPath();line();c.lineTo(xx(pts.at(-1).t),bt);c.lineTo(xx(pts[0].t),bt);c.closePath();const wash=c.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');c.fillStyle=wash;c.fill();let pat=dotPatterns.get(c);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pat=c.createPattern(tile,'repeat');dotPatterns.set(c,pat);}c.fillStyle=pat;c.fill();c.beginPath();line();c.lineWidth=1.25;c.lineJoin='round';c.strokeStyle=gold;c.stroke();c.restore();}
- rollingCache={canvas:old,w,h,d,span,now,rev:rollingRev,lo,hi,low,high,tail:pts.at(-1)||last};}
- const q=rollingCache,x=t=>Math.max(left,Math.min(right,left+(t-first)*scale)),y=v=>bt-(v-q.lo)/(q.hi-q.lo)*(bt-top),offset=(now-q.now)*scale;
- ctx.save();ctx.beginPath();ctx.rect(left,0,right-left,h);ctx.clip();ctx.drawImage(q.canvas,-offset,0,w,h);
- const tx=x(q.tail.t),ty=y(q.tail.v),ey=y(eq);
- ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(right,ey);ctx.lineTo(right,bt);ctx.lineTo(tx,bt);ctx.closePath();let pat=dotPatterns.get(ctx);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pat=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pat);}ctx.fillStyle=pat;ctx.fill();ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(right,ey);ctx.strokeStyle=gold;ctx.lineWidth=1.25;ctx.stroke();ctx.restore();
+ let q=rollingCache;
+ // Recompute extrema immediately if one leaves the window (even between sample updates).
+ if(!q||q.span!==span||q.rev!==rollingRev||now-q.now>=1000||(q.low&&q.low.t<first)||(q.high&&q.high.t<first)){
+ const source=span===120000?livePts:longPts;let i=0;while(i<source.length&&source[i].t<first)i++;const pts=i<source.length?source.slice(Math.max(0,i-1)):[];let low=null,high=null;
+ for(const p of pts){if(p.t<first)continue;if(!low||p.v<low.v)low=p;if(!high||p.v>high.v)high=p;}
+ const origin=now,ref=eq;let path=null;if(typeof Path2D==='function'&&typeof DOMMatrix==='function'&&pts.length){path=new Path2D();path.moveTo((pts[0].t-origin)/1000,pts[0].v-ref);for(let j=1;j<pts.length;j++)path.lineTo((pts[j].t-origin)/1000,pts[j].v-ref);}
+ q=rollingCache={span,rev:rollingRev,now,origin,ref,pts,path,low,high};}
+ const low=!q.low||eq<=q.low.v?last:q.low,high=!q.high||eq>=q.high.v?last:q.high;
+ const min=low.v,max=high.v,pad=Math.max(span===120000?.05:1,(max-min)*.1),targetLo=min-pad,targetHi=max+pad;
+ // Slow contraction when old extrema disappear; accommodate new prices without clipping.
+ // Both endpoints and all history use the identical continuous axis.
+ let axis=rollingAxis;if(!axis||axis.span!==span){axis=rollingAxis={span,lo:targetLo,hi:targetHi,t:now};}else{const dt=Math.max(0,Math.min(100,now-axis.t));axis.t=now;const shrink=1-Math.exp(-dt/650),expand=1-Math.exp(-dt/100);
+ axis.lo+=(targetLo-axis.lo)*(targetLo<axis.lo?expand:shrink);axis.hi+=(targetHi-axis.hi)*(targetHi>axis.hi?expand:shrink);
+ axis.lo=Math.min(axis.lo,min-pad*.12);axis.hi=Math.max(axis.hi,max+pad*.12);
+ }
+ const factor=(bt-top)/Math.max(.000001,axis.hi-axis.lo),xx=t=>left+(t-first)*scale,x=t=>Math.max(left,Math.min(right,xx(t))),y=v=>bt-(v-axis.lo)*factor,ey=y(eq);
+ if(q.pts.length){
+ let strokePath=new Path2D();if(q.path&&typeof strokePath.addPath==='function'){strokePath.addPath(q.path,new DOMMatrix([scale*1000,0,0,-factor,xx(q.origin),y(q.ref)]));}else{strokePath.moveTo(xx(q.pts[0].t),y(q.pts[0].v));for(let i=1;i<q.pts.length;i++)strokePath.lineTo(xx(q.pts[i].t),y(q.pts[i].v));}
+ strokePath.lineTo(right,ey);
+ const area=new Path2D(strokePath);area.lineTo(right,bt);area.lineTo(xx(q.pts[0].t),bt);area.closePath();
+ ctx.save();ctx.beginPath();ctx.rect(left,top,Math.max(1,right-left),Math.max(1,bt-top));ctx.clip();
+ const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fill(area);
+ let pat=dotPatterns.get(ctx);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pat=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pat);}
+ // The pattern is painted once in unshifted CSS pixel coordinates.
+ ctx.fillStyle=pat;ctx.fill(area);ctx.strokeStyle=gold;ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.stroke(strokePath);ctx.restore();}
  ctx.fillStyle=gold;ctx.beginPath();ctx.arc(right,ey,2,0,Math.PI*2);ctx.fill();
- let low=!q.low||q.low.t<first||eq<=q.low.v?last:q.low,high=!q.high||q.high.t<first||eq>=q.high.v?last:q.high;
- // Cached extrema that referred to the prior animated endpoint are refreshed on the next cache sample.
-  {const fs=compact?10:12;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';const boxes=[],clampLabel=(n,a,b)=>Math.max(a,Math.min(b,n)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
- const label=(p,dy,current=false)=>{const v=money(p.v),ww=ctx.measureText(v).width,px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
- if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
+ const fs=10;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ const boxes=[],clampLabel=(v,a,b)=>Math.max(a,Math.min(b,v)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
+ const label=(p,dy,current=false)=>{const v=money(p.v),ww=ctx.measureText(v).width,px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=current?base:candidates.find(v=>!boxes.some(b=>collision({x:lx,y:v,w:ww},b)));if(yy===undefined)return;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
+ // Never move the live price label to make room for another label.
+ label(last,-7,true);if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);
  if(span>120000&&rollingNote){ctx.font='10px Arial';ctx.fillStyle='#a7a093';ctx.textAlign='left';ctx.fillText(rollingNote,5,h-3);}
  }
  function step(t){frame=0;if(!active()||document.hidden)return;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();if(!calendar.hidden){const d=new Date(day);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);buildCalendar();}}const a=actual();
