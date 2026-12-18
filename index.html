@@ -495,7 +495,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 @media(prefers-reduced-motion:reduce){.lc-side [data-asks]::after,.lc-side [data-bids]::after{transition:none}}
 /* Floating equity: larger numbers, selected window P&L and flexible chart height. */
 #pnl-mini .pm-window{display:none}
-#pnl-mini.pm-float{container-type:inline-size;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto minmax(55px,1fr);gap:9px 14px}
+#pnl-mini.pm-float{padding-bottom:3px;container-type:inline-size;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto minmax(55px,1fr);gap:9px 14px}
 #pnl-mini.pm-float .pm-drag{grid-column:1;grid-row:2}
 #pnl-mini.pm-float .pm-pnl{grid-column:2;grid-row:2}
 #pnl-mini.pm-float .pm-window{display:block;grid-column:1;grid-row:3}
@@ -1891,7 +1891,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Use one geometry for line + fill; stipple pattern stays in screen coordinates.
  // Cache the historical path, not pixels, so scrolling and Y rescaling share one transform.
  function renderRolling(eq,now){const compact=true,cv=el('pm-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||h<36)return;const d=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const span=floatSpan,first=now-span,right=w-7,left=5,top=22,bt=h-22,scale=Math.max(1,right-left)/span,gold='#e9c883',last={t:now,v:eq};
+ const span=floatSpan,first=now-span,right=w-7,left=5,top=22,bt=h-22,fillBottom=h-4,scale=Math.max(1,right-left)/span,gold='#e9c883',last={t:now,v:eq};
  if(!Number.isFinite(eq)){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('等待行情',w/2,h/2);return;}
  let q=rollingCache;
  // Recompute extrema immediately if one leaves the window (even between sample updates).
@@ -1912,9 +1912,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(q.pts.length){
  let strokePath=new Path2D();if(q.path&&typeof strokePath.addPath==='function'){strokePath.addPath(q.path,new DOMMatrix([scale*1000,0,0,-factor,xx(q.origin),y(q.ref)]));}else{strokePath.moveTo(xx(q.pts[0].t),y(q.pts[0].v));for(let i=1;i<q.pts.length;i++)strokePath.lineTo(xx(q.pts[i].t),y(q.pts[i].v));}
  strokePath.lineTo(right,ey);
- const area=new Path2D(strokePath);area.lineTo(right,bt);area.lineTo(xx(q.pts[0].t),bt);area.closePath();
- ctx.save();ctx.beginPath();ctx.rect(left,top,Math.max(1,right-left),Math.max(1,bt-top));ctx.clip();
- const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fill(area);
+ const area=new Path2D(strokePath);area.lineTo(right,fillBottom);area.lineTo(xx(q.pts[0].t),fillBottom);area.closePath();
+ ctx.save();ctx.beginPath();ctx.rect(left,top,Math.max(1,right-left),Math.max(1,fillBottom-top));ctx.clip();
+ const wash=ctx.createLinearGradient(0,top,0,fillBottom);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fill(area);
  let pat=dotPatterns.get(ctx);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pat=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pat);}
  // The pattern is painted once in unshifted CSS pixel coordinates.
  ctx.fillStyle=pat;ctx.fill(area);ctx.strokeStyle=gold;ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.stroke(strokePath);ctx.restore();}
