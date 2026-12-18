@@ -423,6 +423,37 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-dialog #pnl-editor{padding:10px;background:#19160f;border:1px solid var(--pnl-edge);border-radius:6px;margin-top:8px}
 #pnl-dialog .p-inputrow{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:6px;margin:5px 0}#pnl-dialog input{width:100%;min-width:0;font-size:16px}#pnl-dialog .p-footer{display:flex;gap:10px;justify-content:space-between;padding:9px 16px;border-top:1px solid var(--pnl-edge);color:var(--pnl-muted);font-size:11px}
 @media(max-width:520px){#pnl-modal{padding:5px}#pnl-dialog{max-height:calc(100dvh - 10px)}#pnl-dialog .p-body{padding:10px;gap:9px}#pnl-dialog .ph{padding:10px}#pnl-dialog .p-equity{font-size:clamp(22px,6.7vw,33px);letter-spacing:-.9px}#pnl-dialog .p-alt{font-size:12px}#pnl-dialog .p-daily b{font-size:15px}#pnl-dialog .p-hold b{font-size:11px}#pnl-dialog .p-hold small{font-size:10px}#pnl-dialog .p-day b{font-size:10px}#pnl-dialog .p-ccy button,#pnl-dialog .p-range button{padding:4px 5px}#pnl-dialog .p-stats>div{padding:7px 4px}#pnl-dialog .p-stats b{font-size:12px}}
+
+/* Personal P&L compact dock: shared quote calculation, no extra feeds. */
+#pnl-mini[hidden],#pnl-calendar[hidden]{display:none!important}
+#pnl-mini{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(80px,1.5fr) auto;align-items:center;gap:12px;padding:8px 13px;background:linear-gradient(105deg,#211c12,#11110f 65%);border:1px solid #51442e;border-radius:8px;color:#f4e9d1;font-variant-numeric:tabular-nums;min-width:0}
+#pnl-mini .pm-label{display:block;font-size:11px;color:#a7a093;white-space:nowrap}
+#pnl-mini>div{min-width:0}#pnl-mini .pm-value{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(15px,2.1vw,29px);line-height:1.1;letter-spacing:-.5px;font-weight:750}
+#pnl-mini .pm-alt{display:block;white-space:nowrap;color:#a7a093;font-size:12px}
+#pnl-mini .pm-gold{color:#f9e8bd}
+#pnl-mini .p-up{color:var(--up)}#pnl-mini .p-down{color:var(--down)}
+#pnl-mini .pm-actions{display:flex;gap:4px}
+#pnl-mini button{padding:5px 8px;min-height:30px;font-size:12px;background:#211c13;color:#e9c883;border:1px solid #51442e;border-radius:5px;white-space:nowrap}
+#pnl-mini canvas{width:100%;height:54px;display:block;min-width:0}
+#pnl-mini.pm-float{position:fixed;z-index:185;width:min(620px,calc(100vw - 14px));left:7px;top:55px;box-shadow:0 10px 25px #000a;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.7fr) auto}
+#pnl-mini.pm-float canvas{grid-column:1/-1;height:45px;grid-row:2}
+#pnl-mini.pm-float .pm-drag{cursor:grab;touch-action:none;user-select:none}
+#pnl-dialog .p-daily b{font-size:clamp(20px,3.7vw,32px)}
+#pnl-dialog .p-daily span{font-size:17px}
+#pnl-dialog #pnl-canvas{height:220px}
+#pnl-modal.calendar-open{display:flex;align-items:center;justify-content:center;gap:10px}
+#pnl-calendar{width:min(450px,100%);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #625338;border-radius:12px;background:#11110f;color:#f4f0e7;padding:14px;box-shadow:0 15px 48px #000b;font-variant-numeric:tabular-nums}
+#pnl-calendar .pc-head,#pnl-calendar .pc-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#pnl-calendar button{color:#e9c883;background:#211c13;border:1px solid #51442e;border-radius:5px;padding:5px 9px}
+#pnl-calendar .pc-total{font-size:28px;font-weight:750;display:block;margin:5px 0 13px}
+#pnl-calendar .pc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+#pnl-calendar .pc-cell{min-width:0;border:1px solid #302b21;border-radius:4px;min-height:44px;padding:4px 1px;background:#191712}
+#pnl-calendar .pc-cell.today{border-color:#e9c883}
+#pnl-calendar .pc-cell small{display:block;color:#aaa;font-size:10px}
+#pnl-calendar .pc-cell b{font-size:10px;display:block;white-space:nowrap;letter-spacing:-.2px}
+#pnl-calendar .p-up{color:var(--up)}#pnl-calendar .p-down{color:var(--down)}
+#pnl-calendar .pc-note{font-size:11px;color:#a7a093;margin-top:12px}
+@media(max-width:760px){#pnl-mini{gap:5px;padding:6px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}#pnl-mini .pm-return{display:none}#pnl-mini canvas{grid-column:1/-1;height:34px;grid-row:2}#pnl-mini.pm-float{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto}#pnl-mini .pm-value{font-size:clamp(13px,3.9vw,21px)}#pnl-mini .pm-actions button{padding:4px 5px}#pnl-mini .pm-alt{font-size:10px}#pnl-modal.calendar-open{flex-direction:column;justify-content:flex-start;overflow:auto}#pnl-modal.calendar-open>#pnl-dialog,#pnl-calendar{flex:0 0 auto;max-height:none}#pnl-dialog #pnl-canvas{height:184px}}
 </style>
 </head>
 <body>
@@ -431,10 +462,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <div class="brand" aria-label="DK Quant">DK <span>Quant</span></div>
     <div class="idx-bar" id="idx-bar" aria-label="全球指数"></div>
     <select id="period" aria-label="走势周期"><option value="1">1m</option><option value="5">5m</option><option value="15">15m</option><option value="60" selected>1h</option><option value="240">4h</option><option value="1440">1d</option><option value="10080">1w</option></select>
-    <button type="button" class="action" id="pnl-open" aria-haspopup="dialog" aria-expanded="false">P&amp;L</button>
+    <button type="button" class="action" id="pnl-open" aria-expanded="false">P&amp;L</button>
     <button class="action icon" id="settings-open" title="品种 / 布局" aria-label="品种 / 布局">⚙</button>
     <button type="button" class="action primary icon" id="full" title="全屏" aria-label="全屏">⛶</button>
   </header>
+  <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值</span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
 <div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
@@ -1707,16 +1739,16 @@ mlToggle(true); // the market-wide liquidation sidebar is always shown
 if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=new ResizeObserver(()=>{const w=$('grid').clientWidth;if(w===lastBoardWidth)return;lastBoardWidth=w;if(marketSplitLayout.classList.contains('with-liq')&&innerWidth>=700){$('grid').style.setProperty('--split-cols',Math.max(1,Math.min(4,Math.floor((w+7)/175))));}scheduleRefit();});boardResize.observe($('grid'));}
 </script>
 <div id="pnl-modal" hidden><section id="pnl-dialog" role="dialog" aria-modal="true" aria-labelledby="pnl-title">
-<header class="ph"><span class="logo">DK</span><strong id="pnl-title">个人 P&amp;L</strong><span class="p-grow"></span><span class="p-live" id="pnl-status">未配置</span><button id="pnl-close" type="button" aria-label="关闭个人资产">关闭 ×</button></header>
+<header class="ph"><span class="logo">DK</span><strong id="pnl-title">个人 P&amp;L</strong><span class="p-grow"></span><span class="p-live" id="pnl-status">未配置</span><button id="pnl-minimize" type="button">迷你</button><button id="pnl-close" type="button" aria-label="关闭个人资产">关闭 ×</button></header>
 <div class="p-body">
 <div class="p-hero"><div><div class="p-label">账户净值 <span class="p-ccy"><button type="button" data-pnl-ccy="USD" aria-pressed="true">USD</button><button type="button" data-pnl-ccy="CNY" aria-pressed="false">CNY</button></span></div><div class="p-equity" data-pnl-v="eq">—</div><div class="p-alt" data-pnl-v="alt">—</div></div><div class="p-daily"><div class="p-label">今日 P&amp;L · UTC</div><b data-pnl-v="daily">—</b><span data-pnl-v="pct">—</span><div class="p-alt" data-pnl-v="dailyAlt">—</div></div></div>
 <section><div class="p-row"><strong>净值走势</strong><span class="p-range"><button type="button" data-pnl-days="1" aria-pressed="true">1日</button><button type="button" data-pnl-days="7" aria-pressed="false">1周</button><button type="button" data-pnl-days="30" aria-pressed="false">1月</button><button type="button" data-pnl-days="365" aria-pressed="false">1年</button></span></div><canvas id="pnl-canvas" role="img" aria-label="按当前持仓估算的历史净值走势"></canvas><div class="p-row p-muted"><span id="pnl-chart-start">—</span><span id="pnl-chart-note">历史按当前持仓回算</span><span>现在</span></div></section>
 <div class="p-stats"><div><span class="p-label">总资产</span><b data-pnl-v="gross">—</b></div><div><span class="p-label">持仓浮盈</span><b data-pnl-v="profit">—</b></div><div><span class="p-label">总负债</span><b data-pnl-v="debt">—</b></div></div>
 <section><div class="p-row"><strong>持仓</strong><button type="button" id="pnl-edit">编辑持仓</button></div><div class="p-hold p-muted"><div>币种 / 数量</div><div>均价</div><div>现价 / 市值</div><div>浮动盈亏</div></div><div id="pnl-holdings"></div>
 <div id="pnl-editor" hidden><div class="p-inputrow p-muted"><span>币种</span><span>数量</span><span>均价 USD</span></div><div id="pnl-fields"></div><div class="p-inputrow"><label for="pnl-debt-input">负债 USD</label><input id="pnl-debt-input" type="number" min="0" step="any"><span></span></div><div class="p-inputrow"><label for="pnl-fx-input">USD/CNY 汇率</label><input id="pnl-fx-input" type="number" min="0.01" max="100" step="any"><span class="p-muted">手动汇率</span></div><div class="p-row"><small class="p-muted" id="pnl-save-msg">仅保存于本机浏览器</small><button id="pnl-save" type="button">保存持仓</button></div></div></section>
-<section><div class="p-row"><strong>每日盈亏</strong><span class="p-muted">UTC · 价格变动估算</span></div><div class="p-days" id="pnl-daily-list"></div></section>
+<section><div class="p-row"><strong>每日盈亏</strong><button id="pnl-cal-open" type="button" aria-expanded="false">盈亏日历</button></div><div class="p-days" id="pnl-daily-list"></div></section>
 </div><footer class="p-footer"><span id="pnl-source">永续报价估值 · USDT≈USD · USDC≈USD</span><span id="pnl-rate-label">—</span></footer>
-</section></div>
+</section><section id="pnl-calendar" hidden aria-label="盈亏日历"><div class="pc-head"><strong>盈亏日历</strong><button id="pc-close" type="button">×</button></div><div class="pc-nav"><button id="pc-prev" type="button">‹</button><b id="pc-month">—</b><button id="pc-next" type="button">›</button></div><small style="color:#a7a093">本月累计盈亏 <span id="pc-covered"></span></small><b id="pc-total" class="pc-total">—</b><div class="pc-grid" id="pc-grid"></div><div class="pc-note">UTC · 按当前持仓回算 / 本机记录；没有记录的日期显示 —</div></section></div>
 <script>
 /* Personal P&L: local-only portfolio, valuation from the existing quote state.
    No private API, no extra WebSocket, zero animation work while closed. */
@@ -1731,7 +1763,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  cfg.debt=Math.max(0,finite(cfg.debt));cfg.fx=finite(cfg.fx)>0?finite(cfg.fx):7;cfg.ccy=cfg.ccy==='CNY'?'CNY':'USD';
  cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
- let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,resize=null,historyStatus='',historyLoading=false;
+ const dotPatterns=new WeakMap();
+ let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
  const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const fmt0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
  const startDay=t=>Math.floor(t/DAY)*DAY;
@@ -1750,54 +1783,70 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=day-i*DAY,e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
  async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
  function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=r.q*p;}return v}
- async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),active=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
- const interval=range===1?'15m':range===7?'1h':range===30?'4h':'1d',limit=range===1?100:range===7?170:range===30?182:366;
+ async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),active=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
+ const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
- const dayJobs=active.map(r=>candles(r.s,'1d',Math.min(400,Math.max(range===365?366:8,Math.ceil((day-(cfg.since||day))/DAY)+2))));
+ const dayJobs=active.map(r=>candles(r.s,'1d',Math.min(400,Math.max(range===365?366:32,Math.ceil((day-(cfg.since||day))/DAY)+2))));
  const chartJobs=interval==='1d'?dayJobs:active.map(r=>candles(r.s,interval,limit));
  try{
   const [ds,hs]=await Promise.all([Promise.allSettled(dayJobs),Promise.allSettled(chartJobs)]);
-  if(g!==generation||modal.hidden)return;
+  if(g!==generation||!active())return;
   const maps=(rs)=>new Map(active.map((r,i)=>[r.s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
   const dm=maps(ds),hm=maps(hs),get=(m,t)=>rows.map(r=>stable(r.s)?{o:1,c:1}:m.get(r.s)?.get(t));
   const todayRows=get(dm,day);opening=valueAt(todayRows,'o',cfg.debt);
   const oldest=Math.max(day-399*DAY, startDay(cfg.since||day));
-  for(let t=Math.min(day-6*DAY,oldest);t<day;t+=DAY){const rr=get(dm,t),o=valueAt(rr,'o',cfg.debt),c=valueAt(rr,'c',cfg.debt);if(o!==null&&c!==null){const result=c-o;daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
+  for(let t=Math.min(day-31*DAY,oldest);t<day;t+=DAY){const rr=get(dm,t),o=valueAt(rr,'o',cfg.debt),c=valueAt(rr,'c',cfg.debt);if(o!==null&&c!==null){const result=c-o;daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
   if(cfg.since)persist();
-  const now=Date.now(),step=range===1?900000:range===7?3600000:range===30?14400000:DAY,first=range===1?day:Math.floor((now-range*DAY)/step)*step;
+  const now=Date.now(),step=range===1?300000:range===7?3600000:range===30?14400000:DAY,first=range===1?day:Math.floor((now-range*DAY)/step)*step;
+  chartFirst=first;chartEnd=Math.max(first+step,Math.ceil(now/step)*step);
   for(let t=first;t<=now;t+=step){const rr=get(hm,t),v=valueAt(rr,'o',cfg.debt);if(v!==null)history.push({t,v});}
   historyStatus=history.length?'按当前持仓回算':'历史数据不可用';if(opening===null)historyStatus+=' · 今日基准缺失';
  }catch{if(g===generation)historyStatus='历史数据不可用'}finally{if(g===generation)historyLoading=false;}
  }
- function renderChart(eq,now){const cv=el('pnl-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(2,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const pts=history.slice();if(Number.isFinite(eq))pts.push({t:now,v:eq});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
- const min=Math.min(...pts.map(p=>p.v)),max=Math.max(...pts.map(p=>p.v)),pad=Math.max(1,(max-min)*.15),lo=min-pad,hi=max+pad,top=18,bt=h-19,right=w-7,first=range===1?day:now-range*DAY;
- const x=t=>3+Math.max(0,Math.min(1,(t-first)/Math.max(1,now-first)))*(right-3),y=v=>bt-(v-lo)/(hi-lo)*(bt-top);
- ctx.strokeStyle='#393226';ctx.lineWidth=1;for(let i=0;i<4;i++){const yy=top+(bt-top)*i/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ // Stable time domain: historical points do not slide on each tick. Chart extends only at interval boundaries.
+ function renderChart(eq,now){const compact=mode==='mini',cv=el(compact?'pm-canvas':'pnl-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(compact?1.5:2,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+ const pts=history.slice();if(Number.isFinite(eq)&&pts.length)pts.push({t:now,v:eq});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
+ const interval=range===1?300000:range===7?3600000:range===30?14400000:DAY; if(now>chartEnd)chartEnd=Math.ceil(now/interval)*interval;
+ let low=pts[0],high=pts[0];for(const p of pts){if(p.v<low.v)low=p;if(p.v>high.v)high=p;}const min=low.v,max=high.v,pad=Math.max(1,(max-min)*.09),lo=min-pad,hi=max+pad,top=compact?3:22,bt=h-(compact?3:23),right=w-6;
+ const x=t=>5+Math.max(0,Math.min(1,(t-chartFirst)/Math.max(1,chartEnd-chartFirst)))*(right-5),y=v=>bt-(v-lo)/(hi-lo)*(bt-top);
  const line=()=>{ctx.moveTo(x(pts[0].t),y(pts[0].v));for(let i=1;i<pts.length;i++)ctx.lineTo(x(pts[i].t),y(pts[i].v));};
- const grad=ctx.createLinearGradient(0,top,0,bt);grad.addColorStop(0,'#e9c88342');grad.addColorStop(1,'#e9c88303');ctx.beginPath();line();ctx.lineTo(x(pts.at(-1).t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();line();ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='#e9c883';ctx.stroke();
- const last=pts.at(-1);ctx.fillStyle='#e9c883';ctx.beginPath();ctx.arc(x(last.t),y(last.v),3,0,Math.PI*2);ctx.fill();ctx.font='11px Arial';ctx.textAlign='right';ctx.fillText(money(last.v),w-5,Math.max(12,y(last.v)-10));ctx.fillStyle='#a7a093';ctx.textAlign='left';ctx.fillText(money(pts[0].v,0),3,h-3);
+ const gold='#e9c883',last=pts.at(-1);ctx.save();ctx.beginPath();line();ctx.lineTo(x(last.t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.clip();
+ const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fillRect(0,top,w,bt-top);
+ let pattern=dotPatterns.get(ctx);if(!pattern){const tile=document.createElement('canvas');tile.width=compact?5:6;tile.height=tile.width;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pattern=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pattern);}ctx.fillStyle=pattern;ctx.fillRect(0,top,w,bt-top);ctx.restore();
+ ctx.beginPath();line();ctx.lineWidth=compact?1.25:2.2;ctx.lineJoin='round';ctx.strokeStyle=gold;ctx.stroke();
+ ctx.fillStyle=gold;ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
+ if(!compact){ctx.font='12px Arial';ctx.textAlign='left';ctx.fillStyle='#bcb7ad';const label=(p,dy)=>{const v=money(p.v),ww=ctx.measureText(v).width;ctx.fillText(v,Math.max(3,Math.min(w-ww-3,x(p.t)-ww/2)),Math.max(12,Math.min(h-3,y(p.v)+dy)));};label(high,-8);if(high!==low)label(low,16);}
  }
- function step(t){frame=0;if(modal.hidden||document.hidden)return;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();}const a=actual();
+ function step(t){frame=0;if(!active()||document.hidden)return;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();if(!calendar.hidden){const d=new Date(day);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);buildCalendar();}}const a=actual();
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
- cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else costOK=false;}changed||=shown[i]!==prev;const n=rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
+ cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
  const entered=cfg.since>0,eq=complete&&entered?gross-cfg.debt:null,dayPL=eq!==null&&opening!==null?eq-opening:null,other=cfg.ccy==='USD'?'CNY':'USD';
- paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered?money(cfg.debt):'—');
+ if(mode==='mini'){paint(el('pm-eq'),money(eq));paint(el('pm-alt'),eq===null?'—':money(eq,2,other));paint(el('pm-daily'),signed(dayPL),dayPL);paint(el('pm-daily-alt'),dayPL===null?'—':signed(dayPL,2,other),dayPL);paint(el('pm-pct'),dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);}else{paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered?money(cfg.debt):'—');
  paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':a.stale?'报价较旧':'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · 手动');
  for(const d of dailyEls){const k=dateKey(d.t),v=d.t===day?dayPL:cfg.archive[k]?.v??daily[k]??null;paint(d.v,signed(v,0),v);}
- if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>15000){const prev=history.at(-1);if(prev&&now-prev.t>15000&&now-lastHist>15000){history.push({t:now,v:a.eq});if(history.length>700)history.splice(0,history.length-700);}lastHist=now;}
- if(changed||now-lastDraw>500){lastDraw=now;renderChart(eq,now);}
+ lastDayPL=dayPL;if(!calendar.hidden&&now-lastCalendarPaint>250){lastCalendarPaint=now;paintCalendar();}}
+ if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>=60000){const prev=history.at(-1),spacing=range===1?300000:range===7?3600000:range===30?14400000:DAY;if(prev&&now-prev.t>=spacing){history.push({t:now,v:a.eq});}lastHist=now;}
+ if(now-lastDraw>=100&&(changed||now-lastDraw>=1000)){lastDraw=now;renderChart(eq,now);}
  }frame=requestAnimationFrame(step);}
- function open(){if(!modal.hidden)return;modal.hidden=false;el('pnl-open').setAttribute('aria-expanded','true');buildRows();buildEditor();el('pnl-editor').hidden=!!cfg.since;shown=null;day=startDay(Date.now());loadHistory();lastDraw=0;frame=requestAnimationFrame(step);el('pnl-close').focus({preventScroll:true});}
- function close(){modal.hidden=true;el('pnl-open').setAttribute('aria-expanded','false');generation++;cancelAnimationFrame(frame);frame=0;history=[];shown=null;el('pnl-open').focus({preventScroll:true});}
- el('pnl-open').onclick=open;el('pnl-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden){close();}});
+ function show(next){const was=active();mode=next;mini.hidden=next!=='mini';modal.hidden=next!=='full';el('pnl-open').setAttribute('aria-expanded',String(active()));if(next!=='full')hideCalendar();if(!was){shown=null;day=startDay(Date.now());loadHistory();if(!document.hidden&&!frame)frame=requestAnimationFrame(step);}if(next==='full'){buildRows();buildEditor();el('pnl-editor').hidden=!!cfg.since;}lastDraw=0;}
+ function open(){if(active()){if(mode==='mini')show('full');else show('mini');return;}show(cfg.since?'mini':'full');}
+ function close(){mode='closed';mini.hidden=true;modal.hidden=true;hideCalendar();el('pnl-open').setAttribute('aria-expanded','false');generation++;cancelAnimationFrame(frame);frame=0;history=[];shown=null;}
+ function hideCalendar(){calendar.hidden=true;modal.classList.remove('calendar-open');el('pnl-cal-open').setAttribute('aria-expanded','false');}
+ function paintCalendar(){let total=0,count=0;for(const c of calendarCells){const k=dateKey(c.t),v=c.t===day?lastDayPL:cfg.archive[k]?.v??daily[k]??null;if(Number.isFinite(v)){total+=v;count++;}paint(c.b,signed(v,0),v);}paint(el('pc-total'),count?signed(total):'—',count?total:null);paint(el('pc-covered'),count?'· '+count+' 日有数据':'');}
+ function buildCalendar(){const d=new Date(calendarMonth),yy=d.getUTCFullYear(),mm=d.getUTCMonth(),first=Date.UTC(yy,mm,1),days=new Date(Date.UTC(yy,mm+1,0)).getUTCDate(),host=el('pc-grid');el('pc-month').textContent=yy+' 年 '+(mm+1)+' 月';el('pc-next').disabled=first>=Date.UTC(new Date(day).getUTCFullYear(),new Date(day).getUTCMonth(),1);host.replaceChildren();calendarCells=[];for(const name of ['日','一','二','三','四','五','六']){const n=document.createElement('small');n.textContent=name;host.append(n);}for(let i=0;i<d.getUTCDay();i++)host.append(document.createElement('div'));for(let i=1;i<=days;i++){const t=first+(i-1)*DAY,e=document.createElement('div'),label=document.createElement('small'),b=document.createElement('b');e.className='pc-cell'+(t===day?' today':'');label.textContent=i;e.append(label,b);host.append(e);calendarCells.push({t,b});}paintCalendar();}
+ el('pnl-cal-open').onclick=()=>{if(!calendar.hidden){hideCalendar();return;}const now=new Date(day);calendarMonth=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1);calendar.hidden=false;modal.classList.add('calendar-open');el('pnl-cal-open').setAttribute('aria-expanded','true');buildCalendar();};
+ el('pc-close').onclick=hideCalendar;for(const [id,delta] of [['pc-prev',-1],['pc-next',1]])el(id).onclick=()=>{const d=new Date(calendarMonth);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1);buildCalendar();};
+ el('pnl-open').onclick=open;el('pnl-close').onclick=close;el('pnl-minimize').onclick=()=>show('mini');el('pm-expand').onclick=()=>show('full');el('pm-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)show('mini')});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='full'){if(!calendar.hidden)hideCalendar();else show('mini');}});
+ el('pm-float').onclick=()=>{floating=!floating;mini.classList.toggle('pm-float',floating);el('pm-float').textContent=floating?'停靠':'浮动';if(!floating){mini.style.left='';mini.style.top='';}lastDraw=0;};
+ const grip=mini.querySelector('.pm-drag');let drag=null;function moveFloat(x,y){mini.style.left=Math.max(0,Math.min(innerWidth-mini.offsetWidth,x))+'px';mini.style.top=Math.max(0,Math.min(innerHeight-mini.offsetHeight,y))+'px';}
+ grip.addEventListener('pointerdown',e=>{if(!floating)return;const r=mini.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};grip.setPointerCapture(e.pointerId);});grip.addEventListener('pointermove',e=>{if(drag)moveFloat(e.clientX-drag.x,e.clientY-drag.y);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(ev,()=>drag=null);window.addEventListener('resize',()=>{if(floating&&mode==='mini'){const r=mini.getBoundingClientRect();moveFloat(r.left,r.top);}lastDraw=0;});
  el('pnl-edit').onclick=()=>{const ed=el('pnl-editor');if(ed.hidden)buildEditor();ed.hidden=!ed.hidden;};
  el('pnl-save').onclick=()=>{const list=[];for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),qty=finite(q.value),cost=finite(c.value);if(qty>0)list.push({s:d.dataset.pnlSymbol,q:qty,c:Math.max(0,cost)});}const fx=Number(el('pnl-fx-input').value),debt=Number(el('pnl-debt-input').value);if(!Number.isFinite(fx)||fx<=0||fx>100||!Number.isFinite(debt)||debt<0){el('pnl-save-msg').textContent='请输入有效汇率和负债';return;}cfg.rows=list;cfg.fx=fx;cfg.debt=debt;cfg.since=Date.now();const ok=persist();el('pnl-save-msg').textContent=ok?'已保存至本机':'本机存储不可用，关闭页面会丢失';el('pnl-editor').hidden=ok;buildRows();shown=null;lastDraw=0;loadHistory();};
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(b=>b.onclick=()=>{cfg.ccy=b.dataset.pnlCcy;dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));persist();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.pnlDays);dialog.querySelectorAll('[data-pnl-days]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));loadHistory();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.pnlCcy===cfg.ccy)));
- document.addEventListener('visibilitychange',()=>{if(modal.hidden)return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
+ document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
 })();
 </script>
 </body>
