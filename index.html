@@ -388,6 +388,42 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ratio28 em{display:block;height:100%;background:var(--up);border-right:3px solid #090909;transform:translateX(-50%) skewX(-20deg)}
 .ratio28 span:last-child{text-align:right;color:var(--down)}
 </style>
+<style>
+/* Personal P&L — isolated, black/gold; no work while closed. */
+#pnl-open{color:#e9c883;border-color:#5b4930;background:#1b180f;font-weight:650}
+#pnl-modal[hidden],#pnl-editor[hidden]{display:none!important}
+#pnl-modal{position:fixed;inset:0;z-index:190;display:grid;place-items:center;background:#0009;padding:12px}
+#pnl-dialog{width:min(680px,100%);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 84% 0,#30291c 0,transparent 43%),#11110f;border:1px solid #625338;border-radius:12px;box-shadow:0 15px 48px #000b;color:#f4f0e7;font-variant-numeric:tabular-nums;--pnl-gold:#e9c883;--pnl-muted:#a7a093;--pnl-edge:#393226;--pnl-up:#f0485a;--pnl-down:#1fb26f}
+#pnl-dialog button,#pnl-dialog input{font:inherit;color:#eee;background:#1e1b15;border:1px solid #48402f;border-radius:6px;padding:6px 10px}
+#pnl-dialog button:hover{border-color:#c6a461}
+#pnl-dialog button[aria-pressed=true]{color:#f8dda3;background:#342a17;border-color:#7a643f}
+#pnl-dialog .ph{display:flex;align-items:center;gap:9px;padding:12px 16px;border-bottom:1px solid var(--pnl-edge)}
+#pnl-dialog .ph strong{font-size:16px}#pnl-dialog .ph .logo{display:grid;place-items:center;border:1px solid var(--pnl-gold);color:var(--pnl-gold);border-radius:5px;width:25px;height:25px;font-size:12px;font-weight:700}
+#pnl-dialog .p-grow{flex:1}#pnl-dialog .p-muted{color:var(--pnl-muted);font-size:11px}
+#pnl-dialog .p-live{font-size:11px;color:var(--pnl-gold);white-space:nowrap}
+#pnl-dialog .p-body{padding:14px 16px 10px;display:grid;gap:12px}
+#pnl-dialog .p-hero{display:flex;justify-content:space-between;align-items:end;gap:9px;padding-bottom:10px;border-bottom:1px solid var(--pnl-edge)}
+#pnl-dialog .p-label{font-size:12px;color:var(--pnl-muted)}
+#pnl-dialog .p-equity{font-family:inherit;font-size:clamp(29px,6vw,49px);font-weight:760;line-height:1.15;letter-spacing:-1.6px;color:#f9e8bd;white-space:nowrap}
+#pnl-dialog .p-alt{font-size:14px;color:var(--pnl-muted);white-space:nowrap}
+#pnl-dialog .p-daily{text-align:right;min-width:0}#pnl-dialog .p-daily b{display:block;font-size:clamp(16px,3vw,25px);white-space:nowrap}
+#pnl-dialog .p-daily span{font-size:13px}
+#pnl-dialog .p-up{color:var(--pnl-up)!important}#pnl-dialog .p-down{color:var(--pnl-down)!important}
+#pnl-dialog .p-ccy,#pnl-dialog .p-range{display:inline-flex;gap:3px;align-items:center}
+#pnl-dialog .p-ccy button,#pnl-dialog .p-range button{font-size:11px;padding:4px 8px}
+#pnl-dialog .p-row{display:flex;justify-content:space-between;align-items:center;gap:7px}
+#pnl-dialog canvas{display:block;width:100%;height:164px;margin-top:5px}
+#pnl-dialog .p-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--pnl-edge)}
+#pnl-dialog .p-stats>div{padding:10px 8px;min-width:0}#pnl-dialog .p-stats>div+div{border-left:1px solid var(--pnl-edge)}
+#pnl-dialog .p-stats b{display:block;font-size:clamp(12px,2.7vw,19px);white-space:nowrap}
+#pnl-dialog .p-hold{display:grid;grid-template-columns:.8fr .9fr 1.2fr 1.15fr;gap:5px;text-align:right;align-items:center;padding:8px 0;border-bottom:1px solid var(--pnl-edge)}
+#pnl-dialog .p-hold>div:first-child{text-align:left}#pnl-dialog .p-hold b{display:block;font-size:13px;white-space:nowrap}#pnl-dialog .p-hold small{display:block;color:var(--pnl-muted);font-size:11px;white-space:nowrap}
+#pnl-dialog .p-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:7px}
+#pnl-dialog .p-day{background:#191712;border:1px solid var(--pnl-edge);border-radius:3px;padding:7px 2px;text-align:center;min-width:0}#pnl-dialog .p-day:last-child{border-color:var(--pnl-gold)}#pnl-dialog .p-day small{display:block;color:var(--pnl-muted);font-size:11px}#pnl-dialog .p-day b{font-size:11px;white-space:nowrap}
+#pnl-dialog #pnl-editor{padding:10px;background:#19160f;border:1px solid var(--pnl-edge);border-radius:6px;margin-top:8px}
+#pnl-dialog .p-inputrow{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:6px;margin:5px 0}#pnl-dialog input{width:100%;min-width:0;font-size:16px}#pnl-dialog .p-footer{display:flex;gap:10px;justify-content:space-between;padding:9px 16px;border-top:1px solid var(--pnl-edge);color:var(--pnl-muted);font-size:11px}
+@media(max-width:520px){#pnl-modal{padding:5px}#pnl-dialog{max-height:calc(100dvh - 10px)}#pnl-dialog .p-body{padding:10px;gap:9px}#pnl-dialog .ph{padding:10px}#pnl-dialog .p-equity{font-size:clamp(22px,6.7vw,33px);letter-spacing:-.9px}#pnl-dialog .p-alt{font-size:12px}#pnl-dialog .p-daily b{font-size:15px}#pnl-dialog .p-hold b{font-size:11px}#pnl-dialog .p-hold small{font-size:10px}#pnl-dialog .p-day b{font-size:10px}#pnl-dialog .p-ccy button,#pnl-dialog .p-range button{padding:4px 5px}#pnl-dialog .p-stats>div{padding:7px 4px}#pnl-dialog .p-stats b{font-size:12px}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -395,6 +431,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <div class="brand" aria-label="DK Quant">DK <span>Quant</span></div>
     <div class="idx-bar" id="idx-bar" aria-label="全球指数"></div>
     <select id="period" aria-label="走势周期"><option value="1">1m</option><option value="5">5m</option><option value="15">15m</option><option value="60" selected>1h</option><option value="240">4h</option><option value="1440">1d</option><option value="10080">1w</option></select>
+    <button type="button" class="action" id="pnl-open" aria-haspopup="dialog" aria-expanded="false">P&amp;L</button>
     <button class="action icon" id="settings-open" title="品种 / 布局" aria-label="品种 / 布局">⚙</button>
     <button type="button" class="action primary icon" id="full" title="全屏" aria-label="全屏">⛶</button>
   </header>
@@ -1668,6 +1705,100 @@ function applyMarketSplit(){
 window.addEventListener('resize',applyMarketSplit);window.addEventListener('pageshow',applyMarketSplit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(applyMarketSplit,300);});document.addEventListener('fullscreenchange',applyMarketSplit);
 mlToggle(true); // the market-wide liquidation sidebar is always shown
 if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=new ResizeObserver(()=>{const w=$('grid').clientWidth;if(w===lastBoardWidth)return;lastBoardWidth=w;if(marketSplitLayout.classList.contains('with-liq')&&innerWidth>=700){$('grid').style.setProperty('--split-cols',Math.max(1,Math.min(4,Math.floor((w+7)/175))));}scheduleRefit();});boardResize.observe($('grid'));}
+</script>
+<div id="pnl-modal" hidden><section id="pnl-dialog" role="dialog" aria-modal="true" aria-labelledby="pnl-title">
+<header class="ph"><span class="logo">DK</span><strong id="pnl-title">个人 P&amp;L</strong><span class="p-grow"></span><span class="p-live" id="pnl-status">未配置</span><button id="pnl-close" type="button" aria-label="关闭个人资产">关闭 ×</button></header>
+<div class="p-body">
+<div class="p-hero"><div><div class="p-label">账户净值 <span class="p-ccy"><button type="button" data-pnl-ccy="USD" aria-pressed="true">USD</button><button type="button" data-pnl-ccy="CNY" aria-pressed="false">CNY</button></span></div><div class="p-equity" data-pnl-v="eq">—</div><div class="p-alt" data-pnl-v="alt">—</div></div><div class="p-daily"><div class="p-label">今日 P&amp;L · UTC</div><b data-pnl-v="daily">—</b><span data-pnl-v="pct">—</span><div class="p-alt" data-pnl-v="dailyAlt">—</div></div></div>
+<section><div class="p-row"><strong>净值走势</strong><span class="p-range"><button type="button" data-pnl-days="1" aria-pressed="true">1日</button><button type="button" data-pnl-days="7" aria-pressed="false">1周</button><button type="button" data-pnl-days="30" aria-pressed="false">1月</button><button type="button" data-pnl-days="365" aria-pressed="false">1年</button></span></div><canvas id="pnl-canvas" role="img" aria-label="按当前持仓估算的历史净值走势"></canvas><div class="p-row p-muted"><span id="pnl-chart-start">—</span><span id="pnl-chart-note">历史按当前持仓回算</span><span>现在</span></div></section>
+<div class="p-stats"><div><span class="p-label">总资产</span><b data-pnl-v="gross">—</b></div><div><span class="p-label">持仓浮盈</span><b data-pnl-v="profit">—</b></div><div><span class="p-label">总负债</span><b data-pnl-v="debt">—</b></div></div>
+<section><div class="p-row"><strong>持仓</strong><button type="button" id="pnl-edit">编辑持仓</button></div><div class="p-hold p-muted"><div>币种 / 数量</div><div>均价</div><div>现价 / 市值</div><div>浮动盈亏</div></div><div id="pnl-holdings"></div>
+<div id="pnl-editor" hidden><div class="p-inputrow p-muted"><span>币种</span><span>数量</span><span>均价 USD</span></div><div id="pnl-fields"></div><div class="p-inputrow"><label for="pnl-debt-input">负债 USD</label><input id="pnl-debt-input" type="number" min="0" step="any"><span></span></div><div class="p-inputrow"><label for="pnl-fx-input">USD/CNY 汇率</label><input id="pnl-fx-input" type="number" min="0.01" max="100" step="any"><span class="p-muted">手动汇率</span></div><div class="p-row"><small class="p-muted" id="pnl-save-msg">仅保存于本机浏览器</small><button id="pnl-save" type="button">保存持仓</button></div></div></section>
+<section><div class="p-row"><strong>每日盈亏</strong><span class="p-muted">UTC · 价格变动估算</span></div><div class="p-days" id="pnl-daily-list"></div></section>
+</div><footer class="p-footer"><span id="pnl-source">永续报价估值 · USDT≈USD · USDC≈USD</span><span id="pnl-rate-label">—</span></footer>
+</section></div>
+<script>
+/* Personal P&L: local-only portfolio, valuation from the existing quote state.
+   No private API, no extra WebSocket, zero animation work while closed. */
+(()=>{
+ const el=id=>document.getElementById(id),modal=el('pnl-modal'),dialog=el('pnl-dialog'),key='dk_quant_personal_pnl_v1',DAY=86400000;
+ const base=['BTC','ETH','NVDA','SOL','USDT','USDC'],stable=s=>s==='USDT'||s==='USDC';
+ const symbols=()=>[...new Set([...base,...assets.filter(a=>a.type==='perp').map(a=>a.binance.replace(/USDT$/,''))])];
+ let cfg={rows:[],debt:0,fx:7,ccy:'USD',since:0,archive:{}};
+ try{const saved=JSON.parse(safeStorage.get(key)||'null');if(saved&&Array.isArray(saved.rows))cfg={...cfg,...saved};}catch{}
+ const finite=v=>Number.isFinite(Number(v))?Number(v):0;
+ cfg.rows=cfg.rows.filter(r=>r&&/^[A-Z0-9]{2,20}$/.test(r.s)&&Number(r.q)>0).map(r=>({s:r.s,q:Math.max(0,finite(r.q)),c:Math.max(0,finite(r.c))}));
+ cfg.debt=Math.max(0,finite(cfg.debt));cfg.fx=finite(cfg.fx)>0?finite(cfg.fx):7;cfg.ccy=cfg.ccy==='CNY'?'CNY':'USD';
+ cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
+ const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
+ let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,resize=null,historyStatus='',historyLoading=false;
+ const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const fmt0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+ const startDay=t=>Math.floor(t/DAY)*DAY;
+ const dateKey=t=>new Date(t).toISOString().slice(0,10);
+ const sign=v=>v<0?'−':'+';
+ const num=(v,n=2)=>n===0?fmt0.format(Math.abs(v)):fmt2.format(Math.abs(v));
+ const money=(v,n=2,ccy=cfg.ccy)=>Number.isFinite(v)?(v<0?'−':'')+(ccy==='CNY'?'¥':'$')+num(v*(ccy==='CNY'?cfg.fx:1),n):'—';
+ const signed=(v,n=2,ccy=cfg.ccy)=>Number.isFinite(v)?(v>=0?'+':'')+money(v,n,ccy):'—';
+ const pct=v=>Number.isFinite(v)?sign(v)+num(v)+'%':'—';
+ function paint(n,text,value){if(n.textContent!==text)n.textContent=text;if(value!==undefined){n.classList.toggle('p-up',Number.isFinite(value)&&value>0);n.classList.toggle('p-down',Number.isFinite(value)&&value<0)}}
+ function persist(){const keys=Object.keys(cfg.archive).sort().slice(0,-400);for(const k of keys)delete cfg.archive[k];return safeStorage.set(key,JSON.stringify(cfg))}
+ function price(s){if(stable(s))return {p:1,stale:false};const a=assets.find(a=>a.type==='perp'&&a.binance===s+'USDT');if(!a)return {p:null,stale:true};const st=state[a.id];return {p:Number.isFinite(st.price)&&st.price>0?st.price:null,stale:!st.readAt||Date.now()-st.readAt>15000||!!st.error};}
+ function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=r.q*v.p;if(r.c>0)profit+=r.q*(v.p-r.c);else costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
+ function buildRows(){rowEls=[];const host=el('pnl-holdings');host.replaceChildren();for(const r of cfg.rows){const e=document.createElement('div');e.className='p-hold';e.innerHTML='<div><b></b><small></small></div><div><b></b></div><div><b></b><small></small></div><div><b></b><small></small></div>';const n=[...e.querySelectorAll('b,small')];n[0].textContent=r.s;n[1].textContent=String(r.q);host.append(e);rowEls.push(n);}if(!rowEls.length){const e=document.createElement('p');e.className='p-muted';e.textContent='尚未录入持仓';host.append(e);}}
+ function buildEditor(){const f=el('pnl-fields');f.replaceChildren();for(const s of [...new Set([...symbols(),...cfg.rows.map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s);if(!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.debt;el('pnl-fx-input').value=cfg.fx;function addField(s,r){const d=document.createElement('div');d.className='p-inputrow';d.dataset.pnlSymbol=s;const label=document.createElement('b');label.textContent=s;const q=document.createElement('input'),c=document.createElement('input');for(const n of [q,c]){n.type='number';n.min='0';n.step='any';}q.setAttribute('aria-label',s+' 数量');c.setAttribute('aria-label',s+' 均价 USD');q.value=r?r.q:'';q.placeholder='0';c.value=r?r.c||'':stable(s)?'1':'';c.placeholder='选填';d.append(label,q,c);f.insertBefore(d,f.querySelector('select'));}}
+ function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=day-i*DAY,e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
+ async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
+ function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=r.q*p;}return v}
+ async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),active=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
+ const interval=range===1?'15m':range===7?'1h':range===30?'4h':'1d',limit=range===1?100:range===7?170:range===30?182:366;
+ // Each held noncash asset requests only on open/range change/day rollover.
+ const dayJobs=active.map(r=>candles(r.s,'1d',Math.min(400,Math.max(range===365?366:8,Math.ceil((day-(cfg.since||day))/DAY)+2))));
+ const chartJobs=interval==='1d'?dayJobs:active.map(r=>candles(r.s,interval,limit));
+ try{
+  const [ds,hs]=await Promise.all([Promise.allSettled(dayJobs),Promise.allSettled(chartJobs)]);
+  if(g!==generation||modal.hidden)return;
+  const maps=(rs)=>new Map(active.map((r,i)=>[r.s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
+  const dm=maps(ds),hm=maps(hs),get=(m,t)=>rows.map(r=>stable(r.s)?{o:1,c:1}:m.get(r.s)?.get(t));
+  const todayRows=get(dm,day);opening=valueAt(todayRows,'o',cfg.debt);
+  const oldest=Math.max(day-399*DAY, startDay(cfg.since||day));
+  for(let t=Math.min(day-6*DAY,oldest);t<day;t+=DAY){const rr=get(dm,t),o=valueAt(rr,'o',cfg.debt),c=valueAt(rr,'c',cfg.debt);if(o!==null&&c!==null){const result=c-o;daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
+  if(cfg.since)persist();
+  const now=Date.now(),step=range===1?900000:range===7?3600000:range===30?14400000:DAY,first=range===1?day:Math.floor((now-range*DAY)/step)*step;
+  for(let t=first;t<=now;t+=step){const rr=get(hm,t),v=valueAt(rr,'o',cfg.debt);if(v!==null)history.push({t,v});}
+  historyStatus=history.length?'按当前持仓回算':'历史数据不可用';if(opening===null)historyStatus+=' · 今日基准缺失';
+ }catch{if(g===generation)historyStatus='历史数据不可用'}finally{if(g===generation)historyLoading=false;}
+ }
+ function renderChart(eq,now){const cv=el('pnl-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(2,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+ const pts=history.slice();if(Number.isFinite(eq))pts.push({t:now,v:eq});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
+ const min=Math.min(...pts.map(p=>p.v)),max=Math.max(...pts.map(p=>p.v)),pad=Math.max(1,(max-min)*.15),lo=min-pad,hi=max+pad,top=18,bt=h-19,right=w-7,first=range===1?day:now-range*DAY;
+ const x=t=>3+Math.max(0,Math.min(1,(t-first)/Math.max(1,now-first)))*(right-3),y=v=>bt-(v-lo)/(hi-lo)*(bt-top);
+ ctx.strokeStyle='#393226';ctx.lineWidth=1;for(let i=0;i<4;i++){const yy=top+(bt-top)*i/3;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ const line=()=>{ctx.moveTo(x(pts[0].t),y(pts[0].v));for(let i=1;i<pts.length;i++)ctx.lineTo(x(pts[i].t),y(pts[i].v));};
+ const grad=ctx.createLinearGradient(0,top,0,bt);grad.addColorStop(0,'#e9c88342');grad.addColorStop(1,'#e9c88303');ctx.beginPath();line();ctx.lineTo(x(pts.at(-1).t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();line();ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='#e9c883';ctx.stroke();
+ const last=pts.at(-1);ctx.fillStyle='#e9c883';ctx.beginPath();ctx.arc(x(last.t),y(last.v),3,0,Math.PI*2);ctx.fill();ctx.font='11px Arial';ctx.textAlign='right';ctx.fillText(money(last.v),w-5,Math.max(12,y(last.v)-10));ctx.fillStyle='#a7a093';ctx.textAlign='left';ctx.fillText(money(pts[0].v,0),3,h-3);
+ }
+ function step(t){frame=0;if(modal.hidden||document.hidden)return;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();}const a=actual();
+ if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
+ let gross=0,profit=0,complete=true,costOK=true,changed=false;
+ cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else costOK=false;}changed||=shown[i]!==prev;const n=rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
+ const entered=cfg.since>0,eq=complete&&entered?gross-cfg.debt:null,dayPL=eq!==null&&opening!==null?eq-opening:null,other=cfg.ccy==='USD'?'CNY':'USD';
+ paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered?money(cfg.debt):'—');
+ paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':a.stale?'报价较旧':'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · 手动');
+ for(const d of dailyEls){const k=dateKey(d.t),v=d.t===day?dayPL:cfg.archive[k]?.v??daily[k]??null;paint(d.v,signed(v,0),v);}
+ if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>15000){const prev=history.at(-1);if(prev&&now-prev.t>15000&&now-lastHist>15000){history.push({t:now,v:a.eq});if(history.length>700)history.splice(0,history.length-700);}lastHist=now;}
+ if(changed||now-lastDraw>500){lastDraw=now;renderChart(eq,now);}
+ }frame=requestAnimationFrame(step);}
+ function open(){if(!modal.hidden)return;modal.hidden=false;el('pnl-open').setAttribute('aria-expanded','true');buildRows();buildEditor();el('pnl-editor').hidden=!!cfg.since;shown=null;day=startDay(Date.now());loadHistory();lastDraw=0;frame=requestAnimationFrame(step);el('pnl-close').focus({preventScroll:true});}
+ function close(){modal.hidden=true;el('pnl-open').setAttribute('aria-expanded','false');generation++;cancelAnimationFrame(frame);frame=0;history=[];shown=null;el('pnl-open').focus({preventScroll:true});}
+ el('pnl-open').onclick=open;el('pnl-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden){close();}});
+ el('pnl-edit').onclick=()=>{const ed=el('pnl-editor');if(ed.hidden)buildEditor();ed.hidden=!ed.hidden;};
+ el('pnl-save').onclick=()=>{const list=[];for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),qty=finite(q.value),cost=finite(c.value);if(qty>0)list.push({s:d.dataset.pnlSymbol,q:qty,c:Math.max(0,cost)});}const fx=Number(el('pnl-fx-input').value),debt=Number(el('pnl-debt-input').value);if(!Number.isFinite(fx)||fx<=0||fx>100||!Number.isFinite(debt)||debt<0){el('pnl-save-msg').textContent='请输入有效汇率和负债';return;}cfg.rows=list;cfg.fx=fx;cfg.debt=debt;cfg.since=Date.now();const ok=persist();el('pnl-save-msg').textContent=ok?'已保存至本机':'本机存储不可用，关闭页面会丢失';el('pnl-editor').hidden=ok;buildRows();shown=null;lastDraw=0;loadHistory();};
+ dialog.querySelectorAll('[data-pnl-ccy]').forEach(b=>b.onclick=()=>{cfg.ccy=b.dataset.pnlCcy;dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));persist();lastDraw=0;});
+ dialog.querySelectorAll('[data-pnl-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.pnlDays);dialog.querySelectorAll('[data-pnl-days]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));loadHistory();lastDraw=0;});
+ dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.pnlCcy===cfg.ccy)));
+ document.addEventListener('visibilitychange',()=>{if(modal.hidden)return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
+})();
 </script>
 </body>
 </html>
