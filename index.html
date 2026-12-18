@@ -1783,15 +1783,15 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=day-i*DAY,e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
  async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
  function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=r.q*p;}return v}
- async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),active=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
+ async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
  const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
- const dayJobs=active.map(r=>candles(r.s,'1d',Math.min(400,Math.max(range===365?366:32,Math.ceil((day-(cfg.since||day))/DAY)+2))));
- const chartJobs=interval==='1d'?dayJobs:active.map(r=>candles(r.s,interval,limit));
+ const dayJobs=held.map(r=>candles(r.s,'1d',Math.min(400,Math.max(range===365?366:32,Math.ceil((day-(cfg.since||day))/DAY)+2))));
+ const chartJobs=interval==='1d'?dayJobs:held.map(r=>candles(r.s,interval,limit));
  try{
   const [ds,hs]=await Promise.all([Promise.allSettled(dayJobs),Promise.allSettled(chartJobs)]);
   if(g!==generation||!active())return;
-  const maps=(rs)=>new Map(active.map((r,i)=>[r.s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
+  const maps=(rs)=>new Map(held.map((r,i)=>[r.s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
   const dm=maps(ds),hm=maps(hs),get=(m,t)=>rows.map(r=>stable(r.s)?{o:1,c:1}:m.get(r.s)?.get(t));
   const todayRows=get(dm,day);opening=valueAt(todayRows,'o',cfg.debt);
   const oldest=Math.max(day-399*DAY, startDay(cfg.since||day));
