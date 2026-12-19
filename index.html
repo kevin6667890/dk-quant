@@ -1330,6 +1330,101 @@ function startBook21(c){
  c.extraCleanup=[()=>{closed=true;gen++;clearInterval(watch);clearTimeout(fallback);clearTimeout(retry);if(socket){socket.onclose=null;socket.close()}}];
  connect()
 }
+// Additional public linear USDT venues, scoped to the open chart. No UI or main quote changes.
+function startMultiVenue(c){
+ const sym=c.sym,base=sym.replace(/USDT$/,''),okInst=base+'-USDT-SWAP';
+ if(!/^[A-Z0-9]+USDT$/.test(sym))return;
+ const alive=()=>liveChart===c;
+ c.multiBooks=new Map();c.extraInbox=[];c.multiTradeStart=new Map();c.multiTradeOffline=new Set();c.multiFlowGap=0;
+ const cleaners=c.extraCleanup,ac=new AbortController();cleaners.push(()=>ac.abort());
+ function link(key,url,args,ping,handler,tradeVenue){
+  let ws,timer,watch,retry,stopped=false,attempt=0,last=0,opened=0;
+  const isCurrent=s=>alive()&&!stopped&&s===ws;
+  function clear(){clearInterval(timer);clearInterval(watch);clearTimeout(retry);}
+  function lost(){c.multiBooks.delete(key);if(tradeVenue&&c.multiTradeStart.has(tradeVenue)){c.multiFlowGap=Date.now();c.multiTradeOffline.add(tradeVenue);}}
+  function connect(){
+   if(!alive()||stopped)return;last=Date.now();
+   try{ws=new WebSocket(url)}catch{retry=setTimeout(connect,10000);return}
+   const s=ws;let memory={};
+   s.onopen=()=>{if(!isCurrent(s))return;opened=last=Date.now();s.send(JSON.stringify(args));timer=setInterval(()=>{if(s.readyState===1)s.send(ping)},20000);};
+   s.onmessage=e=>{
+    if(!isCurrent(s))return;last=Date.now();if(e.data==='pong')return;
+    let q;try{q=JSON.parse(key==='Bitget'?e.data.replace(/("(?:seq|pseq)"\s*:\s*)(\d+)/g,'$1"$2"'):e.data)}catch{return}
+    if(q.event==='error'||q.success===false){stopped=true;lost();clear();s.close();return;}
+    try{if(handler(q,memory,opened,()=>s.close()))attempt=0;}catch{s.close();}
+   };
+   s.onerror=()=>s.close();
+   s.onclose=()=>{clear();if(!isCurrent(s))return;lost();retry=setTimeout(connect,Math.min(30000,2000*2**Math.min(attempt++,4)));};
+   watch=setInterval(()=>{if(isCurrent(s)&&Date.now()-last>45000)s.close()},5000);
+  }
+  cleaners.push(()=>{stopped=true;clear();if(ws){ws.onclose=ws.onmessage=ws.onopen=null;ws.close();}c.multiBooks.delete(key);});
+  connect();
+ }
+ const dedupe=new Map();
+ function trade(src,id,p,v,t,side,opened){
+  p=+p;v=+v;t=+t;
+  if(!id||!(p>0&&v>0&&t>0)||!Number.isFinite(p*v)||!['buy','sell'].includes(side)||t<opened-2000||t>Date.now()+10000)return false;
+  let m=dedupe.get(src);if(!m){m=new Map();dedupe.set(src,m)}id=String(id);
+  if(m.has(id))return false;m.set(id,t);if(m.size>8192)m.delete(m.keys().next().value);
+  if(!c.multiTradeStart.has(src))c.multiTradeStart.set(src,Math.max(t,opened));c.multiTradeOffline.delete(src);
+  const x={p,v,t,buy:side==='buy',src};
+  // Count every valid extra fill once, even when the visual tape is saturated.
+  c.flowAdd(x);tapeCount(c,Date.now(),1);c.extraInbox.push(x);if(c.extraInbox.length>6000)c.extraInbox.splice(0,c.extraInbox.length-5000);
+  return true;
+ }
+ function book(key,m,snapshot,b,a,seq,prev,factor,close){
+  if(snapshot){m.b=new Map();m.a=new Map();m.seq=null;}
+  if(!m.b||!m.a)return false;
+  if(!snapshot&&prev!=null&&m.seq!=null&&String(prev)!==String(m.seq)){close();return false}
+  if(!snapshot&&prev==null&&seq!=null&&m.seq!=null&&+seq<+m.seq)return false;
+  if(seq!=null)m.seq=seq;
+  for(const [dst,rows] of [[m.b,b],[m.a,a]])for(const [ps,vs] of rows||[]){const p=+ps,v=+vs*factor;if(!(p>0)||!Number.isFinite(v)||v<0)continue;if(v>0)dst.set(p,v);else dst.delete(p);}
+  if(m.b.size>5000||m.a.size>5000){close();return false}
+  if(m.b.size&&m.a.size)c.multiBooks.set(key,{b:m.b,a:m.a,at:Date.now()});else c.multiBooks.delete(key);
+  return true;
+ }
+ link('Bybit','wss://stream.bybit.com/v5/public/linear',{op:'subscribe',args:['orderbook.1000.'+sym,'publicTrade.'+sym]},JSON.stringify({op:'ping'}),(q,m,opened,close)=>{
+  if(q.topic==='publicTrade.'+sym){for(const a of q.data||[])if(a.s===sym)trade('Bybit',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}
+  if(q.topic==='orderbook.1000.'+sym&&q.data?.s===sym){const d=q.data;return book('Bybit',m,q.type==='snapshot'||d.u===1,d.b,d.a,d.u,null,1,close)}return false;
+ },'Bybit');
+ link('Bitget','wss://ws.bitget.com/v3/ws/public',{op:'subscribe',args:['books','publicTrade'].map(topic=>({instType:'usdt-futures',topic,symbol:sym}))},'ping',(q,m,opened,close)=>{
+  if(q.arg?.symbol!==sym)return false;
+  if(q.arg.topic==='publicTrade'){for(const a of q.data||[])trade('Bitget',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}
+  if(q.arg.topic==='books'){for(const d of q.data||[])if(!book('Bitget',m,q.action==='snapshot',d.b,d.a,d.seq,d.pseq,1,close))return false;return true;}return false;
+ },'Bitget');
+ // OKX quantities are contracts, not coins. Discover and validate face value before subscribing.
+ (async()=>{try{
+  const timeout=setTimeout(()=>ac.abort(),5000);let data;try{const r=await fetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId='+encodeURIComponent(okInst),{signal:ac.signal,cache:'no-store'});if(!r.ok)return;data=await r.json()}finally{clearTimeout(timeout)}
+  const d=data?.data?.find(x=>x.instId===okInst&&x.state==='live'&&x.ctType==='linear'&&x.settleCcy==='USDT'&&x.ctValCcy===base);
+  const factor=Number(d?.ctVal)*(Number(d?.ctMult)||1);if(!alive()||!(factor>0&&Number.isFinite(factor)))return;
+  const sub=channel=>({op:'subscribe',args:[{channel,instId:okInst}]});
+  link('OKX','wss://ws.okx.com:8443/ws/v5/public',sub('books'),'ping',(q,m,opened,close)=>{
+   if(q.arg?.instId!==okInst||q.arg.channel!=='books')return false;
+   for(const a of q.data||[]){if(!book('OKX',m,q.action==='snapshot',a.bids,a.asks,a.seqId,a.prevSeqId,factor,close))return false}return true;
+  });
+  link('OKX-trade','wss://ws.okx.com:8443/ws/v5/business',sub('trades-all'),'ping',(q,m,opened)=>{
+   if(q.arg?.instId!==okInst||q.arg.channel!=='trades-all')return false;
+   for(const a of q.data||[])trade('OKX',a.tradeId,a.px,+a.sz*factor,a.ts,a.side,opened);return true;
+  },'OKX');
+ }catch{}})();
+}
+// Aggregate valid venue snapshots on the existing 100 ms paint cadence, not on every WS message.
+function mergedVenueBook(c,now){
+ const inputs=[];
+ if(c.book&&now-c.book.at<=6000)inputs.push(['Binance',c.book]);
+ for(const [key,b] of c.multiBooks||[])if(now-b.at<=6000)inputs.push([key,b]);
+ if(!inputs.length)return null;
+ const old=c.multiBookInputs;
+ if(old&&old.length===inputs.length&&old.every((x,i)=>x[0]===inputs[i][0]&&x[1]===inputs[i][1]))return c.multiBookResult;
+ const valid=[];let bestBid=-Infinity,bestAsk=Infinity;
+ for(const [key,b] of inputs){const bid=b.bestBid??(b.b instanceof Map?bookBest(b.b,true):+b.b[0]?.[0]),ask=b.bestAsk??(b.a instanceof Map?bookBest(b.a,false):+b.a[0]?.[0]);if(!(bid>0&&ask>bid&&Number.isFinite(ask)))continue;valid.push([key,b]);bestBid=Math.max(bestBid,bid);bestAsk=Math.min(bestAsk,ask)}
+ const sources=valid.map(x=>x[0]).join('|');if(c.multiBookSources!==sources){c.multiBookSources=sources;c.bookMarkPrev=null;}
+ c.multiBookInputs=inputs;if(!valid.length)return c.multiBookResult=null;
+ if(valid.length===1)return c.multiBookResult=valid[0][1];
+ function* rows(side){for(const [,b] of valid)yield* b[side]}
+ return c.multiBookResult={b:rows('b'),a:rows('a'),bestBid,bestAsk,at:now,backup:valid.every(x=>x[1].backup)};
+}
+
 function initFlow21(c){
  const ratio=c.host.querySelector('.ratio28'),meter=ratio.querySelector('em'),pct=ratio.querySelectorAll('span');
  let previous=-2;
@@ -1375,7 +1470,7 @@ function initFlow21(c){
    show(...current)}
   if(current.some((v,i)=>v!==goal[i]))raf=requestAnimationFrame(frame)
  }
- const buckets=new Map();let last=0,broken=0,cutoff=0,loaded=false;
+ const buckets=new Map(),extraBuckets=new Map();let last=0,broken=0,cutoff=0,loaded=false;
  const minute=60000;
  async function backfill(){
   if(liveChart!==c)return;
@@ -1400,7 +1495,8 @@ function initFlow21(c){
  const fmt=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
  c.flowAdd=x=>{
   if(x.gap){broken=x.t;return}
-  last=x.t;if(x.t<=cutoff)return;
+  if(x.src){const key=Math.floor(x.t/minute),b=extraBuckets.get(key)||[0,0];b[x.buy?0:1]+=x.p*x.v;extraBuckets.set(key,b);return;}
+  last=Math.max(last,x.t);if(x.t<=cutoff)return;
   const key=Math.floor(x.t/minute),b=buckets.get(key)||[0,0];b[x.buy?0:1]+=x.p*x.v;buckets.set(key,b);
  };
  c.paintFlow=()=>{
@@ -1414,7 +1510,9 @@ function initFlow21(c){
     oldest=Math.min(oldest,t);const weight=Math.min(1,(t+minute-begin)/minute);
     buy+=b[0]*weight;sell+=b[1]*weight;
   }
-  const label=broken>begin?'缺笔':!loaded||oldest>begin?'历史不足':'';
+  for(const [k,b] of extraBuckets){const t=k*minute;if(t+minute<=begin){extraBuckets.delete(k);continue}if(t>end)continue;const weight=Math.min(1,(t+minute-begin)/minute);buy+=b[0]*weight;sell+=b[1]*weight;}
+  const incomplete=[...(c.multiTradeStart?.values()||[])].some(t=>t>begin);
+  const label=broken>begin||(c.multiFlowGap||0)>begin||c.multiTradeOffline?.size?'缺笔':!loaded||oldest>begin||incomplete?'历史不足':'';
   if(note.textContent!==label)note.textContent=label;
   goal=[Math.round(buy),Math.round(sell)];
   if(!current||reducedMotion.matches){current=goal;show(...current);return}
@@ -1425,15 +1523,17 @@ function initFlow21(c){
 function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
  const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div><span>主动买入<small data-window></small></span><b data-flow>—</b></div><div>主动卖出<b data-flow>—</b></div><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div><div>净主动流<b data-flow>—</b></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
- startBook21(c);initFlow21(c);
+ startBook21(c);initFlow21(c);startMultiVenue(c);
  async function pollOI(){if(liveChart!==c)return;try{const r=await binanceFetch('/futures/data/openInterestHist?symbol='+encodeURIComponent(c.sym)+'&period=5m&limit=500',6000);if(liveChart===c&&Array.isArray(r)){c.oi=r.map(x=>({t:+x.timestamp,v:+x.sumOpenInterest})).filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.v)).sort((a,b)=>a.t-b.t);queueLive(c);}}catch{}}
  pollOI();c.oiTimer=setInterval(pollOI,30000);c.panelTimer=setInterval(()=>{if(liveChart===c&&!document.hidden){c.paintFlow();paintDerivatives(c)}},100);startTape(c);}
 // Tape = every individual fill, like a stock time & sales. Binance futures only streams aggregated trades,
 // so poll REST /fapi/v1/trades about once a second and replay each fill at its own exchange time with a
 // fixed lag a bit longer than one poll. Rows then arrive one by one in real order, about 1 s late.
 const TAPE_POLL_MS=500,TAPE_KEEP=200;
+function tapeCount(c,now,n){const k=Math.floor(now/250);const m=c.tapeRateBuckets||(c.tapeRateBuckets=new Map());m.set(k,(m.get(k)||0)+n);if(m.size>24)for(const key of m.keys())if(key<k-20)m.delete(key);}
+function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tapeRateBuckets||[]){if(key<=k-20){c.tapeRateBuckets.delete(key);continue;}n+=v;}return Math.round(n/5);}
 function startTape(c){
- c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeTimes=[];
+ c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeRateBuckets=new Map();
  async function poll(){
   if(liveChart!==c)return;const began=Date.now();
   try{
@@ -1447,12 +1547,14 @@ function startTape(c){
    if(newest){c.tapeLags.push(now-newest);if(c.tapeLags.length>10)c.tapeLags.shift();
     // Replay offset: worst recent fetch lag + one poll interval, so a fill is never scheduled in the past.
     const target=Math.min(4000,Math.max(...c.tapeLags)+TAPE_POLL_MS+150);c.tapeLag=c.tapeLag==null?target:c.tapeLag+(target-c.tapeLag)*.2;}
-   for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0)c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});}
+   let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count);
+   if(c.multiTradeStart?.size)c.tapeQueue.sort((a,b)=>a.t-b.t);
   }catch{}
   if(liveChart===c)c.pollTimer=setTimeout(poll,Math.max(200,TAPE_POLL_MS-(Date.now()-began)));
  }
  function drip(){
   if(liveChart!==c)return;const now=Date.now();const added=[];
+  if(c.extraInbox?.length){const inbox=c.extraInbox;c.extraInbox=[];for(const x of inbox)c.tapeQueue.push(x);c.tapeQueue.sort((a,b)=>a.t-b.t);if(c.tapeLag==null)c.tapeLag=800;}
   // Runs every display frame (60/120 Hz), so each fill appears at its own exchange time instead of in 50 ms steps.
   // Fills that are due now (a sweep of many fills in the same millisecond, or a poll that came back late)
   // cascade in over ~0.3 s instead of appearing as one block; a backlog longer than the list goes in at once.
@@ -1461,15 +1563,13 @@ function startTape(c){
   // pours in as a quick stream rather than landing as one block.
   const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
   const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
-  const got=[];for(let k=0;k<take;k++){const x=c.tapeQueue.shift();if(!x.gap)c.tapeTimes.push(now);got.push(x);}
-  for(const x of got){c.flowAdd(x);added.push(x);}
+  const got=c.tapeQueue.splice(0,take);for(const x of got){if(!x.src)c.flowAdd(x);added.push(x);}
   if(c.tapeQueue.length>5000){const gap=c.tapeQueue.length-5000;c.tapeQueue.splice(0,gap);c.tapeQueue.unshift({gap,t:c.tapeQueue[0].t})}
   if(added.length){
    const n=Math.min(added.length,TAPE_KEEP),len=Math.min(TAPE_KEEP,c.tape.length+n);
    c.tape.length=len;c.tape.copyWithin(n,0,len-n);
    for(let i=0;i<n;i++)c.tape[i]=added[added.length-i-1];c.tapeVersion+=added.length;paintTape(c,added);}
-  while(c.tapeTimes.length&&c.tapeTimes[0]<now-5000)c.tapeTimes.shift();
-  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒延迟 · '+Math.round(c.tapeTimes.length/5)+' 笔/秒';if(rate.textContent!==text)rate.textContent=text;}
+  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒延迟 · '+tapeCountRate(c,now)+' 笔/秒';if(rate.textContent!==text)rate.textContent=text;}
   // Frame-by-frame only while fills are due; otherwise sleep until the next one is (max 100 ms).
   const next=c.tapeQueue[0],wait=next&&c.tapeLag!=null?next.t+c.tapeLag-Date.now():100;
   if(wait<=16)c.tapeFrame=requestAnimationFrame(drip);else{c.tapeFrame=0;c.tapeTimer=setTimeout(drip,Math.min(100,wait-8));}
@@ -1509,7 +1609,7 @@ function paintTape(c,added){
 function stopDerivatives(c){clearTimeout(c.pollTimer);if(c.audio)c.audio.close().catch(()=>{});for(const fn of c.extraCleanup||[])fn();clearInterval(c.oiTimer);clearInterval(c.panelTimer);for(const t of c.extraTimers||[])clearTimeout(t);for(const ws of c.extraSockets||[]){ws.onclose=null;ws.close();}}
 function paintDerivatives(c){
  if(liveChart!==c||!c.bookUI)return;
- const ui=c.bookUI,book=c.book,now=Date.now();
+ const ui=c.bookUI,now=Date.now(),book=mergedVenueBook(c,now);
  if(!book||now-book.at>6000){ui.scroll.classList.add('book-stale');c.bookMarkPrev=null;return;}
  ui.scroll.classList.toggle('book-stale',!!book.backup);if(c.lastBook===book)return;c.lastBook=book;
  const ref=book.bestBid??(book.b instanceof Map?bookBest(book.b,true):+book.b[0]?.[0]);if(!(ref>0))return;
