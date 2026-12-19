@@ -171,7 +171,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-tapehead{flex:none;color:#a6a6a6}
 .lc-taperow.big span:last-child,.lc-taperow.huge span:last-child{font-weight:700}
 .lc-taperow.huge{animation:tapePulse 1.2s ease-out}
-@keyframes tapePulse{from{background:color-mix(in srgb,currentColor 38%,transparent)}to{background:transparent}}
+@keyframes tapePulse{from{background:color-mix(in srgb,currentColor 60%,transparent)}to{background:var(--tier-bg,transparent)}}
+.lc-taperow.t1{--tier-bg:color-mix(in srgb,currentColor 11%,transparent)}.lc-taperow.t2{--tier-bg:color-mix(in srgb,currentColor 20%,transparent)}.lc-taperow.t3{--tier-bg:color-mix(in srgb,currentColor 31%,transparent)}.lc-taperow.t4{--tier-bg:color-mix(in srgb,currentColor 44%,transparent)}
+.lc-taperow.t1,.lc-taperow.t2,.lc-taperow.t3,.lc-taperow.t4{background:var(--tier-bg);border-radius:2px}
 .lc-taperow b{font-weight:400;color:#6f6f6f;font-size:10px;margin-right:4px}
 .lc-tapegap{display:block;color:#a6a6a6;text-align:center}
 .lc-side h4 [data-taperate]{font-weight:400;margin-left:4px}
@@ -1594,7 +1596,8 @@ function tapeMerge(list){if(list.length<=2)return list;
  let out=by(list,x=>(x.buy?'b':'s')+x.p);if(out.length>2)out=by(out,x=>x.buy?'b':'s');return out;}
 // Size column is the fill's notional in USDT (price × qty); ≥ 10K is bold, ≥ 500K flashes once when it arrives.
 const TAPE_VENUE={Binance:'BN',OKX:'OKX',Bybit:'BY',Bitget:'BG'};
-function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=usd>=5e5?' huge':usd>=1e4?' big':'';return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapesrc" title="${x.src||'Binance'}">${TAPE_VENUE[x.src||'Binance']||'—'}</span><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
+const tapeTier=u=>u>=5e5?' t4':u>=2.5e5?' t3':u>=1e5?' t2':u>=5e4?' t1':'';
+function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapesrc" title="${x.src||'Binance'}">${TAPE_VENUE[x.src||'Binance']||'—'}</span><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
 const TAPE_ROWS=36;
 function paintTape(c,added){
  if(liveChart!==c)return;const el=c.host.querySelector('[data-tape]');if(!el)return;
@@ -1608,7 +1611,7 @@ function paintTape(c,added){
    el.insertAdjacentHTML('afterbegin',tapeRowHTML(c,x,true));continue;
   }
   const usd=x.p*x.v;
-  row.className='lc-taperow fresh'+(usd>=5e5?' huge':usd>=1e4?' big':'');
+  row.className='lc-taperow fresh'+(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);
   row.style.color=x.buy?'var(--up)':'var(--down)';
   const cells=row.children;
   const time=nowTime(x.t),price=digits(x.p,precisionFor(c.id,String(x.p))),amount=usd<1000?String(Math.round(usd)):usdFormat.format(usd);
