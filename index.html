@@ -380,7 +380,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-bookrow{font-size:inherit;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;overflow:hidden}
 .lc-side .lc-bookscroll{overflow:hidden;flex:none}
 .lc-side h4{display:flex;gap:4px;align-items:center;white-space:nowrap;line-height:22px;height:22px}
-.lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}
+.lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}.lc-side h4 [data-tapesources]{margin-left:auto;flex:none;font-size:clamp(10px,3.9cqw,12px);font-weight:500;white-space:nowrap;color:#a6a6a6}.lc-side h4 [data-tapesources][data-full="1"]{color:var(--down)}
 .lc-side .lc-taperow{height:1.55em;overflow:hidden}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
 .lc-flow .ratio28{display:grid;grid-template-columns:1fr 1fr;gap:0;height:34px;font:bold 12px Arial;color:var(--up)}
@@ -1369,7 +1369,7 @@ function startMultiVenue(c){
   if(!c.multiTradeStart.has(src))c.multiTradeStart.set(src,Math.max(t,opened));c.multiTradeOffline.delete(src);
   const x={p,v,t,buy:side==='buy',src};
   // Count every valid extra fill once, even when the visual tape is saturated.
-  c.flowAdd(x);tapeCount(c,Date.now(),1);c.extraInbox.push(x);if(c.extraInbox.length>6000)c.extraInbox.splice(0,c.extraInbox.length-5000);
+  c.flowAdd(x);tapeCount(c,Date.now(),1,src,t);c.extraInbox.push(x);if(c.extraInbox.length>6000)c.extraInbox.splice(0,c.extraInbox.length-5000);
   return true;
  }
  function book(key,m,snapshot,b,a,seq,prev,factor,close){
@@ -1521,7 +1521,7 @@ function initFlow21(c){
 }
 
 function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
- const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div><span>主动买入<small data-window></small></span><b data-flow>—</b></div><div>主动卖出<b data-flow>—</b></div><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div><div>净主动流<b data-flow>—</b></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
+ const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div><span>主动买入<small data-window></small></span><b data-flow>—</b></div><div>主动卖出<b data-flow>—</b></div><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div><div>净主动流<b data-flow>—</b></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
  startBook21(c);initFlow21(c);startMultiVenue(c);
  async function pollOI(){if(liveChart!==c)return;try{const r=await binanceFetch('/futures/data/openInterestHist?symbol='+encodeURIComponent(c.sym)+'&period=5m&limit=500',6000);if(liveChart===c&&Array.isArray(r)){c.oi=r.map(x=>({t:+x.timestamp,v:+x.sumOpenInterest})).filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.v)).sort((a,b)=>a.t-b.t);queueLive(c);}}catch{}}
@@ -1530,8 +1530,9 @@ function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[
 // so poll REST /fapi/v1/trades about once a second and replay each fill at its own exchange time with a
 // fixed lag a bit longer than one poll. Rows then arrive one by one in real order, about 1 s late.
 const TAPE_POLL_MS=500,TAPE_KEEP=200;
-function tapeCount(c,now,n){const k=Math.floor(now/250);const m=c.tapeRateBuckets||(c.tapeRateBuckets=new Map());m.set(k,(m.get(k)||0)+n);if(m.size>24)for(const key of m.keys())if(key<k-20)m.delete(key);}
+function tapeCount(c,now,n,src,t){if(src&&Number.isFinite(t)&&Math.abs(now-t)<=30000){const last=c.tapeSourceLast||(c.tapeSourceLast=Object.create(null));last[src]=now;}const k=Math.floor(now/250);const m=c.tapeRateBuckets||(c.tapeRateBuckets=new Map());m.set(k,(m.get(k)||0)+n);if(m.size>24)for(const key of m.keys())if(key<k-20)m.delete(key);}
 function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tapeRateBuckets||[]){if(key<=k-20){c.tapeRateBuckets.delete(key);continue;}n+=v;}return Math.round(n/5);}
+function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
 function startTape(c){
  c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeRateBuckets=new Map();
  async function poll(){
@@ -1547,7 +1548,7 @@ function startTape(c){
    if(newest){c.tapeLags.push(now-newest);if(c.tapeLags.length>10)c.tapeLags.shift();
     // Replay offset: worst recent fetch lag + one poll interval, so a fill is never scheduled in the past.
     const target=Math.min(4000,Math.max(...c.tapeLags)+TAPE_POLL_MS+150);c.tapeLag=c.tapeLag==null?target:c.tapeLag+(target-c.tapeLag)*.2;}
-   let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count);
+   let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count,'Binance',newest);
    if(c.multiTradeStart?.size)c.tapeQueue.sort((a,b)=>a.t-b.t);
   }catch{}
   if(liveChart===c)c.pollTimer=setTimeout(poll,Math.max(200,TAPE_POLL_MS-(Date.now()-began)));
@@ -1569,7 +1570,7 @@ function startTape(c){
    const n=Math.min(added.length,TAPE_KEEP),len=Math.min(TAPE_KEEP,c.tape.length+n);
    c.tape.length=len;c.tape.copyWithin(n,0,len-n);
    for(let i=0;i<n;i++)c.tape[i]=added[added.length-i-1];c.tapeVersion+=added.length;paintTape(c,added);}
-  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒延迟 · '+tapeCountRate(c,now)+' 笔/秒';if(rate.textContent!==text)rate.textContent=text;}
+  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒 · '+tapeCountRate(c,now)+'笔/秒';if(rate.textContent!==text)rate.textContent=text;paintTapeSources(c,now);}
   // Frame-by-frame only while fills are due; otherwise sleep until the next one is (max 100 ms).
   const next=c.tapeQueue[0],wait=next&&c.tapeLag!=null?next.t+c.tapeLag-Date.now():100;
   if(wait<=16)c.tapeFrame=requestAnimationFrame(drip);else{c.tapeFrame=0;c.tapeTimer=setTimeout(drip,Math.min(100,wait-8));}
