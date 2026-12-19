@@ -382,6 +382,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side h4{display:flex;gap:4px;align-items:center;white-space:nowrap;line-height:22px;height:22px}
 .lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}.lc-side h4 [data-tapesources]{margin-left:auto;flex:none;font-size:clamp(10px,3.9cqw,12px);font-weight:500;white-space:nowrap;color:#a6a6a6}.lc-side h4 [data-tapesources][data-full="1"]{color:var(--down)}
 .lc-side .lc-taperow{height:1.55em;overflow:hidden}
+.lc-side .lc-taperow:not(.lc-tapegap){grid-template-columns:1.95em 4.35em minmax(0,1.25fr) minmax(0,1fr);gap:3px}
+.lc-side .lc-taperow .lc-tapesrc{font-size:.72em;font-weight:600;color:#90949b;align-self:center;text-align:left;overflow:hidden}
+.lc-side .lc-taperow .lc-tapetime{font-size:.94em;color:#a9a9a9;text-align:left}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
 .lc-flow .ratio28{display:grid;grid-template-columns:1fr 1fr;gap:0;height:34px;font:bold 12px Arial;color:var(--up)}
 .ratio28 i{grid-column:1/-1;position:relative;overflow:hidden;height:6px;background:var(--down);border-radius:2px}
@@ -966,7 +969,7 @@ async function fallback(id){
 let perpWs=null,perpRetry=null,perpRetryCount=0,perpLast=0,connectStarted=0,streamGeneration=0;
 const perpLastTrade=Object.create(null),perpLastTradeAt=Object.create(null),lastTickerAt=Object.create(null),lastAggId=Object.create(null);
 let perpStreams=[];let restBusy=false,infoBusy=false;
-async function binanceFetch(path,timeout=4500){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch('https://fapi.binance.com'+path,{signal:ctrl.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json();}finally{clearTimeout(timer);}}
+async function binanceFetch(path,timeout=4500){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch('https://fapi.binance.com'+path,{signal:ctrl.signal,cache:'no-store'});if(!r.ok){const e=Error('HTTP '+r.status);e.status=r.status;const h=r.headers.get('Retry-After');if(h)e.retryAfter=/^\d+(?:\.\d+)?$/.test(h)?Number(h)*1000:Math.max(0,Date.parse(h)-Date.now());throw e;}return await r.json();}finally{clearTimeout(timer);}}
 async function loadExchangeInfo(){if(infoBusy)return;infoBusy=true;try{const data=await binanceFetch('/fapi/v1/exchangeInfo',6500);if(!Array.isArray(data.symbols))throw Error('合约列表不可用');validContracts.clear();tickDecimals.clear();for(const q of data.symbols){if(!['PERPETUAL','TRADIFI_PERPETUAL'].includes(q.contractType)||q.quoteAsset!=='USDT')continue;validContracts.set(q.symbol,q.status);const tick=q.filters?.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;if(tick&&Number(tick)>0)tickDecimals.set(q.symbol,decimalPlaces(tick));}for(const a of assets.filter(a=>a.type==='perp')){if(!validContracts.has(a.binance))setError(a.id,'币安无此USDT永续');else if(validContracts.get(a.binance)!=='TRADING')setError(a.id,'合约状态 '+validContracts.get(a.binance));else if(state[a.id].price!==null){state[a.id].fitNeeded=true;schedulePaint(a.id);}}}catch(e){/* quotes can use source precision without metadata */}finally{infoBusy=false;}}
 // Toronto calendar-day baseline, shared by cards, live book and perpetual index quotes.
 const marketDayClock=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
@@ -1383,15 +1386,20 @@ function startMultiVenue(c){
   if(m.b.size&&m.a.size)c.multiBooks.set(key,{b:m.b,a:m.a,at:Date.now()});else c.multiBooks.delete(key);
   return true;
  }
- link('Bybit','wss://stream.bybit.com/v5/public/linear',{op:'subscribe',args:['orderbook.1000.'+sym,'publicTrade.'+sym]},JSON.stringify({op:'ping'}),(q,m,opened,close)=>{
-  if(q.topic==='publicTrade.'+sym){for(const a of q.data||[])if(a.s===sym)trade('Bybit',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}
-  if(q.topic==='orderbook.1000.'+sym&&q.data?.s===sym){const d=q.data;return book('Bybit',m,q.type==='snapshot'||d.u===1,d.b,d.a,d.u,null,1,close)}return false;
+ link('Bybit-trade','wss://stream.bybit.com/v5/public/linear',{op:'subscribe',args:['publicTrade.'+sym]},JSON.stringify({op:'ping'}),(q,m,opened)=>{
+  if(q.topic==='publicTrade.'+sym){for(const a of q.data||[])if(a.s===sym)trade('Bybit',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}return false;
  },'Bybit');
- link('Bitget','wss://ws.bitget.com/v3/ws/public',{op:'subscribe',args:['books','publicTrade'].map(topic=>({instType:'usdt-futures',topic,symbol:sym}))},'ping',(q,m,opened,close)=>{
+ link('Bybit','wss://stream.bybit.com/v5/public/linear',{op:'subscribe',args:['orderbook.1000.'+sym]},JSON.stringify({op:'ping'}),(q,m,opened,close)=>{
+  if(q.topic==='orderbook.1000.'+sym&&q.data?.s===sym){const d=q.data;return book('Bybit',m,q.type==='snapshot'||d.u===1,d.b,d.a,d.u,null,1,close)}return false;
+ });
+ link('Bitget-trade','wss://ws.bitget.com/v3/ws/public',{op:'subscribe',args:[{instType:'usdt-futures',topic:'publicTrade',symbol:sym}]},'ping',(q,m,opened)=>{
   if(q.arg?.symbol!==sym)return false;
-  if(q.arg.topic==='publicTrade'){for(const a of q.data||[])trade('Bitget',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}
-  if(q.arg.topic==='books'){for(const d of q.data||[])if(!book('Bitget',m,q.action==='snapshot',d.b,d.a,d.seq,d.pseq,1,close))return false;return true;}return false;
+  if(q.arg.topic==='publicTrade'){for(const a of q.data||[])trade('Bitget',a.i,a.p,a.v,a.T,String(a.S).toLowerCase(),opened);return true;}return false;
  },'Bitget');
+ link('Bitget','wss://ws.bitget.com/v3/ws/public',{op:'subscribe',args:[{instType:'usdt-futures',topic:'books',symbol:sym}]},'ping',(q,m,opened,close)=>{
+  if(q.arg?.symbol!==sym)return false;
+  if(q.arg.topic==='books'){for(const d of q.data||[])if(!book('Bitget',m,q.action==='snapshot',d.b,d.a,d.seq,d.pseq,1,close))return false;return true;}return false;
+ });
  // OKX quantities are contracts, not coins. Discover and validate face value before subscribing.
  (async()=>{try{
   const timeout=setTimeout(()=>ac.abort(),5000);let data;try{const r=await fetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId='+encodeURIComponent(okInst),{signal:ac.signal,cache:'no-store'});if(!r.ok)return;data=await r.json()}finally{clearTimeout(timeout)}
@@ -1535,11 +1543,12 @@ function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tap
 function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
 function startTape(c){
  c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeRateBuckets=new Map();
+ let rateBackoff=0;
  async function poll(){
-  if(liveChart!==c)return;const began=Date.now();
+  if(liveChart!==c)return;const began=Date.now();let pause=0;
   try{
    const rows=await binanceFetch('/fapi/v1/trades?symbol='+encodeURIComponent(c.sym)+'&limit=1000',2500);
-   if(liveChart!==c||!Array.isArray(rows))return;
+   if(liveChart!==c)return;if(!Array.isArray(rows))throw Error('Invalid trades');rateBackoff=0;
    c.pollOK=Date.now();c.pollThrough=c.pollOK-(c.clockSkews?.length?Math.min(...c.clockSkews):0);const fresh=rows.filter(x=>c.tapeLastId==null||x.id>c.tapeLastId).sort((a,b)=>a.id-b.id);
    if(c.tapeLastId==null)fresh.splice(0,Math.max(0,fresh.length-60));
    else if(fresh.length&&fresh[0].id>c.tapeLastId+1)c.tapeQueue.push({gap:fresh[0].id-c.tapeLastId-1,t:fresh[0].time});
@@ -1550,8 +1559,8 @@ function startTape(c){
     const target=Math.min(4000,Math.max(...c.tapeLags)+TAPE_POLL_MS+150);c.tapeLag=c.tapeLag==null?target:c.tapeLag+(target-c.tapeLag)*.2;}
    let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count,'Binance',newest);
    if(c.multiTradeStart?.size)c.tapeQueue.sort((a,b)=>a.t-b.t);
-  }catch{}
-  if(liveChart===c)c.pollTimer=setTimeout(poll,Math.max(200,TAPE_POLL_MS-(Date.now()-began)));
+  }catch(e){if(e.status===429||e.status===418){rateBackoff=Math.min(60000,Math.max(5000,rateBackoff*2));pause=Math.max(rateBackoff,e.status===418?120000:0,Number.isFinite(e.retryAfter)?e.retryAfter:0);}}
+  if(liveChart===c)c.pollTimer=setTimeout(poll,Math.max(pause,200,TAPE_POLL_MS-(Date.now()-began)));
  }
  function drip(){
   if(liveChart!==c)return;const now=Date.now();const added=[];
@@ -1564,8 +1573,9 @@ function startTape(c){
   // pours in as a quick stream rather than landing as one block.
   const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
   const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
-  const got=c.tapeQueue.splice(0,take);for(const x of got){if(!x.src)c.flowAdd(x);added.push(x);}
-  if(c.tapeQueue.length>5000){const gap=c.tapeQueue.length-5000;c.tapeQueue.splice(0,gap);c.tapeQueue.unshift({gap,t:c.tapeQueue[0].t})}
+  const got=c.tapeQueue.splice(0,take);for(const x of got){if(!x.src)c.flowAdd(x);if(!x.gap)added.push(x);}
+  // Only shed old visual backlog, not its already received trade totals.
+  if(c.tapeQueue.length>5000){const shed=c.tapeQueue.splice(0,c.tapeQueue.length-5000);for(const x of shed)if(!x.src)c.flowAdd(x);}
   if(added.length){
    const n=Math.min(added.length,TAPE_KEEP),len=Math.min(TAPE_KEEP,c.tape.length+n);
    c.tape.length=len;c.tape.copyWithin(n,0,len-n);
@@ -1583,7 +1593,8 @@ function tapeMerge(list){if(list.length<=2)return list;
  const by=(arr,key)=>{const m=new Map(),out=[];for(const x of arr){if(x.gap){out.push(x);continue;}const k=key(x);let g=m.get(k);if(!g){g={p:0,v:0,t:x.t,buy:x.buy,n:0,pv:0};m.set(k,g);out.push(g);}g.v+=x.v;g.pv+=x.p*x.v;g.p=g.pv/g.v;g.n+=x.n||1;g.t=Math.max(g.t,x.t);}return out;};
  let out=by(list,x=>(x.buy?'b':'s')+x.p);if(out.length>2)out=by(out,x=>x.buy?'b':'s');return out;}
 // Size column is the fill's notional in USDT (price × qty); ≥ 10K is bold, ≥ 500K flashes once when it arrives.
-function tapeRowHTML(c,x,fresh){if(x.gap)return `<div class="lc-taperow lc-tapegap">… 跳过 ${x.gap} 笔</div>`;const usd=x.p*x.v,size=usd>=5e5?' huge':usd>=1e4?' big':'';return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span style="color:#a9a9a9">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
+const TAPE_VENUE={Binance:'BN',OKX:'OKX',Bybit:'BY',Bitget:'BG'};
+function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=usd>=5e5?' huge':usd>=1e4?' big':'';return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapesrc" title="${x.src||'Binance'}">${TAPE_VENUE[x.src||'Binance']||'—'}</span><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
 const TAPE_ROWS=36;
 function paintTape(c,added){
  if(liveChart!==c)return;const el=c.host.querySelector('[data-tape]');if(!el)return;
@@ -1592,7 +1603,7 @@ function paintTape(c,added){
  for(let i=count-1;i>=0;i--){
   const x=c.tape[i];
   let row=el.childElementCount>=TAPE_ROWS?el.lastElementChild:null;
-  if(!row||x.gap||row.classList.contains('huge')||row.childElementCount!==3||x.n>1||row.querySelector('b')){
+  if(!row||x.gap||row.classList.contains('huge')||row.childElementCount!==4||x.n>1||row.querySelector('b')){
    if(row)row.remove();
    el.insertAdjacentHTML('afterbegin',tapeRowHTML(c,x,true));continue;
   }
@@ -1601,9 +1612,11 @@ function paintTape(c,added){
   row.style.color=x.buy?'var(--up)':'var(--down)';
   const cells=row.children;
   const time=nowTime(x.t),price=digits(x.p,precisionFor(c.id,String(x.p))),amount=usd<1000?String(Math.round(usd)):usdFormat.format(usd);
-  if(cells[0].firstChild.data!==time)cells[0].firstChild.data=time;
-  if(cells[1].firstChild.data!==price)cells[1].firstChild.data=price;
-  if(cells[2].firstChild.data!==amount)cells[2].firstChild.data=amount;
+  const source=x.src||'Binance',tag=TAPE_VENUE[source]||'—';
+  if(cells[0].firstChild.data!==tag){cells[0].firstChild.data=tag;cells[0].title=source;}
+  if(cells[1].firstChild.data!==time)cells[1].firstChild.data=time;
+  if(cells[2].firstChild.data!==price)cells[2].firstChild.data=price;
+  if(cells[3].firstChild.data!==amount)cells[3].firstChild.data=amount;
   el.prepend(row);
  }
 }
