@@ -1160,7 +1160,7 @@ function attachDrag(){
 // Native real-time futures chart. Historical OHLCV is exchange data; latest trade only changes the live candle.
 let liveChart=null;
 const chartIntervals={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
-function destroyLiveChart(){const c=liveChart;liveChart=null;if(!c)return;clearTimeout(c.dataTimer);stopDerivatives(c);c.abort?.abort();c.resize?.disconnect();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);if(c.ws){c.ws.onclose=null;c.ws.close();}}
+function destroyLiveChart(){const c=liveChart;liveChart=null;if(!c)return;clearTimeout(c.dataTimer);stopDerivatives(c);c.abort?.abort();c.resize?.disconnect();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);clearTimeout(c.markTimer);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}}
 function openLiveChart(id){
  destroyLiveChart();const a=map[id],host=$('tv-chart-host');$('chart-name').textContent=a.name+' · 实时K线';$('chart-symbol').textContent=a.binance;$('chart-modal').classList.add('visible');$('chart-modal').setAttribute('aria-hidden','false');document.body.classList.add('modal-open');$('chart-modal').classList.add('native-live');
  // Price, indicator row (with the interval picker) and chart share the left column, so the order book
@@ -1469,6 +1469,7 @@ function initFlow21(c){
   last=Math.max(last,x.t);if(x.t<=cutoff)return;
   const key=Math.floor(x.t/minute),b=buckets.get(key)||[0,0];b[x.buy?0:1]+=x.p*x.v;buckets.set(key,b);
  };
+ c.trimFlow=now=>{const cut=Math.floor(now/minute)-62;for(const m of [buckets,extraBuckets])for(const k of m.keys())if(k<cut)m.delete(k)};
  c.paintFlow=()=>{
   const now=Date.now();
   if(!c.pollOK||now-c.pollOK>3500||(!loaded&&!last)){if(current!==null){current=goal=null;split(null)}return}
@@ -1520,6 +1521,19 @@ const TAPE_POLL_MS=500,TAPE_KEEP=200;
 function tapeCount(c,now,n,src,t){if(src&&Number.isFinite(t)&&Math.abs(now-t)<=30000){const last=c.tapeSourceLast||(c.tapeSourceLast=Object.create(null));last[src]=now;}const k=Math.floor(now/250);const m=c.tapeRateBuckets||(c.tapeRateBuckets=new Map());m.set(k,(m.get(k)||0)+n);if(m.size>24)for(const key of m.keys())if(key<k-20)m.delete(key);}
 function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tapeRateBuckets||[]){if(key<=k-20){c.tapeRateBuckets.delete(key);continue;}n+=v;}return Math.round(n/5);}
 function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
+// Keep exchange order without sorting the whole pending queue on every frame.
+function tapeInsert(c,batch){
+ if(!batch.length)return;
+ const q=c.tapeQueue;
+ for(let i=1;i<batch.length;i++)if(batch[i-1].t>batch[i].t){batch.sort((a,b)=>a.t-b.t);break}
+ let i=q.length-1,j=batch.length-1,k=q.length+j;
+ while(j>=0)q[k--]=i>=0&&q[i].t>batch[j].t?q[i--]:batch[j--];
+}
+function tapeTrim(c){
+ const n=c.tapeQueue.length-5000;if(n<=0)return;
+ for(let i=0;i<n;i++){const x=c.tapeQueue[i];if(!x.src)c.flowAdd(x)}
+ c.tapeQueue.copyWithin(0,n);c.tapeQueue.length=5000;
+}
 function startTape(c){
  c.tapeQueue=[];c.tapeLastId=null;c.tapeLag=null;c.tapeLags=[];c.tapeRateBuckets=new Map();
  let rateBackoff=0;
@@ -1528,22 +1542,25 @@ function startTape(c){
   try{
    const rows=await binanceFetch('/fapi/v1/trades?symbol='+encodeURIComponent(c.sym)+'&limit=1000',2500);
    if(liveChart!==c)return;if(!Array.isArray(rows))throw Error('Invalid trades');rateBackoff=0;
-   c.pollOK=Date.now();c.pollThrough=c.pollOK-(c.clockSkews?.length?Math.min(...c.clockSkews):0);const fresh=rows.filter(x=>c.tapeLastId==null||x.id>c.tapeLastId).sort((a,b)=>a.id-b.id);
+   c.pollOK=Date.now();c.pollThrough=c.pollOK-(c.clockSkews?.length?Math.min(...c.clockSkews):0);const fresh=[],batch=[];
+   let newest=0,maxId=c.tapeLastId??0;
+   for(const x of rows){if(x.time>newest)newest=x.time;if(x.id>maxId)maxId=x.id;if(c.tapeLastId==null||x.id>c.tapeLastId)fresh.push(x)}
+   fresh.sort((a,b)=>a.id-b.id);
    if(c.tapeLastId==null)fresh.splice(0,Math.max(0,fresh.length-60));
-   else if(fresh.length&&fresh[0].id>c.tapeLastId+1)c.tapeQueue.push({gap:fresh[0].id-c.tapeLastId-1,t:fresh[0].time});
-   if(rows.length)c.tapeLastId=Math.max(c.tapeLastId??0,...rows.map(x=>x.id));
-   const now=Date.now(),newest=Math.max(0,...rows.map(x=>x.time));
+   else if(fresh.length&&fresh[0].id>c.tapeLastId+1)batch.push({gap:fresh[0].id-c.tapeLastId-1,t:fresh[0].time});
+   if(rows.length)c.tapeLastId=maxId;
+   const now=Date.now();
    if(newest){c.tapeLags.push(now-newest);if(c.tapeLags.length>10)c.tapeLags.shift();
     // Replay offset: worst recent fetch lag + one poll interval, so a fill is never scheduled in the past.
     const target=Math.min(4000,Math.max(...c.tapeLags)+TAPE_POLL_MS+150);c.tapeLag=c.tapeLag==null?target:c.tapeLag+(target-c.tapeLag)*.2;}
-   let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){c.tapeQueue.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count,'Binance',newest);
-   if(c.multiTradeStart?.size)c.tapeQueue.sort((a,b)=>a.t-b.t);
+   let count=0;for(const x of fresh){const p=+x.price,v=+x.qty,t=+x.time;if(p>0&&v>0&&t>0){batch.push({p,v,t,buy:!x.isBuyerMaker});count++;}}if(count)tapeCount(c,now,count,'Binance',newest);
+   tapeInsert(c,batch);tapeTrim(c);
   }catch(e){if(e.status===429||e.status===418){rateBackoff=Math.min(60000,Math.max(5000,rateBackoff*2));pause=Math.max(rateBackoff,e.status===418?120000:0,Number.isFinite(e.retryAfter)?e.retryAfter:0);}}
   if(liveChart===c)c.pollTimer=setTimeout(poll,Math.max(pause,200,TAPE_POLL_MS-(Date.now()-began)));
  }
  function drip(){
   if(liveChart!==c)return;const now=Date.now();const added=[];
-  if(c.extraInbox?.length){const inbox=c.extraInbox;c.extraInbox=[];for(const x of inbox)c.tapeQueue.push(x);c.tapeQueue.sort((a,b)=>a.t-b.t);if(c.tapeLag==null)c.tapeLag=800;}
+  if(c.extraInbox?.length){const inbox=c.extraInbox;c.extraInbox=[];tapeInsert(c,inbox);if(c.tapeLag==null)c.tapeLag=800;}
   // Runs every display frame (60/120 Hz), so each fill appears at its own exchange time instead of in 50 ms steps.
   // Fills that are due now (a sweep of many fills in the same millisecond, or a poll that came back late)
   // cascade in over ~0.3 s instead of appearing as one block; a backlog longer than the list goes in at once.
@@ -1552,9 +1569,11 @@ function startTape(c){
   // pours in as a quick stream rather than landing as one block.
   const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
   const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
-  const got=c.tapeQueue.splice(0,take);for(const x of got){if(!x.src)c.flowAdd(x);if(!x.gap)added.push(x);}
-  // Only shed old visual backlog, not its already received trade totals.
-  if(c.tapeQueue.length>5000){const shed=c.tapeQueue.splice(0,c.tapeQueue.length-5000);for(const x of shed)if(!x.src)c.flowAdd(x);}
+  if(take){
+   for(let i=0;i<take;i++){const x=c.tapeQueue[i];if(!x.src)c.flowAdd(x);if(!x.gap)added.push(x)}
+   c.tapeQueue.splice(0,take);
+  }
+  tapeTrim(c);
   if(added.length){
    const n=Math.min(added.length,TAPE_KEEP),len=Math.min(TAPE_KEEP,c.tape.length+n);
    c.tape.length=len;c.tape.copyWithin(n,0,len-n);
@@ -1653,12 +1672,95 @@ function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?
 // Liquidation markers: every liquidation of this coin ≥ $10K (all venues, since the page opened) is put in its
 // candle; per candle and side the amounts are summed and drawn as one dot at the volume-weighted price.
 // Longs liquidated = green, shorts liquidated = red (same as the sidebar list); dot area grows with the amount.
-function liqMarks(c,arr){const out=new Map(),big=ML.big;if(!big||!big.length||!arr.length)return out;const base=mlBase(c.sym),ms=chartIntervals[c.interval]||60000,t0=arr[0].t,t1=arr[arr.length-1].t+ms;
- for(const e of big){if(e.b!==base||e.t<t0||e.t>=t1)continue;let lo=0,hi=arr.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(arr[m].t<=e.t)lo=m;else hi=m-1;}if(e.t>=arr[lo].t+ms)continue;
-  let v=out.get(lo);if(!v)out.set(lo,v={l:0,lp:0,s:0,sp:0});if(e.s==='SELL'){v.l+=e.a;v.lp+=e.p*e.a;}else{v.s+=e.a;v.sp+=e.p*e.a;}}return out;}
-function drawLiqMarks(g,liq,x,y,top,bottom){if(!liq.size)return;g.save();g.lineWidth=1.2;
- const dot=(i,amt,pv,col)=>{if(!amt)return;const r=Math.min(14,3+Math.sqrt(amt/1e4)*1.4),yy=Math.max(top+r,Math.min(bottom-r,y(pv/amt)));g.beginPath();g.arc(x(i),yy,r,0,Math.PI*2);g.globalAlpha=.32;g.fillStyle=col;g.fill();g.globalAlpha=.95;g.strokeStyle=col;g.stroke();};
- for(const [i,v] of liq){dot(i,v.l,v.lp,'#1fb26f');dot(i,v.s,v.sp,'#f0485a');}g.restore();}
+// Archive only observed large liquidations. Disk expiry is independent of the dashboard renderer.
+const markAge=30*86400000,markPending=new Map(),markRecent=new Map();
+let markDB=null,markBusy=false,markDelay=0,markLastPrune=0;
+function openMarks(){
+ if(markDB)return markDB;
+ markDB=new Promise((resolve,reject)=>{
+  const r=indexedDB.open('dk-liquidations-v1',1);
+  r.onupgradeneeded=()=>{const st=r.result.createObjectStore('marks',{keyPath:['t','k']});st.createIndex('symbol',['b','rev'])};
+  r.onerror=()=>reject(r.error);
+  r.onsuccess=()=>{const db=r.result;db.onversionchange=()=>{db.close();markDB=null};resolve(db)};
+ }).catch(()=>{markDB=null;return null});
+ return markDB;
+}
+async function flushMarks(){
+ if(markBusy)return;markBusy=true;
+ try{
+  const db=await openMarks();if(!db)return;
+  const tx=db.transaction('marks','readwrite'),st=tx.objectStore('marks'),batch=[];
+  const now=Date.now(),prune=now-markLastPrune>=3600000;
+  if(prune)st.delete(IDBKeyRange.upperBound([now-markAge]));
+  for(const e of markPending.values()){st.put(e);batch.push(e);if(batch.length===256)break}
+  await new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=fail});
+  if(prune)markLastPrune=now;
+  for(const e of batch)if(markPending.get(e.k)===e)markPending.delete(e.k);
+ }catch{}finally{markBusy=false;if(markPending.size&&!markDelay)scheduleMarks(2000)}
+}
+function scheduleMarks(ms){if(!markDelay)markDelay=setTimeout(()=>{markDelay=0;flushMarks()},ms)}
+function recordMark(e){
+ markRecent.set(e.k,e);markPending.set(e.k,e);
+ for(const m of [markRecent,markPending])if(m.size>4096)m.delete(m.keys().next().value);
+ scheduleMarks(750);
+ const c=liveChart;
+ if(c&&mlBase(c.sym)===e.b){
+  if(c.marks){c.marks.set(e.k,e);if(c.marks.size>20000)c.marks.delete(c.marks.keys().next().value)}
+  c.markVersion=(c.markVersion||0)+1;
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushMarks()});
+window.addEventListener('pagehide',flushMarks);
+scheduleMarks(1000);
+setInterval(()=>{flushMarks();const cut=Date.now()-markAge;
+ for(const m of [markRecent,markPending,liveChart?.marks])if(m)for(const [k,e] of m)if(e.t<cut)m.delete(k);
+ if(liveChart)liveChart.markVersion=(liveChart.markVersion||0)+1;
+},3600000);
+function requestMarks(c,arr){
+ const ms=chartIntervals[c.interval],base=mlBase(c.sym),from=arr[0].t,to=arr.at(-1).t+ms;
+ if(c.markRange&&from>=c.markRange[0]&&to<=c.markRange[1])return;
+ const range=c.markRange=[from-ms*12,to+ms*12];
+ clearTimeout(c.markTimer);
+ c.markTimer=setTimeout(async()=>{
+  const valid=()=>liveChart===c&&c.markRange===range;
+  if(!valid())return;
+  const start=Math.max(range[0],Date.now()-markAge),end=range[1],m=new Map();
+  try{
+   const db=await openMarks();if(!valid())return;
+   if(db&&end>start){
+    const st=db.transaction('marks').objectStore('marks');
+    const r=st.index('symbol').getAll(IDBKeyRange.bound([base,-end],[base,-start],true,false),20000);
+    const rows=await new Promise((ok,fail)=>{r.onsuccess=()=>ok(r.result);r.onerror=fail});
+    if(!valid())return;
+    for(let i=rows.length-1;i>=0;i--)m.set(rows[i].k,rows[i]);
+   }
+  }catch{}
+  if(!valid())return;
+  for(const e of markRecent.values())if(e.b===base&&e.t>=start&&e.t<end)m.set(e.k,e);
+  c.marks=m;c.markVersion=(c.markVersion||0)+1;queueLive(c);
+ },120);
+}
+function liqMarks(c,arr){
+ const out=new Map(),base=mlBase(c.sym),ms=chartIntervals[c.interval],start=Math.max(arr[0].t,Date.now()-markAge),end=arr.at(-1).t+ms;
+ for(const e of (c.marks||markRecent).values()){
+  if(e.b!==base||e.t<start||e.t>=end)continue;
+  let lo=0,hi=arr.length-1;while(lo<hi){const i=(lo+hi+1)>>1;if(arr[i].t<=e.t)lo=i;else hi=i-1}
+  const frac=(e.t-arr[lo].t)/ms;if(frac<0||frac>=1)continue;
+  let v=out.get(lo);if(!v)out.set(lo,v={l:0,s:0,dots:[]});
+  v[e.s==='SELL'?'l':'s']+=e.a;
+  v.dots.push({pos:lo+frac,p:e.p,r:Math.min(14,3+Math.sqrt(e.a/1e4)*1.4),col:e.s==='SELL'?'#1fb26f':'#f0485a'});
+ }
+ return out;
+}
+function drawLiqMarks(g,liq,step,y,top,bottom){
+ if(!liq.size)return;g.save();g.lineWidth=1.2;
+ for(const v of liq.values())for(const d of v.dots){
+  const yy=y(d.p);if(yy<top||yy>bottom)continue;
+  g.beginPath();g.arc(step*d.pos,yy,d.r,0,Math.PI*2);
+  g.globalAlpha=.32;g.fillStyle=d.col;g.fill();g.globalAlpha=.95;g.strokeStyle=d.col;g.stroke();
+ }
+ g.restore();
+}
 function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const end=c.bars.length-c.offset,start=Math.max(0,end-c.count),arr=c.bars.slice(start,end);if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const priceEl=c.priceEl;
  const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(78,fmt(price).length*9+12)),pw=w-axis,step=pw/Math.max(arr.length+2,10),x=i=>step*(i+.5),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
  const edge=i=>Math.round(step*i*dpr)/dpr,barW=i=>Math.max(1/dpr,edge(i+1)-edge(i)-(step*dpr>=3?1/dpr:0));
@@ -1666,7 +1768,8 @@ function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const 
  const timeAxis=c.timeAxis||(c.timeAxis=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}));const barTime=t=>timeAxis.format(t);
  const change=hov!=null&&before?'  涨跌 '+(focus.c>=before.c?'+':'')+((focus.c/before.c-1)*100).toFixed(2)+'%':'';
  const infoText=(hov!=null?barTime(focus.t)+'  ':'')+'开 '+fmt(focus.o)+'  高 '+fmt(focus.h)+'  低 '+fmt(focus.l)+'  收 '+fmt(focus.c)+change+'  量 '+compactNum(focus.v);
- const lkey=ML.version+'|'+c.interval+'|'+arr[0]?.t+'|'+arr.length,liq=c.liqKey===lkey?c.liqCache:(c.liqKey=lkey,c.liqCache=liqMarks(c,arr)),lq=hov!=null?liq.get(hov):null,infoLine=infoText+(lq?'  强平 多 '+mlMoney(lq.l)+' / 空 '+mlMoney(lq.s):'');
+ requestMarks(c,arr);
+ const lkey=[c.markVersion,c.interval,c.gen,arr[0].t,arr.at(-1).t,arr.length].join('|'),liq=c.liqKey===lkey?c.liqCache:(c.liqKey=lkey,c.liqCache=liqMarks(c,arr)),lq=hov!=null?liq.get(hov):null,infoLine=infoText+(lq?'  强平 多 '+mlMoney(lq.l)+' / 空 '+mlMoney(lq.s):'');
  const infoEl=c.host.querySelector('.lc-info');if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
  const overlays=[];for(const k of ['ma60','ma200'])if(on[k])overlays.push([ind[k],indicatorDefs.find(x=>x[0]===k)[2]]);if(on.boll)overlays.push([ind.upper,'#ffab9b'],[ind.lower,'#76d8c2'],[ind.mid,'#c2c7cf']);let lo=Math.min(...arr.map(b=>b.l)),hi=Math.max(...arr.map(b=>b.h));for(const [v] of overlays)for(const p of v.slice(start,end))if(Number.isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p);}const pad=(hi-lo||Math.max(hi*.001,1e-12))*.045;lo-=pad;hi+=pad;const mid=(lo+hi)/2+(c.yPan||0),half=(hi-lo)/2/(c.yScale||1);lo=mid-half;hi=mid+half;c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);g.font='14px system-ui';g.textBaseline='middle';g.lineWidth=1;
  function line(vals,col,yy){g.strokeStyle=col;g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
@@ -1682,7 +1785,7 @@ function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const 
  }
  c.tip.hidden=!fast;
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
- arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});for(const [v,col] of overlays)line(v,col,y);drawLiqMarks(g,liq,x,y,top,bottom);g.restore();
+ arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});for(const [v,col] of overlays)line(v,col,y);drawLiqMarks(g,liq,step,y,top,bottom);g.restore();
  arr.forEach((b,i)=>{g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
@@ -1930,7 +2033,7 @@ async function mlPlay(p){
  const v={rank,end,gain:voice,stop(){const now=a.currentTime;voice.gain.cancelScheduledValues(now);voice.gain.setValueAtTime(voice.gain.value,now);voice.gain.linearRampToValueAtTime(0,now+.03);this.end=now+.03;}};
  ML.playing.push(v);setTimeout(()=>{for(const o of oscs){try{o.disconnect();}catch{}}voice.disconnect();},(end-a.currentTime+.4)*1000);
 }
-function mlEvent(x){if(!ML.active||!x.symbol||!['SELL','BUY'].includes(x.side)||!Number.isFinite(x.t)||x.t<ML.start-120000||x.t>Date.now()+120000||!(x.price>0))return;const base=mlBase(x.base||x.symbol);if(!base)return;x.base=base;x.amount=Number.isFinite(x.amount)&&x.amount>0?x.amount:null;const key=x.id?[x.venue,x.symbol,x.side,x.id].join('|'):[x.venue,x.symbol,x.side,x.t,x.price,x.amount,x.qty].join('|');if(ML.seen.has(key))return;ML.seen.set(key,x.t);if(ML.seen.size>10000)ML.seen.delete(ML.seen.keys().next().value);x.uid=++mlUid;ML.rows.unshift(x);if(ML.rows.length>1000)ML.rows.length=1000;if(x.amount>=1e4&&!x.orderOnly){const big=ML.big||(ML.big=[]);big.push({b:base,s:x.side,p:x.price,a:x.amount,t:x.t});if(big.length>20000)big.splice(0,5000);}ML.version++;if(!ML.nudge)ML.nudge=setTimeout(()=>{ML.nudge=0;const r=$('market-liq');if(r&&!r.hidden&&ML.active&&!liveChart&&!document.hidden)mlListUpdate(r,Date.now());},60);if(x.orderOnly)return;const minute=Math.floor(x.t/60000);for(const b of ['all',base]){const k=[minute,b,x.venue,x.side].join('|');let v=ML.buckets.get(k);if(!v)ML.buckets.set(k,v={minute,base:b,venue:x.venue,side:x.side,n:0,amount:0,unknown:0});v.n++;v.amount+=x.amount||0;v.unknown+=x.amount===null?1:0;}if(!x.delayed&&Date.now()-x.t<15000&&x.amount>SOUND.min)mlAlert(x.amount>=SOUND.big?3:x.amount>=SOUND.mid?2:1,x.side);mlCascade(x);}
+function mlEvent(x){if(!ML.active||!x.symbol||!['SELL','BUY'].includes(x.side)||!Number.isFinite(x.t)||x.t<ML.start-120000||x.t>Date.now()+120000||!(x.price>0))return;const base=mlBase(x.base||x.symbol);if(!base)return;x.base=base;x.amount=Number.isFinite(x.amount)&&x.amount>0?x.amount:null;const key=x.id?[x.venue,x.symbol,x.side,x.id].join('|'):[x.venue,x.symbol,x.side,x.t,x.price,x.amount,x.qty].join('|');if(ML.seen.has(key))return;ML.seen.set(key,x.t);if(ML.seen.size>10000)ML.seen.delete(ML.seen.keys().next().value);x.uid=++mlUid;ML.rows.unshift(x);if(ML.rows.length>1000)ML.rows.length=1000;if(x.amount>=1e4&&!x.orderOnly){recordMark({k:key,b:base,s:x.side,p:x.price,a:x.amount,t:x.t,rev:-x.t});}ML.version++;if(!ML.nudge)ML.nudge=setTimeout(()=>{ML.nudge=0;const r=$('market-liq');if(r&&!r.hidden&&ML.active&&!liveChart&&!document.hidden)mlListUpdate(r,Date.now());},60);if(x.orderOnly)return;const minute=Math.floor(x.t/60000);for(const b of ['all',base]){const k=[minute,b,x.venue,x.side].join('|');let v=ML.buckets.get(k);if(!v)ML.buckets.set(k,v={minute,base:b,venue:x.venue,side:x.side,n:0,amount:0,unknown:0});v.n++;v.amount+=x.amount||0;v.unknown+=x.amount===null?1:0;}if(!x.delayed&&Date.now()-x.t<15000&&x.amount>SOUND.min)mlAlert(x.amount>=SOUND.big?3:x.amount>=SOUND.mid?2:1,x.side);mlCascade(x);}
 function mlTimer(fn,ms){const id=setTimeout(()=>{ML.timers.delete(id);fn();},ms);ML.timers.add(id);return id;}
 async function mlFetch(url,g){const c=new AbortController();ML.controllers.add(c);const id=setTimeout(()=>c.abort(),7000);try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!ML.active||g!==ML.gen)throw Error('stopped');return data;}finally{clearTimeout(id);ML.controllers.delete(c);}}
 function mlConnect(key,venue,url,subscribe,handle,ping,desc='',attempt=0){if(!ML.active)return;const gen=ML.gen;let ws;const rec={venue,desc,state:'连接中',ws:null,last:Date.now(),ping:0,watch:0};ML.links.set(key,rec);try{ws=new WebSocket(url);rec.ws=ws;}catch{rec.state='连接失败';mlTimer(()=>{if(ML.active&&gen===ML.gen)mlConnect(key,venue,url,subscribe,handle,ping,desc,attempt+1);},5000);return;}const active=()=>ML.active&&gen===ML.gen&&ML.links.get(key)===rec;ws.onopen=()=>{if(!active())return;rec.last=Date.now();rec.opened=rec.last;rec.state=subscribe?'等待确认':'已连接';if(subscribe)subscribe(ws,rec);if(ping)rec.ping=setInterval(()=>{if(ws.readyState===1)ws.send(ping());},20000);};ws.onmessage=async e=>{if(!active())return;rec.last=Date.now();if(e.data==='pong')return;let q;try{let raw=e.data;if(typeof raw!=='string'){if(venue!=='HTX'||typeof DecompressionStream==='undefined')return;raw=await new Response(raw.stream().pipeThrough(new DecompressionStream('gzip'))).text();}q=JSON.parse(raw);}catch{return;}if(!active())return;if(q.error||q.event==='error'||q.success===false){rec.state='订阅异常';rec.issue=String(q.error?.message||q.error?.msg||q.error||q.message||'订阅被拒绝').slice(0,160);return;}if(q.event==='subscribe'||q.event==='subscribed'||q.success===true&&q.op==='subscribe'){rec.state='已订阅';rec.issue='';return;}try{if(handle(q,rec))rec.state='收到事件';}catch{}};rec.watch=setInterval(()=>{if(!active())return;if(ws.readyState===0&&Date.now()-rec.last>25000||ping&&ws.readyState===1&&Date.now()-rec.last>70000||venue==='Gate'&&ws.readyState===1&&rec.state==='等待确认'&&Date.now()-rec.opened>35000)ws.close();},5000);ws.onerror=()=>{rec.state='连接异常';ws.close();};ws.onclose=()=>{clearInterval(rec.ping);clearInterval(rec.watch);if(!active())return;rec.state='重连中';mlTimer(()=>{if(active())mlConnect(key,venue,url,subscribe,handle,ping,desc,attempt+1);},Math.min(30000,2000*2**Math.min(attempt,4)));};}
@@ -1939,7 +2042,7 @@ async function mlBybit(g){const rows=[];let cursor='';let full=true;try{for(let 
 async function mlGate(g){const spec=new Map();let full=true;try{const q=await mlFetch('https://api.gateio.ws/api/v4/futures/usdt/contracts',g);if(!Array.isArray(q))throw Error();for(const a of q)if(!a.in_delisting&&+a.quanto_multiplier>0)spec.set(a.name,+a.quanto_multiplier);}catch{full=false;}if(!ML.active||g!==ML.gen)return;const names=spec.size?[...spec.keys()]:[...new Set(assets.filter(a=>a.type==='perp').map(a=>a.binance.replace(/USDT$/,'_USDT')))];for(let i=0;i<names.length;i+=180){const part=names.slice(i,i+180);mlTimer(()=>{if(!ML.active||g!==ML.gen)return;mlConnect('Gate-'+i,'Gate','wss://fx-ws.gateio.ws/v4/ws/usdt',ws=>ws.send(JSON.stringify({time:Math.floor(Date.now()/1000),channel:'futures.public_liquidates',event:'subscribe',payload:part})),q=>{if(q.channel!=='futures.public_liquidates'||q.event!=='update')return false;for(const a of q.result||[]){const n=+a.size,m=spec.get(a.contract);if(n)mlEvent({venue:'Gate',symbol:a.contract,side:n<0?'SELL':'BUY',t:+a.time_ms,price:+a.price,qty:Math.abs(n),amount:m?Math.abs(n)*m*+a.price:null,estimated:true});}return true;},()=>JSON.stringify({time:Math.floor(Date.now()/1000),channel:'futures.ping'}),(full?'USDT永续 ':'部分币种 / 面值未知 ')+part.length+' 个');},Math.floor(i/180)*700);}}
 function mlStart(){if(ML.active)return;ML.active=true;const g=++ML.gen;ML.start=Date.now();ML.rows=[];ML.buckets.clear();ML.seen.clear();ML.version++;const okSpec=new Map();mlFetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP',g).then(q=>{for(const a of q.data||[])if(+a.ctVal>0)okSpec.set(a.instId,a);}).catch(()=>{});mlConnect('Binance','Binance','wss://fstream.binance.com/market/ws/!forceOrder@arr',null,q=>mlForce('Binance',q),null,'全市场快照');mlConnect('Aster','Aster','wss://fstream.asterdex.com/ws/!forceOrder@arr',null,q=>mlForce('Aster',q),null,'全市场快照');mlConnect('OKX','OKX','wss://ws.okx.com:8443/ws/v5/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{channel:'liquidation-orders',instType:'SWAP'}]})),q=>{if(q.arg?.channel!=='liquidation-orders')return false;for(const a of q.data||[]){const spec=okSpec.get(a.instId),base=mlBase(a.instId);for(const d of a.details||[]){const side=d.posSide==='long'?'SELL':d.posSide==='short'?'BUY':String(d.side).toUpperCase(),p=+d.bkPx,qty=+d.sz;let amount=null;if(spec&&qty>0){const mult=+spec.ctVal*(+spec.ctMult||1);if(spec.ctValCcy===base&&mlStable(a.instId))amount=qty*mult*p;else if(['USD','USDT','USDC'].includes(spec.ctValCcy))amount=qty*mult;}mlEvent({venue:'OKX',symbol:a.instId,side,t:+d.ts,price:p,qty,amount,estimated:true});}}return true;},()=> 'ping','SWAP 全市场 / 破产价估算');mlConnect('Bitget','Bitget','wss://ws.bitget.com/v3/ws/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{instType:'usdt-futures',topic:'liquidation'},{instType:'usdc-futures',topic:'liquidation'}]})),q=>{if(q.arg?.topic!=='liquidation')return false;for(const a of q.data||[])if(['buy','sell'].includes(a.side))mlEvent({venue:'Bitget',symbol:a.symbol,side:a.side==='buy'?'SELL':'BUY',t:+a.ts,price:+a.price,amount:+a.amount,estimated:false});return true;},()=> 'ping','USDT/USDC 全市场快照');mlBybit(g);mlGate(g);ML_CASCADE.events.clear();ML_CASCADE.last.clear();mlExtraStart(g);}
 function mlStop(){if(!ML.active)return;mlIronStop();ML.active=false;ML.gen++;for(const c of ML.controllers)c.abort();ML.controllers.clear();for(const t of ML.timers)clearTimeout(t);ML.timers.clear();for(const r of ML.links.values()){clearInterval(r.ping);clearInterval(r.watch);if(r.ws){r.ws.onclose=null;r.ws.close();}}ML.links.clear();}
-function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-rows]'))return;const q=s=>root.querySelector(s),put=(s,v)=>{const e=q(s);if(e&&e.textContent!==v)e.textContent=v;};const min=0,venue='all',dir='all',nwin=30,base=root.mlBase||'all';const filter=[base,venue,dir,min,nwin].join('|'),minute=Math.floor(now/60000);const buckets=Array.from({length:nwin},()=>({long:0,short:0,n:0,unknown:0})),shares=new Map();for(const [k,v] of ML.buckets){if(v.minute<minute-60){ML.buckets.delete(k);continue;}if(v.minute<minute-nwin+1||v.minute>minute||v.base!==base||venue!=='all'&&v.venue!==venue||dir!=='all'&&v.side!==dir)continue;const b=buckets[v.minute-minute+nwin-1];b[v.side==='SELL'?'long':'short']+=v.amount;b.n+=v.n;b.unknown+=v.unknown;shares.set(v.venue,(shares.get(v.venue)||0)+v.amount);}const total=buckets.reduce((a,b)=>a+b.long+b.short,0),count=buckets.reduce((a,b)=>a+b.n,0),unk=buckets.reduce((a,b)=>a+b.unknown,0);mlCount(q('[data-ml-total]'),total);{const lg=buckets.reduce((a,b)=>a+b.long,0),r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));}}mlCount(q('[data-ml-long]'),buckets.reduce((a,b)=>a+b.long,0));mlCount(q('[data-ml-short]'),buckets.reduce((a,b)=>a+b.short,0));// One bar per minute. Until 30 minutes are collected, only the collected minutes are drawn (at least 10 slots),
+function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-rows]'))return;const q=s=>root.querySelector(s),put=(s,v)=>{const e=q(s);if(e&&e.textContent!==v)e.textContent=v;};const min=0,venue='all',dir='all',nwin=30,base=root.mlBase||'all';const filter=[base,venue,dir,min,nwin].join('|'),minute=Math.floor(now/60000);const buckets=Array.from({length:nwin},()=>({long:0,short:0,n:0,unknown:0})),shares=new Map();for(const [k,v] of ML.buckets){if(v.minute<minute-nwin+1||v.minute>minute||v.base!==base||venue!=='all'&&v.venue!==venue||dir!=='all'&&v.side!==dir)continue;const b=buckets[v.minute-minute+nwin-1];b[v.side==='SELL'?'long':'short']+=v.amount;b.n+=v.n;b.unknown+=v.unknown;shares.set(v.venue,(shares.get(v.venue)||0)+v.amount);}const total=buckets.reduce((a,b)=>a+b.long+b.short,0),count=buckets.reduce((a,b)=>a+b.n,0),unk=buckets.reduce((a,b)=>a+b.unknown,0);mlCount(q('[data-ml-total]'),total);{const lg=buckets.reduce((a,b)=>a+b.long,0),r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));}}mlCount(q('[data-ml-long]'),buckets.reduce((a,b)=>a+b.long,0));mlCount(q('[data-ml-short]'),buckets.reduce((a,b)=>a+b.short,0));// One bar per minute. Until 30 minutes are collected, only the collected minutes are drawn (at least 10 slots),
  // so early bars aren't squeezed into the right edge.
  const cv=q('[data-ml-chart]'),chartKey=ML.version+'|'+minute+'|'+cv?.clientWidth;if(cv&&root.mlChartKey!==chartKey){root.mlChartKey=chartKey;const dpr=Math.min(2,devicePixelRatio||1),cw=Math.max(60,cv.clientWidth),ch=Math.max(20,cv.clientHeight);if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
   const shown=Math.min(nwin,Math.max(10,Math.floor((now-ML.start)/60000)+1)),list=buckets.slice(nwin-shown);const _l=list,max=Math.max(1,...list.map(x=>x.long+x.short)),step=cw/shown,bw=Math.max(1,step*.7);
@@ -1987,7 +2090,14 @@ function mlHoldList(root){
  for(const t of ['pointerup','pointercancel'])el.addEventListener(t,e=>{if(e.pointerType!=='mouse')letGo(1200);});
 }
 function mlToggle(open){const el=$('market-liq');el.hidden=!open;document.querySelector('.market-layout').classList.toggle('with-liq',open);document.querySelector('.app').classList.toggle('split-open',open);if(open)applyMarketSplit();if(open){mlStart();el.mlDirty=true;mlPaint(el,Date.now());}else mlStop();scheduleRefit();}
-function mlInit(){const el=$('market-liq');el.innerHTML=mlPanel(true);mlBind(el,null);setInterval(()=>{if(!ML.active)return;const now=Date.now();if(!el.hidden&&!document.hidden&&!liveChart)mlPaint(el,now);},500);}
+function pruneMarket(now){
+ const cut=Math.floor(now/60000)-60;
+ for(const [k,v] of ML.buckets)if(v.minute<cut)ML.buckets.delete(k);
+ for(const [k,v] of ML_CASCADE.events)if(!v.length||now-v[v.length-1].at>10000)ML_CASCADE.events.delete(k);
+ for(const [k,t] of ML_CASCADE.last)if(now-t>30000)ML_CASCADE.last.delete(k);
+ liveChart?.trimFlow?.(now);
+}
+function mlInit(){setInterval(()=>pruneMarket(Date.now()),60000);const el=$('market-liq');el.innerHTML=mlPanel(true);mlBind(el,null);setInterval(()=>{if(!ML.active)return;const now=Date.now();if(!el.hidden&&!document.hidden&&!liveChart)mlPaint(el,now);},500);}
 // V18 adapters. All public market data; Ironflow credential is memory-only.
 const IF={key:'',mode:'anonymous',controller:null,token:0,until:0,lastId:'',timer:null};
 const mlTs=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?(n<1e11?n*1000:n):Date.parse(v);};
