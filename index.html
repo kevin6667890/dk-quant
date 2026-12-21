@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V34 · 全球行情终端</title>
+<title>V35 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -477,6 +477,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 /* Live chart: reclaimed header and five visible price bands on each side. */
 #chart-modal.native-live .chart-dialog-head{display:none}
 .lc-controls{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lc-version{flex:none;font-size:12px;font-weight:600;color:#969696;font-variant-numeric:tabular-nums;line-height:1;user-select:none}
 .lc-controls .lc-close{font-size:13px;color:#eee;border:1px solid #484848;background:#282828;border-radius:6px;padding:4px 8px}
 .lc-side [data-asks],.lc-side [data-bids]{position:relative;grid-template-rows:repeat(5,1.4em)}
 .lc-side .lc-bookrow{height:1.4em;line-height:1.4em}
@@ -1165,7 +1166,7 @@ function openLiveChart(id){
  destroyLiveChart();const a=map[id],host=$('tv-chart-host');$('chart-name').textContent=a.name+' · 实时K线';$('chart-symbol').textContent=a.binance;$('chart-modal').classList.add('visible');$('chart-modal').setAttribute('aria-hidden','false');document.body.classList.add('modal-open');$('chart-modal').classList.add('native-live');
  // Price, indicator row (with the interval picker) and chart share the left column, so the order book
  // and tape run the full height on the right. Zoom/pan by gesture; double-click or double-tap = back to live.
- host.innerHTML='<div class="live-chart"><div class="lc-work"><div class="lc-main"><div class="lc-quotehead"><div class="lc-summary"><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i==='15m'?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas></div><div class="lc-width" title="拖动调整图表宽度">↔</div><aside class="lc-side"></aside></div></div>';
+ host.innerHTML='<div class="live-chart"><div class="lc-work"><div class="lc-main"><div class="lc-quotehead"><div class="lc-summary"><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i==='15m'?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas></div><div class="lc-width" title="拖动调整图表宽度">↔</div><aside class="lc-side"></aside></div></div>';
  host.querySelector('.lc-close').onclick=closeTradingChart;
  const c=liveChart={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval:'15m',latest:null,frame:0,drag:null};
  const area=c.host.querySelector('.lc-work'),pane=c.host.querySelector('.lc-main');
@@ -1669,8 +1670,8 @@ function bookStep(p){return p>=10000?50:p>=500?5:p>=20?0.5:p>=2?0.05:p>=0.2?0.00
 // Returns n consecutive steps from the best one outward, empty steps included.
 function bookBest(map,bid){let best=bid?-Infinity:Infinity;for(const p of map.keys())if(bid?p>best:p<best)best=p;return best}
 function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?Math.floor(p/step+1e-9):Math.ceil(p/step-1e-9);let best=bid?-Infinity:Infinity;if(Number.isFinite(top))best=bucket(top);else for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p);best=bid?Math.max(best,k):Math.min(best,k);}if(!Number.isFinite(best))return [];const out=Array.from({length:n},(_,i)=>[(best+(bid?-i:i))*step,0,0]);for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p),i=bid?best-k:k-best;if(i>=0&&i<n){out[i][1]+=q;out[i][2]+=q*p;}}return out;}
-// Liquidation markers: every liquidation of this coin ≥ $10K (all venues, since the page opened) is put in its
-// candle; per candle and side the amounts are summed and drawn as one dot at the volume-weighted price.
+// Liquidation markers: store observed ≥ $10K events and use each event's time and reported price.
+// Non-comparable prices (other venues / bankruptcy prices outside the Binance candle) remain in totals, not plotted.
 // Longs liquidated = green, shorts liquidated = red (same as the sidebar list); dot area grows with the amount.
 // Archive only observed large liquidations. Disk expiry is independent of the dashboard renderer.
 const markAge=30*86400000,markPending=new Map(),markRecent=new Map();
@@ -1752,13 +1753,15 @@ function liqMarks(c,arr){
  }
  return out;
 }
-function drawLiqMarks(g,liq,step,y,top,bottom){
+function drawLiqMarks(g,liq,arr,step,y,top,bottom){
  if(!liq.size)return;g.save();g.lineWidth=1.2;
- for(const v of liq.values())for(const d of v.dots){
+ for(const [i,v] of liq){const b=arr[i];if(!b)continue;for(const d of v.dots){
+  // Never clamp to the wick: the reported price may belong to another venue or be a bankruptcy estimate.
+  if(!Number.isFinite(d.p)||d.p<b.l||d.p>b.h)continue;
   const yy=y(d.p);if(yy<top||yy>bottom)continue;
   g.beginPath();g.arc(step*d.pos,yy,d.r,0,Math.PI*2);
   g.globalAlpha=.32;g.fillStyle=d.col;g.fill();g.globalAlpha=.95;g.strokeStyle=d.col;g.stroke();
- }
+ }}
  g.restore();
 }
 function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const end=c.bars.length-c.offset,start=Math.max(0,end-c.count),arr=c.bars.slice(start,end);if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const priceEl=c.priceEl;
@@ -1785,7 +1788,7 @@ function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const 
  }
  c.tip.hidden=!fast;
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
- arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});for(const [v,col] of overlays)line(v,col,y);drawLiqMarks(g,liq,step,y,top,bottom);g.restore();
+ arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});for(const [v,col] of overlays)line(v,col,y);drawLiqMarks(g,liq,arr,step,y,top,bottom);g.restore();
  arr.forEach((b,i)=>{g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
