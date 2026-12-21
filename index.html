@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V37 · 全球行情终端</title>
+<title>V38 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -500,10 +500,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-chartpair.dual>.lc-main{border:1px solid #303030;border-radius:5px;padding:3px;box-sizing:border-box}
 .lc-chartpair.dual>.lc-main.selected{border-color:#d9a441}
 .lc-mode{flex:none;background:#282828;color:#eee;border:1px solid #484848;border-radius:5px;padding:4px 6px;font:600 12px system-ui;white-space:nowrap}
-.lc-sidebar-controls{display:none;align-items:center;gap:5px;margin-bottom:4px;min-width:0;white-space:nowrap}
-.lc-sidebar-controls strong{flex:1;min-width:0;color:#d9a441;overflow:hidden;text-overflow:ellipsis;font-size:13px}
-.lc-work.is-dual .lc-sidebar-controls{display:flex}
-.lc-work.is-dual .lc-chartpair .lc-mode,.lc-work.is-dual .lc-chartpair .lc-close{display:none}
+.lc-chartpair.dual>.lc-main:not(:first-child) .lc-mode,.lc-chartpair.dual>.lc-main:not(:last-child) .lc-close{display:none}
+.lc-chartpair.dual .lc-controls .lc-mode,.lc-chartpair.dual .lc-controls .lc-close{flex:none;min-height:0;height:28px;min-width:28px;padding:2px 5px;font-size:12px;line-height:1;white-space:nowrap}
+.lc-chartpair.dual .lc-controls .lc-close{font-size:19px;padding:0 5px}
 .lc-chartpair.dual .lc-quotehead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;flex-wrap:nowrap;margin-bottom:3px}
 .lc-chartpair.dual .lc-summary{display:contents}
 .lc-chartpair.dual .lc-symbol{grid-column:1;grid-row:1;width:max-content;min-width:0;max-width:100%;font-size:clamp(10px,3.5cqw,13px);padding:3px 4px}
@@ -1201,6 +1200,7 @@ function syncDualUI(){
  const work=$('tv-chart-host').querySelector('.lc-work'),pair=work.querySelector('.lc-chartpair'),dual=livePanels.length===2;
  work.classList.toggle('is-dual',dual);pair.classList.toggle('dual',dual);
  for(const el of work.querySelectorAll('[data-mode]'))el.textContent=dual?'单图':'双图';
+ for(const el of work.querySelectorAll('.lc-close'))el.textContent=dual?'×':'关闭 ×';
  for(const c of livePanels)queueLive(c);
 }
 function toggleDualChart(){
@@ -1545,8 +1545,7 @@ function initFlow21(c){
 }
 
 function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
- const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-sidebar-controls"><strong>'+esc(c.sym.replace(/USDT$/,'')+' SWAP')+'</strong><button type="button" class="lc-mode" data-mode>单图</button><button type="button" class="lc-mode" data-close>关闭 ×</button></div><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
- side.querySelector('[data-mode]').onclick=toggleDualChart;side.querySelector('[data-close]').onclick=closeTradingChart;
+ const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
  startBook21(c);initFlow21(c);startMultiVenue(c);c.panelTimer=setInterval(()=>{if(liveChart===c&&!document.hidden){c.paintFlow();paintDerivatives(c)}},100);startTape(c);}
 function initChartIndicators(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];
