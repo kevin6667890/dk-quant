@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V36 · 全球行情终端</title>
+<title>V37 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -490,9 +490,31 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 
 /* Horizontal five-band book; red increase / green decrease flashes use only fixed DOM and CSS. */
 .lc-main .lc-quotehead{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
-.lc-main .lc-quotehead .lc-summary{grid-row:1;grid-column:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lc-main .lc-quotehead .lc-summary{grid-row:1;grid-column:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
 .lc-symbol{flex:none;max-width:100%;background:#171717;color:#eee;border:1px solid #484848;border-radius:5px;padding:3px 5px;font:600 13px system-ui;white-space:nowrap}
-.lc-summary .lc-info{flex:1 1 120px;min-width:0}
+.lc-summary .lc-info{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;overflow-wrap:normal;height:16px;line-height:16px}
+
+/* Independent chart panes, one selected derivatives stream. */
+.lc-chartpair{display:flex;flex:1 1 0;min-width:0;min-height:0;gap:4px;overflow:hidden}
+.lc-chartpair>.lc-main{flex:1 1 0;min-width:0;min-height:0;height:100%;overflow:hidden}
+.lc-chartpair.dual>.lc-main{border:1px solid #303030;border-radius:5px;padding:3px;box-sizing:border-box}
+.lc-chartpair.dual>.lc-main.selected{border-color:#d9a441}
+.lc-mode{flex:none;background:#282828;color:#eee;border:1px solid #484848;border-radius:5px;padding:4px 6px;font:600 12px system-ui;white-space:nowrap}
+.lc-sidebar-controls{display:none;align-items:center;gap:5px;margin-bottom:4px;min-width:0;white-space:nowrap}
+.lc-sidebar-controls strong{flex:1;min-width:0;color:#d9a441;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.lc-work.is-dual .lc-sidebar-controls{display:flex}
+.lc-work.is-dual .lc-chartpair .lc-mode,.lc-work.is-dual .lc-chartpair .lc-close{display:none}
+.lc-chartpair.dual .lc-quotehead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px;flex-wrap:nowrap;margin-bottom:3px}
+.lc-chartpair.dual .lc-summary{display:contents}
+.lc-chartpair.dual .lc-symbol{grid-column:1;grid-row:1;width:max-content;min-width:0;max-width:100%;font-size:clamp(10px,3.5cqw,13px);padding:3px 4px}
+.lc-chartpair.dual .lc-controls{grid-column:2;grid-row:1;gap:3px}
+.lc-chartpair.dual .lc-info{grid-column:1/-1;grid-row:2;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:clamp(8px,2.65cqw,12px);height:16px;line-height:16px}
+.lc-chartpair.dual .lc-version{font-size:10px}
+.lc-chartpair.dual .lc-interval{font-size:11px;padding:2px 3px}
+.lc-chartpair.dual .lc-canvas{min-height:0}
+@container(max-width:285px){.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(11px,4.9cqw,14px);grid-template-columns:1.9em 4.35em minmax(0,1.5fr) minmax(0,1fr);gap:2px}}
+@media(max-width:760px){.lc-chartpair{flex:none;height:480px;width:100%;min-height:310px}.lc-chartpair>.lc-main{flex:1 1 0!important;height:100%;min-width:0}.lc-chartpair.dual>.lc-main{padding:2px}.lc-work.is-dual .lc-width{display:none}}
+
 .lc-main .lc-quotehead .lc-controls{grid-row:1;grid-column:2}
 .lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
@@ -1161,26 +1183,53 @@ function attachDrag(){
  });
 }
 // Native real-time futures chart. Historical OHLCV is exchange data; latest trade only changes the live candle.
-let liveChart=null;
+let liveChart=null,livePanels=[];
 const chartIntervals={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
-function destroyLiveChart(){const c=liveChart;liveChart=null;if(!c)return;clearTimeout(c.dataTimer);stopDerivatives(c);c.abort?.abort();c.resize?.disconnect();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}}
+const chartAlive=c=>livePanels.includes(c);
+function stopLiveFlow(){const c=liveChart;liveChart=null;if(!c)return;stopDerivatives(c);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);}
+function stopLivePanel(c){livePanels=livePanels.filter(x=>x!==c);clearTimeout(c.dataTimer);clearInterval(c.oiTimer);c.abort?.abort();c.resize?.disconnect();c.cancelPress?.();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}c.tipDraw=null;c.host.remove();}
+function destroyLiveChart(){stopLiveFlow();for(const c of [...livePanels])stopLivePanel(c);}
+function selectLivePanel(c){
+ if(!chartAlive(c)||liveChart?.chart===c)return;
+ const old=liveChart?.chart;stopLiveFlow();const host=$('tv-chart-host');
+ for(const p of livePanels)p.host.classList.toggle('selected',p===c);
+ $('chart-name').textContent=map[c.id].name+' · 实时K线';$('chart-symbol').textContent=c.sym;
+ const flow=liveChart={id:c.id,sym:c.sym,chart:c,host};initDerivatives(flow);
+ if(old&&chartAlive(old))queueLive(old);drawLive(c);
+}
+function syncDualUI(){
+ const work=$('tv-chart-host').querySelector('.lc-work'),pair=work.querySelector('.lc-chartpair'),dual=livePanels.length===2;
+ work.classList.toggle('is-dual',dual);pair.classList.toggle('dual',dual);
+ for(const el of work.querySelectorAll('[data-mode]'))el.textContent=dual?'单图':'双图';
+ for(const c of livePanels)queueLive(c);
+}
+function toggleDualChart(){
+ const c=liveChart?.chart;if(!c)return;
+ if(livePanels.length>1){for(const p of [...livePanels])if(p!==c)stopLivePanel(p);syncDualUI();return;}
+ const a=assets.find(x=>x.type==='perp'&&x.id==='eth'&&x.id!==c.id)||assets.find(x=>x.type==='perp'&&x.id==='btc'&&x.id!==c.id)||assets.find(x=>x.type==='perp'&&x.id!==c.id);if(!a)return;
+ createLivePanel(a.id,c.interval);syncDualUI();
+}
 function openLiveChart(id,interval='15m'){
  if(map[id]?.type!=='perp')return;if(!Object.hasOwn(chartIntervals,interval))interval='15m';
- destroyLiveChart();const a=map[id],host=$('tv-chart-host');$('chart-name').textContent=a.name+' · 实时K线';$('chart-symbol').textContent=a.binance;$('chart-modal').classList.add('visible');$('chart-modal').setAttribute('aria-hidden','false');document.body.classList.add('modal-open');$('chart-modal').classList.add('native-live');
- // Price, indicator row (with the interval picker) and chart share the left column, so the order book
- // and tape run the full height on the right. Zoom/pan by gesture; double-click or double-tap = back to live.
- host.innerHTML='<div class="live-chart"><div class="lc-work"><div class="lc-main"><div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas></div><div class="lc-width" title="拖动调整图表宽度">↔</div><aside class="lc-side"></aside></div></div>';
- host.querySelector('.lc-close').onclick=closeTradingChart;
- const c=liveChart={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval,latest:null,frame:0,drag:null};
- const area=c.host.querySelector('.lc-work'),pane=c.host.querySelector('.lc-main');
- function fitChart(){
- if(liveChart!==c)return;
- if(area.clientHeight)pane.style.height=area.clientHeight+'px';
- if(!c.manualZoom&&c.canvas.clientWidth)c.count=Math.max(18,Math.min(60,Math.round((c.canvas.clientWidth-80)/12)));
- drawLive(c);
- }
- c.resize=new ResizeObserver(fitChart);c.resize.observe(c.canvas);c.resize.observe(area);fitChart();
- const backToLive=()=>{c.manualZoom=false;c.offset=0;c.yScale=1;c.yPan=0;c.cross=null;pane.style.flex='';pane.style.height='';const side=area.querySelector('.lc-side');side.style.flex='';side.style.minWidth='';fitChart()};
+ destroyLiveChart();const host=$('tv-chart-host'),modal=$('chart-modal');
+ modal.classList.add('visible','native-live');modal.setAttribute('aria-hidden','false');document.body.classList.add('modal-open');
+ host.innerHTML='<div class="live-chart"><div class="lc-work"><div class="lc-chartpair"></div><div class="lc-width" title="拖动调整图表宽度">↔</div><aside class="lc-side"></aside></div></div>';
+ const pair=host.querySelector('.lc-chartpair'),work=host.querySelector('.lc-work'),side=host.querySelector('.lc-side'),grip=host.querySelector('.lc-width');let drag=null;
+ grip.onpointerdown=e=>{e.preventDefault();drag={x:e.clientX,w:pair.clientWidth};grip.setPointerCapture(e.pointerId)};
+ grip.onpointermove=e=>{if(!drag)return;const max=Math.max(280,work.clientWidth-256);pair.style.flex='0 0 '+(100*Math.max(280,Math.min(max,drag.w+e.clientX-drag.x))/work.clientWidth)+'%';side.style.flex='1 1 240px';side.style.minWidth='240px';for(const c of livePanels)queueLive(c)};
+ grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=()=>drag=null;
+ const c=createLivePanel(id,interval);selectLivePanel(c);
+}
+function createLivePanel(id,interval,replace=null){
+ const a=map[id],pair=$('tv-chart-host').querySelector('.lc-chartpair'),host=document.createElement('div');host.className='lc-main';
+ host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
+ if(replace){const old=replace.host;pair.insertBefore(host,old);if(liveChart?.chart===replace)stopLiveFlow();stopLivePanel(replace)}else pair.append(host);
+ const c={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval,latest:null,frame:0,drag:null};
+ livePanels=Array.from(pair.children).map(el=>el===host?c:livePanels.find(p=>p.host===el)).filter(Boolean);
+ host.querySelector('.lc-close').onclick=closeTradingChart;host.querySelector('[data-mode]').onclick=toggleDualChart;
+ const fitChart=()=>{if(!chartAlive(c))return;if(!c.manualZoom&&c.canvas.clientWidth)c.count=Math.max(12,Math.min(60,Math.round((c.canvas.clientWidth-80)/12)));drawLive(c)};
+ c.resize=new ResizeObserver(fitChart);c.resize.observe(c.canvas);fitChart();
+ const backToLive=()=>{c.manualZoom=false;c.offset=0;c.yScale=1;c.yPan=0;c.cross=null;const work=host.closest('.lc-work'),pair=host.parentElement,side=work.querySelector('.lc-side');pair.style.flex='';side.style.flex='';side.style.minWidth='';fitChart()};
  c.canvas.addEventListener('dblclick',backToLive);let lastTap=0;
  function zoom(f){c.manualZoom=true;c.count=Math.max(18,Math.min(300,Math.round(c.count*f)));c.offset=Math.min(c.offset,Math.max(0,c.bars.length-c.count));drawLive(c)}
  c.canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87)},{passive:false});
@@ -1192,7 +1241,7 @@ function openLiveChart(id,interval='15m'){
  function cancelPress(){if(press){clearTimeout(press.timer);press=null;}}
  c.canvas.addEventListener('contextmenu',e=>e.preventDefault());
  function begin(){const ps=[...fingers.values()];gesture=ps.length>=2?{kind:'pinch',dx:Math.max(20,Math.abs(ps[0].x-ps[1].x)),dy:Math.max(20,Math.abs(ps[0].y-ps[1].y)),distance:Math.max(20,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y)),count:c.count,scale:c.yScale||1}:ps.length?{kind:ps[0].axis?'axis':'pan',x:ps[0].x,y:ps[0].y,offset:c.offset,scale:c.yScale||1,yPan:c.yPan||0}:null;}
- c.canvas.onpointerdown=e=>{e.preventDefault();const r=c.canvas.getBoundingClientRect();const f={x:e.clientX,y:e.clientY,axis:e.clientX-r.left>r.width-(c.axisWidth||85)};fingers.set(e.pointerId,f);c.canvas.setPointerCapture(e.pointerId);cancelPress();clearCross();
+ c.canvas.onpointerdown=e=>{e.preventDefault();selectLivePanel(c);const r=c.canvas.getBoundingClientRect();const f={x:e.clientX,y:e.clientY,axis:e.clientX-r.left>r.width-(c.axisWidth||85)};fingers.set(e.pointerId,f);c.canvas.setPointerCapture(e.pointerId);cancelPress();clearCross();
   if(e.pointerType!=='mouse'&&fingers.size===1){const t=performance.now();if(t-lastTap<300){lastTap=0;backToLive();}else lastTap=t;}
   if(fingers.size===1&&!f.axis){const mine={x:e.clientX,y:e.clientY};mine.timer=setTimeout(()=>{if(press!==mine||fingers.size!==1)return;press=null;if(gesture)c.offset=gesture.offset;gesture=null;c.crossLock=true;setCross(f.x,f.y);},LONG_PRESS_MS);press=mine;}
   begin();};
@@ -1202,27 +1251,27 @@ function openLiveChart(id,interval='15m'){
   if(!gesture)return;const ps=[...fingers.values()];if(gesture.kind==='pinch'&&ps.length>=2){c.manualZoom=true;const dx=Math.abs(ps[0].x-ps[1].x),dy=Math.abs(ps[0].y-ps[1].y),dist=Math.hypot(dx,dy);if(gesture.dx>=gesture.dy*.6)c.count=Math.max(18,Math.min(300,Math.round(gesture.count*gesture.distance/Math.max(20,dist))));if(gesture.dy>=gesture.dx*.6)c.yScale=Math.max(.25,Math.min(8,gesture.scale*Math.max(20,dy)/gesture.dy));}else if(gesture.kind==='axis'){c.yScale=Math.max(.25,Math.min(8,gesture.scale*Math.exp((gesture.y-p.y)/160)));}else{const step=Math.max(2,(c.canvas.clientWidth-(c.axisWidth||85))/c.count);c.offset=Math.max(0,gesture.offset+Math.round((p.x-gesture.x)/step));if(c.pricePerPx)c.yPan=gesture.yPan+(p.y-gesture.y)*c.pricePerPx;}c.offset=Math.min(c.offset,Math.max(0,c.bars.length-c.count));queueLive(c);};
  c.canvas.onpointerup=c.canvas.onpointercancel=c.canvas.onlostpointercapture=e=>{fingers.delete(e.pointerId);cancelPress();if(c.crossLock&&!fingers.size)clearCross();begin();};
  c.canvas.onpointerleave=e=>{if(e.pointerType==='mouse'&&!fingers.size)clearCross();};
- const main=host.querySelector('.lc-main'),work=host.querySelector('.lc-work'),side=host.querySelector('.lc-side');
- function grip(el){let drag=null;el.onpointerdown=e=>{e.preventDefault();drag={x:e.clientX,w:main.clientWidth};el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(!drag)return;{const max=Math.max(280,work.clientWidth-256);main.style.flex='0 0 '+(100*Math.max(280,Math.min(max,drag.w+e.clientX-drag.x))/work.clientWidth)+'%';side.style.flex='1 1 240px';side.style.minWidth='240px';}queueLive(c)};el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>drag=null;}
- grip(host.querySelector('.lc-width'));
- initDerivatives(c);
- const pick=host.querySelector('[data-interval]');pick.onchange=()=>loadLive(c,pick.value);
- host.querySelector('[data-chart-symbol]').onchange=e=>{if(liveChart===c&&e.target.value!==c.id)openLiveChart(e.target.value,c.interval)};
- loadLive(c,interval);
+
+ c.cancelPress=cancelPress;
+ initChartIndicators(c);
+ const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);loadLive(c,pick.value)};
+ const symbol=host.querySelector('[data-chart-symbol]');symbol.onchange=e=>{if(chartAlive(c)&&e.target.value!==c.id){const next=createLivePanel(e.target.value,c.interval,c);selectLivePanel(next);syncDualUI()}};
+ host.querySelector('.lc-quotehead').addEventListener('click',e=>{if(!e.target.closest('button,select'))selectLivePanel(c)});
+ loadLive(c,interval);return c;
 }
-function queueLive(c){if(liveChart!==c||c.frame)return;c.frame=requestAnimationFrame(()=>{c.frame=0;drawLive(c)})}
+function queueLive(c){if(!chartAlive(c)||c.frame)return;c.frame=requestAnimationFrame(()=>{c.frame=0;drawLive(c)})}
 // New trades / candles / OI only need the chart redrawn ~2 times a second (each redraw recomputes every indicator).
 const LIVE_DATA_MS=500;
 function queueTip(c){
  if(!c.tipDraw||c.tipFrame||document.hidden)return;
  const tick=t=>{
- c.tipFrame=0;if(liveChart!==c||!c.tipDraw||document.hidden)return;
+ c.tipFrame=0;if(!chartAlive(c)||!c.tipDraw||document.hidden)return;
  if(t-c.tipTime<32){c.tipFrame=requestAnimationFrame(tick);return}
  c.tipTime=t;c.tipDraw();
  };
  c.tipFrame=requestAnimationFrame(tick)
 }
-function queueLiveData(c){queueTip(c);if(liveChart!==c||c.dataTimer)return;c.dataTimer=setTimeout(()=>{c.dataTimer=0;queueLive(c)},Math.max(0,LIVE_DATA_MS-(performance.now()-(c.lastDraw||0))));}
+function queueLiveData(c){queueTip(c);if(!chartAlive(c)||c.dataTimer)return;c.dataTimer=setTimeout(()=>{c.dataTimer=0;queueLive(c)},Math.max(0,LIVE_DATA_MS-(performance.now()-(c.lastDraw||0))));}
 function applyTick29(c,b){
  const t=c.latest;
  if(!t||!b||b.closed||t.t<b.t||t.t>=b.t+chartIntervals[c.interval])return;
@@ -1230,8 +1279,7 @@ function applyTick29(c,b){
  b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.event=t.t;b.fillId=t.fillId;
 }
 function liveTrade(id,p,t,fillId=null){
- const c=liveChart;if(!c||c.id!==id||!t||t<c.latest?.t)return;
- c.latest={p,t,fillId};applyTick29(c,c.bars.at(-1));queueLiveData(c)
+ for(const c of livePanels){if(c.id!==id||!t||t<c.latest?.t)continue;c.latest={p,t,fillId};applyTick29(c,c.bars.at(-1));queueLiveData(c)}
 }
 function mergeLive(c,b){
  const arr=c.bars,idx=arr.findIndex(x=>x.t===b.t),prev=arr.at(-1)?.t;
@@ -1248,10 +1296,10 @@ function mergeLive(c,b){
  applyTick29(c,b);
  if(arr.at(-1)?.t!==prev||b.closed)queueLive(c);else queueLiveData(c)
 }
-async function loadLive(c,i){if(liveChart!==c)return;c.tipDraw=null;if(c.tip)c.tip.hidden=true;c.gen++;const gen=c.gen;c.interval=i;c.pollOI?.(true);c.bars=[];c.offset=0;c.yPan=0;c.latest=null;c.abort?.abort();clearTimeout(c.retry);if(c.ws){c.ws.onclose=null;c.ws.close();}const pick=c.host.querySelector('[data-interval]');if(pick&&pick.value!==i)pick.value=i;const status=c.host.querySelector('.lc-info');queueLive(c);
- const valid=()=>liveChart===c&&c.gen===gen;
+async function loadLive(c,i){if(!chartAlive(c))return;c.tipDraw=null;if(c.tip)c.tip.hidden=true;c.gen++;const gen=c.gen;c.interval=i;c.pollOI?.(true);c.bars=[];c.offset=0;c.yPan=0;c.latest=null;c.abort?.abort();clearTimeout(c.retry);if(c.ws){c.ws.onclose=null;c.ws.close();}const pick=c.host.querySelector('[data-interval]');if(pick&&pick.value!==i)pick.value=i;const status=c.host.querySelector('.lc-info');queueLive(c);
+ const valid=()=>chartAlive(c)&&c.gen===gen;
  function socket(){if(!valid())return;try{const ws=c.ws=new WebSocket('wss://fstream.binance.com/market/ws/'+c.sym.toLowerCase()+'@kline_'+i);ws.onmessage=e=>{if(!valid()||c.ws!==ws)return;try{const q=JSON.parse(e.data),k=q.k;if(!k)return;mergeLive(c,{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,bq:+k.Q,closed:!!k.x,fillId:k.L,event:q.E||0});}catch{}};ws.onclose=()=>{if(valid()){status.textContent='币安K线断线 · 重连中';c.retry=setTimeout(()=>loadLive(c,i),1500);}};ws.onerror=()=>ws.close();}catch{c.retry=setTimeout(()=>loadLive(c,i),2000)}}
- socket();const ctrl=c.abort=new AbortController();const timer=setTimeout(()=>ctrl.abort(),8000);const started=Date.now();try{const r=await fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+i+'&limit=500',{signal:ctrl.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!valid())return;if(!Array.isArray(data))throw Error('数据不可用');const existing=new Map(c.bars.map(b=>[b.t,b]));for(const k of data){const b={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:Math.min(+k[6],started)};if(!existing.has(b.t))existing.set(b.t,b);}c.bars=[...existing.values()].sort((a,b)=>a.t-b.t);if(c.latest)liveTrade(c.id,c.latest.p,c.latest.t,c.latest.fillId);queueLive(c);}catch(e){if(valid())status.textContent='历史K线暂不可用 · 等待实时数据';}finally{clearTimeout(timer)}
+ socket();const ctrl=c.abort=new AbortController();const timer=setTimeout(()=>ctrl.abort(),8000);const started=Date.now();try{const r=await fetch('https://fapi.binance.com/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+i+'&limit=500',{signal:ctrl.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!valid())return;if(!Array.isArray(data))throw Error('数据不可用');const existing=new Map(c.bars.map(b=>[b.t,b]));for(const k of data){const b={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:Math.min(+k[6],started)};if(!existing.has(b.t))existing.set(b.t,b);}c.bars=[...existing.values()].sort((a,b)=>a.t-b.t);if(c.latest)applyTick29(c,c.bars.at(-1));queueLive(c);}catch(e){if(valid())status.textContent='历史K线暂不可用 · 等待实时数据';}finally{clearTimeout(timer)}
 }
 // V14: indicators calculated from actual exchange candles; derivatives only while chart is open.
 const indicatorDefs=[['ma60','MA60','#78b4ff'],['ma200','MA200','#cf93ef'],['boll','BOLL 19,3','#aaaaaa'],['stoch','StochRSI 14,14,3,3','#bd91ee'],['oi','OI','#7ec8e3'],['cvd','CVD','#e8bc7a']];
@@ -1496,21 +1544,23 @@ function initFlow21(c){
  }
 }
 
-function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
- const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
+function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
+ const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-sidebar-controls"><strong>'+esc(c.sym.replace(/USDT$/,'')+' SWAP')+'</strong><button type="button" class="lc-mode" data-mode>单图</button><button type="button" class="lc-mode" data-close>关闭 ×</button></div><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
+ side.querySelector('[data-mode]').onclick=toggleDualChart;side.querySelector('[data-close]').onclick=closeTradingChart;
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
- startBook21(c);initFlow21(c);startMultiVenue(c);
+ startBook21(c);initFlow21(c);startMultiVenue(c);c.panelTimer=setInterval(()=>{if(liveChart===c&&!document.hidden){c.paintFlow();paintDerivatives(c)}},100);startTape(c);}
+function initChartIndicators(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[id,true]));c.oi=[];
  // OI uses the nearest supported sampling interval (5m minimum, 1d maximum).
  const oiPeriods={'1m':'5m','5m':'5m','15m':'15m','1h':'1h','4h':'4h','1d':'1d','1w':'1d'};
  async function pollOI(onSwitch=false){
-  if(liveChart!==c)return;
+  if(!chartAlive(c))return;
   const period=oiPeriods[c.interval]||'5m',changed=c.oiPeriod!==period;
   if(changed){c.oiPeriod=period;c.oiStep=chartIntervals[period];c.oi=[];c.oiJob=null;c.oiLastPoll=0;}
   if(c.oiJob||(onSwitch&&!changed&&c.oi.length)||document.hidden)return;
   const job=c.oiJob={},full=!c.oi.length||Date.now()-c.oiLastPoll>c.oiStep*4;
   try{
    const r=await binanceFetch('/futures/data/openInterestHist?symbol='+encodeURIComponent(c.sym)+'&period='+period+'&limit='+(full?Math.min(500,Math.ceil(30*86400000/c.oiStep)):5),6000);
-   if(liveChart!==c||c.oiJob!==job||!Array.isArray(r)||!r.length)return;
+   if(!chartAlive(c)||c.oiJob!==job||!Array.isArray(r)||!r.length)return;
    const byTime=new Map((full?[]:c.oi).map(x=>[x.t,x]));
    for(const x of r){const t=+x.timestamp,v=+x.sumOpenInterest;if(Number.isFinite(t)&&Number.isFinite(v)&&t>0&&v>=0)byTime.set(t,{t,v});}
    const next=[...byTime.values()].sort((a,b)=>a.t-b.t).slice(-500);
@@ -1518,7 +1568,7 @@ function initDerivatives(c){c.ind=Object.fromEntries(indicatorDefs.map(([id])=>[
    if(next.length!==c.oi.length||next.some((x,i)=>x.t!==c.oi[i].t||x.v!==c.oi[i].v)){c.oi=next;queueLive(c);}
   }catch{}finally{if(c.oiJob===job)c.oiJob=null;}
  }
- c.pollOI=pollOI;c.oiTimer=setInterval(()=>pollOI(),30000);c.panelTimer=setInterval(()=>{if(liveChart===c&&!document.hidden){c.paintFlow();paintDerivatives(c)}},100);startTape(c);}
+ c.pollOI=pollOI;c.oiTimer=setInterval(()=>pollOI(),30000);}
 // Tape = every individual fill, like a stock time & sales. Binance futures only streams aggregated trades,
 // so poll REST /fapi/v1/trades about once a second and replay each fill at its own exchange time with a
 // fixed lag a bit longer than one poll. Rows then arrive one by one in real order, about 1 s late.
@@ -1674,15 +1724,27 @@ function bookStep(p){return p>=10000?50:p>=500?5:p>=20?0.5:p>=2?0.05:p>=0.2?0.00
 // Returns n consecutive steps from the best one outward, empty steps included.
 function bookBest(map,bid){let best=bid?-Infinity:Infinity;for(const p of map.keys())if(bid?p>best:p<best)best=p;return best}
 function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?Math.floor(p/step+1e-9):Math.ceil(p/step-1e-9);let best=bid?-Infinity:Infinity;if(Number.isFinite(top))best=bucket(top);else for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p);best=bid?Math.max(best,k):Math.min(best,k);}if(!Number.isFinite(best))return [];const out=Array.from({length:n},(_,i)=>[(best+(bid?-i:i))*step,0,0]);for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p),i=bid?best-k:k-best;if(i>=0&&i<n){out[i][1]+=q;out[i][2]+=q*p;}}return out;}
-function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const end=c.bars.length-c.offset,start=Math.max(0,end-c.count),arr=c.bars.slice(start,end);if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const priceEl=c.priceEl;
- const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(78,fmt(price).length*9+12)),pw=w-axis,step=pw/Math.max(arr.length+2,10),x=i=>step*(i+.5),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
+function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const end=c.bars.length-c.offset,start=Math.max(0,end-c.count),arr=c.bars.slice(start,end);if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(w<400?62:78,fmt(price).length*(w<400?6.5:9)+12)),pw=w-axis,step=pw/Math.max(arr.length+2,10),x=i=>step*(i+.5),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
  const edge=i=>Math.round(step*i*dpr)/dpr,barW=i=>Math.max(1/dpr,edge(i+1)-edge(i)-(step*dpr>=3?1/dpr:0));
  const hov=c.cross?Math.max(0,Math.min(arr.length-1,Math.floor(c.cross.x/step))):null,focus=hov==null?last:arr[hov],focusIndex=hov==null?c.bars.length-1:start+hov,before=c.bars[focusIndex-1];
  const timeAxis=c.timeAxis||(c.timeAxis=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}));const barTime=t=>timeAxis.format(t);
  const change=hov!=null&&before?'  涨跌 '+(focus.c>=before.c?'+':'')+((focus.c/before.c-1)*100).toFixed(2)+'%':'';
  const infoText=(hov!=null?barTime(focus.t)+'  ':'')+'开 '+fmt(focus.o)+'  高 '+fmt(focus.h)+'  低 '+fmt(focus.l)+'  收 '+fmt(focus.c)+change+'  量 '+compactNum(focus.v);
- const infoLine=infoText;
- const infoEl=c.host.querySelector('.lc-info');if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
+ const infoEl=c.host.querySelector('.lc-info'),dual=livePanels.length>1;
+ const infoWidth=Math.max(1,infoEl.clientWidth-4),infoFont=c.infoFont||(c.infoFont=getComputedStyle(infoEl).fontFamily);
+ let fs=dual?Math.min(12,Math.max(9,Math.floor(infoWidth*.032))):13,infoLine=infoText;
+ const ohlc=[focus.o,focus.h,focus.l,focus.c],shortLine=(p)=>ohlc.map((v,i)=>'OHLC'[i]+digits(v,p)).join(' ');
+ const fits=(str)=>{g.font=fs+'px '+infoFont;return g.measureText(str).width<=infoWidth*.96;};
+ if(dual||!fits(infoLine)){
+   infoLine=shortLine(prec);
+   while(fs>9&&!fits(infoLine))fs--;
+   for(let p=prec-1;p>=0&&!fits(infoLine);p--)infoLine=shortLine(p);
+   if(!fits(infoLine))infoLine=ohlc.map((v,i)=>'OHLC'[i]+compactNum(v)).join(' ');
+   while(fs>7&&!fits(infoLine))fs--;
+ }
+ if(infoEl.style.fontSize!==fs+'px')infoEl.style.fontSize=fs+'px';
+ if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
+ if(infoEl.title!==infoText)infoEl.title=infoText;
  const overlays=[];for(const k of ['ma60','ma200'])if(on[k])overlays.push([ind[k],indicatorDefs.find(x=>x[0]===k)[2]]);if(on.boll)overlays.push([ind.upper,'#ffab9b'],[ind.lower,'#76d8c2'],[ind.mid,'#c2c7cf']);let lo=Math.min(...arr.map(b=>b.l)),hi=Math.max(...arr.map(b=>b.h));for(const [v] of overlays)for(const p of v.slice(start,end))if(Number.isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p);}const pad=(hi-lo||Math.max(hi*.001,1e-12))*.045;lo-=pad;hi+=pad;const mid=(lo+hi)/2+(c.yPan||0),half=(hi-lo)/2/(c.yScale||1);lo=mid-half;hi=mid+half;c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);g.font='14px system-ui';g.textBaseline='middle';g.lineWidth=1;
  function line(vals,col,yy){g.strokeStyle=col;g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
  for(let j=0;j<=4;j++){const p=hi-(hi-lo)*j/4,yy=y(p);g.strokeStyle='#1a1a1a';g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.fillStyle='#b2b2b2';}
@@ -1702,12 +1764,12 @@ function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const 
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
- panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'RSI':key.toUpperCase(),4,py+9,pw-8);if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2);g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[end-1];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2);}});
+ panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'RSI':key.toUpperCase(),4,py+9,pw-8);if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[end-1];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
  const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
  {let hiI=0,loI=0;arr.forEach((b,i)=>{if(b.h>arr[hiI].h)hiI=i;if(b.l<arr[loI].l)loI=i;});
   g.save();g.font='14px system-ui';g.textBaseline='middle';g.fillStyle='#d6d6d6';g.strokeStyle='#8a8a8a';g.lineWidth=1;
-  const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),xx+(right?len+3:-len-3),yy);};
+  const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
   mark(hiI,arr[hiI].h,true);mark(loI,arr[loI].l,false);g.restore();}
  // Price scale with anchored live quote and collision-free indicator labels.
  const motionKey=c.gen+'|'+last.t+'|'+fast;
@@ -1728,12 +1790,13 @@ function drawLive(c){if(liveChart!==c)return;c.lastDraw=performance.now();const 
  }
 
  // Reuse the axis tween / existing tip animation for the relocated live price.
+ const flow=liveChart?.chart===c?liveChart:null,priceEl=flow?.priceEl;
  if(priceEl){
-  if(c.prevPrice!=null&&price!==c.prevPrice)priceEl.dataset.dir=price>c.prevPrice?'up':'down';
-  c.prevPrice=price;
+  if(flow.prevPrice!=null&&price!==flow.prevPrice)priceEl.dataset.dir=price>flow.prevPrice?'up':'down';
+  flow.prevPrice=price;
   const text=fmt(tween('quotehead',price));
-  if(priceEl.textContent!==text){priceEl.textContent=text;c.quoteLen=text.length;}
-  paintBookDay(c,price);
+  if(priceEl.textContent!==text){priceEl.textContent=text;flow.quoteLen=text.length;}
+  paintBookDay(flow,price);
  }
  g.clearRect(pw,0,axis,bottom+10);
  const marks=[],cursor=hov!=null&&c.cross.y>=top&&c.cross.y<=bottom?c.cross.y:null;
