@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V39 · 全球行情终端</title>
+<title>V40 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -380,6 +380,17 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ratio28 i{grid-column:1/-1;position:relative;overflow:hidden;height:6px;background:var(--down);border-radius:2px}
 .ratio28 em{display:block;height:100%;background:var(--up);border-right:3px solid #090909;transform:translateX(-50%) skewX(-20deg)}
 .ratio28 span:last-child{text-align:right;color:var(--down)}
+
+/* V40: reload button, diagnostics, toast */
+#reload.spin{animation:dkSpin .8s linear infinite}
+@keyframes dkSpin{to{transform:rotate(360deg)}}
+#reload{position:relative}
+#reload.has-update::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#f0485a;box-shadow:0 0 0 2px #000}
+.diag-h{margin:16px 0 6px;font-size:15px}
+.diag-box{font-size:12px;line-height:1.6;color:#bbb;background:#0d0d0d;border:1px solid #2a2a2a;border-radius:6px;padding:8px 10px;max-height:220px;overflow:auto;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.diag-actions{display:flex;gap:8px;margin-top:8px}
+.dk-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-8px);z-index:400;background:#161616;color:#eee;border:1px solid #3a3a3a;border-radius:8px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
+.dk-toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 <style>
 /* Personal P&L — isolated, black/gold; no work while closed. */
@@ -577,12 +588,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <select id="period" aria-label="走势周期"><option value="1">1m</option><option value="5">5m</option><option value="15">15m</option><option value="60" selected>1h</option><option value="240">4h</option><option value="1440">1d</option><option value="10080">1w</option></select>
     <button type="button" class="action" id="pnl-open" aria-expanded="false">P&amp;L</button>
     <button class="action icon" id="settings-open" title="品种 / 布局" aria-label="品种 / 布局">⚙</button>
-    <button type="button" class="action primary icon" id="full" title="全屏" aria-label="全屏">⛶</button>
+    <button type="button" class="action primary icon" id="reload" title="强制刷新到最新版本" aria-label="强制刷新到最新版本">↻</button>
   </header>
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值</span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 'use strict';
@@ -1110,9 +1121,8 @@ function actionInit(){
  else reducedMotion.addListener?.(motionChanged);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const a of assets)finishCount(a.id);});
  // Fixed: red = up, green = down (set in :root).
- $('full').onclick=()=>{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);return;}if(!enterFullscreen())alert('这个浏览器不支持网页全屏。iPad 上请用 Safari 的"添加到主屏幕"，从主屏幕图标打开就是全屏。');};
  // Browsers refuse fullscreen without a user action, so the first tap / click / key press of each visit enters it.
- const autoFull=e=>{for(const t of ['pointerdown','keydown'])document.removeEventListener(t,autoFull,true);if(e.target.closest?.('#full'))return;enterFullscreen();};
+ const autoFull=e=>{for(const t of ['pointerdown','keydown'])document.removeEventListener(t,autoFull,true);if(e.target.closest?.('#reload'))return;enterFullscreen();};
  if(!window.matchMedia('(display-mode: standalone)').matches&&!navigator.standalone)for(const t of ['pointerdown','keydown'])document.addEventListener(t,autoFull,true);
 }
 const alertsAt=Object.create(null),rollingPrices=Object.create(null);
@@ -1894,6 +1904,7 @@ function closeTradingChart(){
  destroyLiveChart();
  const modal=$('chart-modal');modal.classList.remove('visible','native-live');modal.setAttribute('aria-hidden','true');
  document.body.classList.remove('modal-open');$('tv-chart-host').replaceChildren();for(const x of assets){schedulePaint(x.id);drawSpark(x.id)}
+ window.dkSaveLive?.();
 }
 function populateSettings(){const root=$('symbol-settings');root.replaceChildren();for(const a of assets.filter(a=>a.type==='perp')){const lab=document.createElement('label');lab.textContent=a.name.replace(' · PERP','');const input=document.createElement('input');input.id='symbol-input-'+a.id;input.value=a.binance;input.setAttribute('list','symbol-suggestions');input.autocomplete='off';root.append(lab,input);}let list=document.getElementById('symbol-suggestions');if(!list){list=document.createElement('datalist');list.id='symbol-suggestions';document.body.append(list);}list.innerHTML=(validContracts.size?[...validContracts].filter(([sym,status])=>status==='TRADING').map(([sym])=>sym):curated).filter(s=>/^[A-Z0-9]{2,20}USDT$/.test(s)).map(s=>'<option value="'+s+'"></option>').join('');$('move-threshold').value=alertSettings.move;}
 function initSettings(){
@@ -2302,6 +2313,62 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  dialog.querySelectorAll('[data-pnl-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.pnlDays);dialog.querySelectorAll('[data-pnl-days]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));loadHistory();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.pnlCcy===cfg.ccy)));
  document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
+})();
+</script>
+<script>
+/* V40: restore live-chart view after iPadOS reloads the page, record abnormal restarts locally, forced refresh. */
+(()=>{
+ const CUR=document.title.split(' · ')[0],verNum=v=>Number(String(v||'').replace(/\D/g,''))||0;
+ const LIVE='dk_live_state',HB='dk_diag_hb',LOG='dk_diag_log';
+ const read=k=>{try{return JSON.parse(safeStorage.get(k)||'null')}catch{return null}};
+ const write=(k,v)=>safeStorage.set(k,JSON.stringify(v));
+ function toast(text,ms=2800){const t=document.createElement('div');t.className='dk-toast';t.textContent=text;document.body.append(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300)},ms);}
+ // ---- live-chart view state ----
+ let lastLive='';
+ function saveLive(){const open=livePanels.length>0,st=open?{open:1,p:livePanels.map(c=>({id:c.id,i:c.interval})),sel:Math.max(0,livePanels.indexOf(liveChart?.chart))}:{open:0};const j=JSON.stringify(st);if(j!==lastLive){lastLive=j;safeStorage.set(LIVE,j);}}
+ window.dkSaveLive=saveLive;setInterval(saveLive,2000);
+ // ---- diagnostics ----
+ const start=Date.now();
+ function viewName(){if(!livePanels.length)return '主页';return (livePanels.length>1?'双图 ':'单图 ')+livePanels.map(c=>c.sym.replace(/USDT$/,'')+' '+c.interval).join(' | ');}
+ function counts(){const f=liveChart||{},bars=livePanels.reduce((n,c)=>n+(c.bars?.length||0),0);let book=0;const sz=x=>x instanceof Map?x.size:Array.isArray(x)?x.length:0;if(f.book)book+=sz(f.book.b)+sz(f.book.a);for(const [,b] of f.multiBooks||[])book+=sz(b.b)+sz(b.a);
+  return {bars,tapeQ:f.tapeQueue?.length||0,tape:f.tape?.length||0,inbox:f.extraInbox?.length||0,book,mlRows:ML.rows?.length||0,mlSeen:ML.seen?.size||0,mlBuckets:ML.buckets?.size||0,mlBig:ML.big?.length||0,dom:document.getElementsByTagName('*').length};}
+ let trend=[],lastTrend=0;
+ function beat(clean){const now=Date.now(),c=counts();if(now-lastTrend>=300000||!trend.length){lastTrend=now;trend.push({m:Math.round((now-start)/60000),...c});if(trend.length>12)trend.shift();}
+  write(HB,{t:now,start,ver:CUR,view:viewName(),hidden:document.hidden,clean:!!clean,c,trend});}
+ // Check whether the previous run ended without a normal unload.
+ const prev=read(HB),log=read(LOG)||[];
+ if(prev&&!prev.clean&&prev.t){log.push({at:prev.t,ver:prev.ver,view:prev.view,up:Math.round((prev.t-prev.start)/60000),bg:!!prev.hidden,gap:Math.round((Date.now()-prev.t)/1000),c:prev.c,trend:prev.trend});while(log.length>20)log.shift();write(LOG,log);}
+ beat(false);setInterval(()=>beat(false),30000);
+ addEventListener('pagehide',()=>{saveLive();beat(true)});
+ document.addEventListener('visibilitychange',()=>{saveLive();beat(false)});
+ const fmtT=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+ const cLine=c=>c?'K线'+c.bars+' 盘口'+c.book+' 成交队列'+c.tapeQ+'/'+c.tape+' 待并'+c.inbox+' 强平'+c.mlRows+'/'+c.mlSeen+'/'+c.mlBuckets+'/'+c.mlBig+' DOM'+c.dom:'';
+ function diagText(){const L=read(LOG)||[],now=counts(),lines=['DK Quant '+CUR+' · 本次已运行 '+Math.round((Date.now()-start)/60000)+' 分钟 · '+viewName(),'当前：'+cLine(now),''];
+  if(!L.length)lines.push('没有异常重启记录');
+  for(const e of L.slice().reverse()){lines.push(fmtT(e.at)+' '+(e.bg?'在后台时被回收':'前台运行中被终止')+' · '+e.ver+' · '+e.view+' · 已运行 '+e.up+' 分钟');lines.push('  '+cLine(e.c));if(e.trend?.length>1)lines.push('  趋势：'+e.trend.map(x=>x.m+'分 K'+x.bars+' 盘'+x.book+' 队'+x.tapeQ+' 强'+x.mlRows+'/'+x.mlSeen+' D'+x.dom).join(' → '));}
+  return lines.join('\n');}
+ const box=$('diag-box');
+ $('settings-open').addEventListener('click',()=>{box.textContent=diagText()});
+ $('diag-copy').onclick=async()=>{const t=diagText();try{await navigator.clipboard.writeText(t);toast('诊断已复制')}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{document.execCommand('copy');toast('诊断已复制')}catch{toast('复制失败，请手动选择文字')}a.remove();}};
+ $('diag-clear').onclick=()=>{write(LOG,[]);box.textContent=diagText();};
+ // ---- forced refresh + update check ----
+ const btn=$('reload');
+ async function latest(){try{const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return null;const m=(await r.text()).match(/<title>\s*(V\d+)/);return m?m[1]:null}catch{return null}}
+ btn.onclick=async()=>{if(btn.classList.contains('spin'))return;btn.classList.add('spin');saveLive();const v=await latest();write('dk_reload',{from:CUR,to:v||'',t:Date.now()});location.replace(location.pathname+'?v='+Date.now()+location.hash);};
+ async function check(){if(document.hidden)return;const v=await latest();if(v&&verNum(v)>verNum(CUR)){btn.classList.add('has-update');btn.title='有新版本 '+v+'，点击刷新';}}
+ setTimeout(check,20000);setInterval(check,300000);
+ const rl=read('dk_reload');
+ if(rl&&Date.now()-rl.t<120000){safeStorage.set('dk_reload','null');
+  const msg=rl.to&&verNum(rl.to)>verNum(CUR)?'当前 '+CUR+'，服务器上已有 '+rl.to+'，缓存未更新，稍后再刷一次':rl.from!==CUR?'已更新 '+rl.from+' → '+CUR:'已是最新 '+CUR;
+  setTimeout(()=>toast(msg),400);}
+ if(/[?&](v|check)=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
+ // ---- restore the last live-chart view ----
+ const st=read(LIVE),recentKills=(read(LOG)||[]).filter(e=>!e.bg&&Date.now()-e.at<900000).length;
+ if(st?.open&&Array.isArray(st.p)&&st.p.length){
+  if(recentKills>=3){setTimeout(()=>toast('15 分钟内已异常重启 '+recentKills+' 次，本次不自动恢复 K 线',4500),600);}
+  else setTimeout(()=>{const ok=st.p.filter(x=>map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i));if(!ok.length||livePanels.length)return;
+   try{openLiveChart(ok[0].id,ok[0].i);if(ok[1]){createLivePanel(ok[1].id,ok[1].i);syncDualUI();}if(st.sel===1&&livePanels[1])selectLivePanel(livePanels[1]);}catch(e){console.warn(e)}saveLive();},700);
+ }
 })();
 </script>
 </body>
