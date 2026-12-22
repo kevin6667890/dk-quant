@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V47 · 全球行情终端</title>
+<title>V48 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -578,20 +578,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-mini.pm-float{padding-bottom:3px;container-type:inline-size;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto minmax(55px,1fr);gap:9px 14px}
 #pnl-mini.pm-float .pm-drag{grid-column:1;grid-row:2}
 #pnl-mini.pm-float .pm-pnl{grid-column:2;grid-row:2}
-#pnl-mini.pm-float .pm-window{display:block;grid-column:1;grid-row:3}
-#pnl-mini.pm-float .pm-return{display:block;grid-column:2;grid-row:3}
+#pnl-mini.pm-float .pm-window{display:block;grid-column:2;grid-row:3}
+#pnl-mini.pm-float .pm-return{display:block;grid-column:1;grid-row:3}
 #pnl-mini.pm-float canvas{grid-row:4}
 #pnl-mini.pm-float .pm-label{font-size:clamp(13px,2.6cqw,18px)}
 #pnl-mini.pm-float .pm-value,#pnl-mini.pm-float #pm-pct{font-size:clamp(20px,5.6cqw,34px);line-height:1.12;letter-spacing:-.5px}
 #pnl-mini.pm-float .pm-alt{font-size:clamp(13px,2.6cqw,18px)}
 #pnl-mini.pm-float .pm-actions button,#pnl-mini.pm-float .pm-chart-mode{font-size:14px;min-height:33px}
-#pnl-mini.pm-float.pm-wide{grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,1.05fr) minmax(100px,.75fr);grid-template-rows:auto auto minmax(55px,1fr)}
-#pnl-mini.pm-float.pm-wide .pm-window{grid-column:3;grid-row:2}
-#pnl-mini.pm-float.pm-wide .pm-return{grid-column:4;grid-row:2}
+#pnl-mini.pm-float.pm-wide{grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(100px,.75fr) minmax(0,1.05fr);grid-template-rows:auto auto minmax(55px,1fr)}
+#pnl-mini.pm-float.pm-wide .pm-window{grid-column:4;grid-row:2}
+#pnl-mini.pm-float.pm-wide .pm-return{grid-column:3;grid-row:2}
 #pnl-mini.pm-float.pm-wide canvas{grid-row:3}
 #pnl-mini.pm-float.pm-wide .pm-value,#pnl-mini.pm-float.pm-wide #pm-pct{font-size:clamp(22px,3.7cqw,32px)}
-#pnl-mini.pm-float.pm-narrow .pm-return{display:block;grid-column:2;grid-row:3}
-#pnl-mini.pm-float.pm-narrow .pm-window{grid-column:1;grid-row:3}
+#pnl-mini.pm-float.pm-narrow .pm-return{display:block;grid-column:1;grid-row:3}
+#pnl-mini.pm-float.pm-narrow .pm-window{grid-column:2;grid-row:3}
 #pnl-mini.pm-float.pm-narrow .pm-value,#pnl-mini.pm-float.pm-narrow #pm-pct{font-size:clamp(18px,5.8cqw,24px)}
 </style>
 </head>
@@ -1231,13 +1231,35 @@ const chartAlive=c=>livePanels.includes(c);
 function stopLiveFlow(){const c=liveChart;liveChart=null;if(!c)return;stopDerivatives(c);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);}
 function stopLivePanel(c){livePanels=livePanels.filter(x=>x!==c);clearTimeout(c.dataTimer);clearInterval(c.oiTimer);c.abort?.abort();c.resize?.disconnect();c.cancelPress?.();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}c.tipDraw=null;for(const cv of c.host.querySelectorAll('canvas'))cv.width=cv.height=0;if(c.tip)for(const cv of c.tip.querySelectorAll('canvas'))cv.width=cv.height=0;c.host.remove();}
 function destroyLiveChart(){stopLiveFlow();for(const c of [...livePanels])stopLivePanel(c);}
+// Remembered chart layout: two slots (left, right) with their own symbol and interval, which one is selected, and
+// whether both are shown. The hidden slot of a single chart is kept for the next switch to two charts.
+const chartLayout={p:[null,null],sel:0,dual:false};let layoutBusy=false,layoutSaved='';
+const slotOK=x=>!!x&&map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i);
+try{const d=JSON.parse(safeStorage.get('dk_chart_layout')||'null');if(Array.isArray(d?.p)){chartLayout.p=[0,1].map(k=>typeof d.p[k]?.id==='string'?{id:d.p[k].id,i:d.p[k].i}:null);chartLayout.sel=d.sel===1?1:0;chartLayout.dual=!!d.dual;}}catch{}
+function noteLayout(){
+ if(layoutBusy||!livePanels.length)return;const L=chartLayout,at=Math.max(0,livePanels.indexOf(liveChart?.chart)),keep=c=>({id:c.id,i:c.interval});
+ if(livePanels.length>1){L.p=livePanels.slice(0,2).map(keep);L.sel=at;L.dual=true;}else{L.p[L.sel]=keep(livePanels[0]);L.dual=false;}
+ const j=JSON.stringify(L);if(j!==layoutSaved){layoutSaved=j;safeStorage.set('dk_chart_layout',j);}
+}
+function openChartLayout(){
+ const L=chartLayout,sel=slotOK(L.p[L.sel])?L.sel:slotOK(L.p[1-L.sel])?1-L.sel:-1;if(sel<0)return;L.sel=sel;layoutBusy=true;
+ try{if(L.dual&&slotOK(L.p[1-sel])){openLiveChart(L.p[0].id,L.p[0].i);createLivePanel(L.p[1].id,L.p[1].i);syncDualUI();if(sel===1)selectLivePanel(livePanels[1]);}else openLiveChart(L.p[sel].id,L.p[sel].i);}finally{layoutBusy=false;}
+ noteLayout();
+}
+// A tapped tile opens the remembered layout with that symbol selected; a symbol that is not in it takes the selected slot.
+function openTileChart(id){
+ const L=chartLayout,s=L.sel;
+ if(L.p[s]?.id!==id){if(L.p[1-s]?.id===id&&slotOK(L.p[1-s]))L.sel=1-s;else L.p[s]={id,i:slotOK({id,i:L.p[s]?.i})?L.p[s].i:'15m'};}
+ else if(!slotOK(L.p[s]))L.p[s].i='15m';
+ openChartLayout();
+}
 function selectLivePanel(c){
  if(!chartAlive(c)||liveChart?.chart===c)return;
  const old=liveChart?.chart;stopLiveFlow();const host=$('tv-chart-host');
  for(const p of livePanels)p.host.classList.toggle('selected',p===c);
  $('chart-name').textContent=map[c.id].name+' · 实时K线';$('chart-symbol').textContent=c.sym;
  const flow=liveChart={id:c.id,sym:c.sym,chart:c,host};initDerivatives(flow);
- if(old&&chartAlive(old))queueLive(old);drawLive(c);
+ if(old&&chartAlive(old))queueLive(old);drawLive(c);noteLayout();
 }
 function syncDualUI(){
  const work=$('tv-chart-host').querySelector('.lc-work'),pair=work.querySelector('.lc-chartpair'),dual=livePanels.length===2;
@@ -1248,9 +1270,14 @@ function syncDualUI(){
 }
 function toggleDualChart(){
  const c=liveChart?.chart;if(!c)return;
- if(livePanels.length>1){for(const p of [...livePanels])if(p!==c)stopLivePanel(p);syncDualUI();return;}
+ noteLayout();const L=chartLayout;
+ if(livePanels.length>1){for(const p of [...livePanels])if(p!==c)stopLivePanel(p);syncDualUI();noteLayout();return;}
+ const kept=L.p[1-L.sel];
  const a=assets.find(x=>x.type==='perp'&&x.id==='eth'&&x.id!==c.id)||assets.find(x=>x.type==='perp'&&x.id==='btc'&&x.id!==c.id)||assets.find(x=>x.type==='perp'&&x.id!==c.id);if(!a)return;
- createLivePanel(a.id,c.interval);syncDualUI();
+ layoutBusy=true;
+ try{const other=slotOK(kept)?createLivePanel(kept.id,kept.i):createLivePanel(a.id,c.interval);
+  if(L.sel===1){c.host.parentElement.insertBefore(other.host,c.host);livePanels=[other,c];}syncDualUI();}finally{layoutBusy=false;}
+ noteLayout();
 }
 function openLiveChart(id,interval='15m'){
  if(map[id]?.type!=='perp')return;if(!Object.hasOwn(chartIntervals,interval))interval='15m';
@@ -1297,8 +1324,8 @@ function createLivePanel(id,interval,replace=null){
 
  c.cancelPress=cancelPress;
  initChartIndicators(c);
- const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);loadLive(c,pick.value)};
- const symbol=host.querySelector('[data-chart-symbol]');symbol.onchange=e=>{if(chartAlive(c)&&e.target.value!==c.id){const next=createLivePanel(e.target.value,c.interval,c);selectLivePanel(next);syncDualUI()}};
+ const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);loadLive(c,pick.value);noteLayout()};
+ const symbol=host.querySelector('[data-chart-symbol]');symbol.onchange=e=>{if(chartAlive(c)&&e.target.value!==c.id){const next=createLivePanel(e.target.value,c.interval,c);selectLivePanel(next);syncDualUI();noteLayout()}};
  host.querySelector('.lc-quotehead').addEventListener('click',e=>{if(!e.target.closest('button,select'))selectLivePanel(c)});
  loadLive(c,interval);return c;
 }
@@ -1949,7 +1976,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
 const tradingSymbols={sh:'SSE:000001',tunnel:'SSE:600820'};
 function tradingSymbol(a){return a.type==='perp'?'BINANCE:'+a.binance+'.P':(tradingSymbols[a.id]||a.sym);}
 function openTradingChart(id){
- if(map[id]?.type==='perp')return openLiveChart(id);
+ if(map[id]?.type==='perp')return openTileChart(id);
  destroyLiveChart();
  const a=map[id];if(!a)return;
  const modal=$('chart-modal'),host=$('tv-chart-host');modal.classList.remove('native-live');
@@ -1965,6 +1992,7 @@ function openTradingChart(id){
  $('chart-close').focus();
 }
 function closeTradingChart(){
+ noteLayout();
  destroyLiveChart();
  const modal=$('chart-modal');modal.classList.remove('visible','native-live');modal.setAttribute('aria-hidden','true');
  document.body.classList.remove('modal-open');$('tv-chart-host').replaceChildren();for(const x of assets){schedulePaint(x.id);drawSpark(x.id)}
@@ -2493,7 +2521,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(st?.open&&Array.isArray(st.p)&&st.p.length){
   if(recentKills>=3){restoring=false;setTimeout(()=>toast('15 分钟内已异常重启 '+recentKills+' 次，本次不自动恢复 K 线',4500),600);}
   else setTimeout(()=>{restoring=false;const ok=st.p.filter(x=>map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i));if(!ok.length||livePanels.length)return;
-   try{openLiveChart(ok[0].id,ok[0].i);if(ok[1]){createLivePanel(ok[1].id,ok[1].i);syncDualUI();}if(st.sel===1&&livePanels[1])selectLivePanel(livePanels[1]);}catch(e){console.warn(e)}saveLive();},700);
+   try{if(!chartLayout.p.some(slotOK)){chartLayout.p=[ok[0],ok[1]||null];chartLayout.sel=st.sel===1&&ok[1]?1:0;chartLayout.dual=!!ok[1];}openChartLayout();}catch(e){console.warn(e)}saveLive();},700);
  }else restoring=false;
 })();
 </script>
