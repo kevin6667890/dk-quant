@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V45 · 全球行情终端</title>
+<title>V46 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -391,6 +391,17 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .diag-actions{display:flex;gap:8px;margin-top:8px}
 .dk-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-8px);z-index:400;background:#161616;color:#eee;border:1px solid #3a3a3a;border-radius:8px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
 .dk-toast.show{opacity:1;transform:translate(-50%,0)}
+/* V46: sound status */
+.snd-btn svg{width:20px;height:20px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.snd-btn svg path:first-child{fill:currentColor}
+.compact-toolbar .snd-btn,.lc-snd{color:#8f8f8f;transition:color .25s}
+.snd-btn .x,.snd-btn.off .w{display:none}.snd-btn.off .x{display:inline}
+.compact-toolbar .snd-btn.off,.lc-snd.off{color:#f0485a;animation:sndOff 2s ease-in-out infinite}
+.compact-toolbar .snd-btn.ring,.lc-snd.ring{color:#f9e8bd;transition:none}
+@keyframes sndOff{50%{opacity:.65}}
+.lc-snd{flex:none;background:none;border:0;padding:4px 6px;min-width:32px;height:28px}
+.lc-chartpair.dual .lc-snd{padding:4px 2px;min-width:24px}.lc-chartpair.dual .lc-snd svg{width:18px;height:18px}
+.lc-chartpair.dual>.lc-main:not(:first-child) .lc-snd{display:none}
 </style>
 <style>
 /* Personal P&L — isolated, black/gold; no work while closed. */
@@ -587,6 +598,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <div class="idx-bar" id="idx-bar" aria-label="全球指数"></div>
     <select id="period" aria-label="走势周期"><option value="1">1m</option><option value="5">5m</option><option value="15">15m</option><option value="60" selected>1h</option><option value="240">4h</option><option value="1440">1d</option><option value="10080">1w</option></select>
     <button type="button" class="action" id="pnl-open" aria-expanded="false">P&amp;L</button>
+    <button type="button" class="action icon snd-btn off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
     <button class="action icon" id="settings-open" title="品种 / 布局" aria-label="品种 / 布局">⚙</button>
     <button type="button" class="action primary icon" id="reload" title="强制刷新到最新版本" aria-label="强制刷新到最新版本">↻</button>
   </header>
@@ -1249,7 +1261,7 @@ function openLiveChart(id,interval='15m'){
 }
 function createLivePanel(id,interval,replace=null){
  const a=map[id],pair=$('tv-chart-host').querySelector('.lc-chartpair'),host=document.createElement('div');host.className='lc-main';
- host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
+ host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><button type="button" class="snd-btn lc-snd off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
  if(replace){const old=replace.host;pair.insertBefore(host,old);if(liveChart?.chart===replace)stopLiveFlow();stopLivePanel(replace)}else pair.append(host);
  const c={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval,latest:null,frame:0,drag:null};
  livePanels=Array.from(pair.children).map(el=>el===host?c:livePanels.find(p=>p.host===el)).filter(Boolean);
@@ -2025,7 +2037,7 @@ const mlAudioRunning=()=>ML.audio?.state==='running';
 function mlUnlockNow(){
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
  try{
-  if(!ML.audio||ML.audio.state==='closed'||ML.audio.state==='interrupted'){try{ML.audio?.close();}catch{}ML.audio=new AC();}
+  if(!ML.audio||ML.audio.state==='closed'||ML.audio.state==='interrupted'||ML.audioStuck){ML.audioStuck=false;ML.audioAt=-1;try{ML.audio?.close();}catch{}ML.audio=new AC();}
   const a=ML.audio;a.resume().catch(()=>{});
   const src=a.createBufferSource();src.buffer=a.createBuffer(1,1,22050);src.connect(a.destination);src.start(0);
   return true;
@@ -2037,6 +2049,14 @@ async function mlAudioReady(){
  try{await Promise.race([a.resume(),new Promise(r=>setTimeout(r,400))]);}catch{}
  return a.state==='running'?a:null;
 }
+// Speaker icons: grey = sound is running, red = it needs a touch, gold = an alert is sounding. A context can claim
+// "running" while its clock stands still, so the clock is checked too (two checks in a row).
+function mlSoundPaint(ring){
+ const off=!mlAudioRunning()||!!ML.audioStuck,state=off?'off':ring===true||ML.ringUntil>Date.now()?'ring':'on';
+ for(const b of document.querySelectorAll('[data-snd]')){if(b.dataset.snd===state)continue;b.dataset.snd=state;b.classList.toggle('off',state==='off');b.classList.toggle('ring',state==='ring');const t=state==='off'?'提示音未启动，碰一下屏幕':'提示音正常，点按试听';b.title=t;b.setAttribute('aria-label',t);}
+}
+setInterval(()=>{const a=ML.audio;if(a?.state==='running'&&!document.hidden){ML.audioHeld=a.currentTime===ML.audioAt?(ML.audioHeld||0)+1:0;ML.audioAt=a.currentTime;ML.audioStuck=ML.audioHeld>=2;}else{ML.audioHeld=0;ML.audioStuck=false;}mlSoundPaint();},2000);
+document.addEventListener('click',e=>{if(e.target.closest?.('[data-snd]'))mlPlay({tier:1,side:'BUY'});});
 function mlAlert(base,tier,side,cascade=false){if(ML.sound&&(base==='BTC'||base==='ETH'))mlPlay({tier,side,cascade});}
 // Alert tone "叮咚门铃": a struck bell — sine partials at the inharmonic ratios 1 : 2.76 : 5.4 : 8.9, 0.5–1 kHz fundamentals.
 // Overlap safety: at most 3 alerts sound at once (larger ones still get through), and the sounding alerts
@@ -2064,6 +2084,7 @@ async function mlPlay(p){
  });
  const end=start+(notes.length-1)*step+len+.03;
  const v={rank,end,gain:voice,stop(){const now=a.currentTime;voice.gain.cancelScheduledValues(now);voice.gain.setValueAtTime(voice.gain.value,now);voice.gain.linearRampToValueAtTime(0,now+.03);this.end=now+.03;}};
+ ML.ringUntil=Date.now()+Math.max(700,(end-a.currentTime)*1000);mlSoundPaint(true);setTimeout(mlSoundPaint,ML.ringUntil-Date.now()+30);
  ML.playing.push(v);setTimeout(()=>{for(const o of oscs){try{o.disconnect();}catch{}}voice.disconnect();},(end-a.currentTime+.4)*1000);
 }
 function mlEvent(x){if(!ML.active||!x.symbol||!['SELL','BUY'].includes(x.side)||!Number.isFinite(x.t)||x.t<ML.start-120000||x.t>Date.now()+120000||!(x.price>0))return;const base=mlBase(x.base||x.symbol);if(!base)return;x.base=base;x.amount=Number.isFinite(x.amount)&&x.amount>0?x.amount:null;const key=x.id?[x.venue,x.symbol,x.side,x.id].join('|'):[x.venue,x.symbol,x.side,x.t,x.price,x.amount,x.qty].join('|');if(ML.seen.has(key))return;ML.seen.set(key,x.t);if(ML.seen.size>10000)ML.seen.delete(ML.seen.keys().next().value);x.uid=++mlUid;ML.rows.unshift(x);if(ML.rows.length>1000)ML.rows.length=1000;ML.version++;if(!ML.nudge)ML.nudge=setTimeout(()=>{ML.nudge=0;const r=$('market-liq');if(r&&!r.hidden&&ML.active&&!liveChart&&!document.hidden)mlListUpdate(r,Date.now());},60);if(x.orderOnly)return;const minute=Math.floor(x.t/60000);for(const b of ['all',base]){const k=[minute,b,x.venue,x.side].join('|');let v=ML.buckets.get(k);if(!v)ML.buckets.set(k,v={minute,base:b,venue:x.venue,side:x.side,n:0,amount:0,unknown:0});v.n++;v.amount+=x.amount||0;v.unknown+=x.amount===null?1:0;}if(!x.delayed&&Date.now()-x.t<15000&&x.amount>SOUND.min)mlAlert(base,x.amount>=SOUND.big?3:x.amount>=SOUND.mid?2:1,x.side);mlCascade(x);}
@@ -2181,7 +2202,7 @@ window.addEventListener('resize',scheduleRefit);document.addEventListener('fulls
 if(document.fonts?.ready)document.fonts.ready.then(scheduleRefit);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!perpWs||perpWs.readyState!==1||Date.now()-(perpLast||connectStarted)>12000)restartPerps();checkPerpREST(true);refreshHistories();stockPoll();syncDailyMarkets();}});
 window.addEventListener('online',()=>{restartPerps();checkPerpREST(true);});
-for(const type of ['pointerdown','touchend','keydown'])document.addEventListener(type,()=>{if(ML.sound&&!mlAudioRunning())mlUnlockNow();},{capture:true,passive:true});
+for(const type of ['pointerdown','touchend','keydown'])document.addEventListener(type,()=>{if(ML.sound&&(!mlAudioRunning()||ML.audioStuck)){mlUnlockNow();setTimeout(mlSoundPaint,150);setTimeout(mlSoundPaint,600);}},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ML.sound)mlAudioReady();});
 // The liquidation sidebar's width is pure CSS (21.5% of the board, 230–400 px), so it can't get stuck at a value
 // measured mid-transition (iPad app switching fires resizes at intermediate sizes). This only sets the column count.
