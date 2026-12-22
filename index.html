@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V40 · 全球行情终端</title>
+<title>V41 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -595,6 +595,23 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 </div>
 <div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
+<script>
+/* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
+(()=>{
+ const D=window.dkProbe={wsCreated:0,ws:new Set(),canvases:[],intervals:new Set()};
+ const N=window.WebSocket;
+ if(N){const W=function(u,p){const ws=p===undefined?new N(u):new N(u,p);D.wsCreated++;D.ws.add(ws);ws.addEventListener('close',()=>D.ws.delete(ws));return ws};
+  W.prototype=N.prototype;for(const k of ['CONNECTING','OPEN','CLOSING','CLOSED'])W[k]=N[k];window.WebSocket=W;}
+ if(window.WeakRef&&window.HTMLCanvasElement){const g=HTMLCanvasElement.prototype.getContext,seen=new WeakSet();
+  HTMLCanvasElement.prototype.getContext=function(...a){if(!seen.has(this)){seen.add(this);D.canvases.push(new WeakRef(this));}return g.apply(this,a)};}
+ const si=window.setInterval,ci=window.clearInterval;
+ window.setInterval=function(...a){const id=si.apply(this,a);D.intervals.add(id);return id};
+ window.clearInterval=function(id){D.intervals.delete(id);return ci.call(this,id)};
+ D.snap=()=>{let open=0;const hosts={};for(const w of D.ws){if(w.readyState<=1){open++;let h='?';try{h=new URL(w.url).hostname.split('.').slice(-2,-1)[0]}catch{}hosts[h]=(hosts[h]||0)+1;}}
+  let alive=0,detached=0,px=0;D.canvases=D.canvases.filter(r=>{const c=r.deref();if(!c)return false;alive++;if(!c.isConnected)detached++;px+=c.width*c.height;return true});
+  return {ws:open,wsAll:D.wsCreated,wsHosts:Object.entries(hosts).map(([k,v])=>k+v).join(' '),cv:alive,cvOff:detached,mp:Math.round(px/1e5)/10,iv:D.intervals.size};};
+})();
+</script>
 <script>
 'use strict';
 const STOCK_INTERVAL=5000;
@@ -1196,7 +1213,7 @@ let liveChart=null,livePanels=[];
 const chartIntervals={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
 const chartAlive=c=>livePanels.includes(c);
 function stopLiveFlow(){const c=liveChart;liveChart=null;if(!c)return;stopDerivatives(c);if(c.tapeFrame)cancelAnimationFrame(c.tapeFrame);clearTimeout(c.tapeTimer);}
-function stopLivePanel(c){livePanels=livePanels.filter(x=>x!==c);clearTimeout(c.dataTimer);clearInterval(c.oiTimer);c.abort?.abort();c.resize?.disconnect();c.cancelPress?.();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}c.tipDraw=null;c.host.remove();}
+function stopLivePanel(c){livePanels=livePanels.filter(x=>x!==c);clearTimeout(c.dataTimer);clearInterval(c.oiTimer);c.abort?.abort();c.resize?.disconnect();c.cancelPress?.();clearTimeout(c.retry);if(c.frame)cancelAnimationFrame(c.frame);if(c.tipFrame)cancelAnimationFrame(c.tipFrame);if(c.ws){c.ws.onclose=null;c.ws.close();}c.tipDraw=null;for(const cv of c.host.querySelectorAll('canvas'))cv.width=cv.height=0;if(c.tip)for(const cv of c.tip.querySelectorAll('canvas'))cv.width=cv.height=0;c.host.remove();}
 function destroyLiveChart(){stopLiveFlow();for(const c of [...livePanels])stopLivePanel(c);}
 function selectLivePanel(c){
  if(!chartAlive(c)||liveChart?.chart===c)return;
@@ -2331,7 +2348,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const start=Date.now();
  function viewName(){if(!livePanels.length)return '主页';return (livePanels.length>1?'双图 ':'单图 ')+livePanels.map(c=>c.sym.replace(/USDT$/,'')+' '+c.interval).join(' | ');}
  function counts(){const f=liveChart||{},bars=livePanels.reduce((n,c)=>n+(c.bars?.length||0),0);let book=0;const sz=x=>x instanceof Map?x.size:Array.isArray(x)?x.length:0;if(f.book)book+=sz(f.book.b)+sz(f.book.a);for(const [,b] of f.multiBooks||[])book+=sz(b.b)+sz(b.a);
-  return {bars,tapeQ:f.tapeQueue?.length||0,tape:f.tape?.length||0,inbox:f.extraInbox?.length||0,book,mlRows:ML.rows?.length||0,mlSeen:ML.seen?.size||0,mlBuckets:ML.buckets?.size||0,mlBig:ML.big?.length||0,dom:document.getElementsByTagName('*').length};}
+  return {bars,tapeQ:f.tapeQueue?.length||0,tape:f.tape?.length||0,inbox:f.extraInbox?.length||0,book,mlRows:ML.rows?.length||0,mlSeen:ML.seen?.size||0,mlBuckets:ML.buckets?.size||0,mlBig:ML.big?.length||0,dom:document.getElementsByTagName('*').length,...(window.dkProbe?.snap()||{})};}
  let trend=[],lastTrend=0;
  function beat(clean){const now=Date.now(),c=counts();if(now-lastTrend>=300000||!trend.length){lastTrend=now;trend.push({m:Math.round((now-start)/60000),...c});if(trend.length>12)trend.shift();}
   write(HB,{t:now,start,ver:CUR,view:viewName(),hidden:document.hidden,clean:!!clean,c,trend});}
@@ -2342,10 +2359,10 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  addEventListener('pagehide',()=>{saveLive();beat(true)});
  document.addEventListener('visibilitychange',()=>{saveLive();beat(false)});
  const fmtT=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
- const cLine=c=>c?'K线'+c.bars+' 盘口'+c.book+' 成交队列'+c.tapeQ+'/'+c.tape+' 待并'+c.inbox+' 强平'+c.mlRows+'/'+c.mlSeen+'/'+c.mlBuckets+'/'+c.mlBig+' DOM'+c.dom:'';
+ const cLine=c=>c?'K线'+c.bars+' 盘口'+c.book+' 成交队列'+c.tapeQ+'/'+c.tape+' 待并'+c.inbox+' 强平'+c.mlRows+'/'+c.mlSeen+'/'+c.mlBuckets+'/'+c.mlBig+' DOM'+c.dom+(c.ws!=null?' · 连接'+c.ws+'(累计新建'+c.wsAll+') 画布'+c.cv+'(脱离'+c.cvOff+') '+c.mp+'MP 定时器'+c.iv+(c.wsHosts?' · '+c.wsHosts:''):''):'';
  function diagText(){const L=read(LOG)||[],now=counts(),lines=['DK Quant '+CUR+' · 本次已运行 '+Math.round((Date.now()-start)/60000)+' 分钟 · '+viewName(),'当前：'+cLine(now),''];
   if(!L.length)lines.push('没有异常重启记录');
-  for(const e of L.slice().reverse()){lines.push(fmtT(e.at)+' '+(e.bg?'在后台时被回收':'前台运行中被终止')+' · '+e.ver+' · '+e.view+' · 已运行 '+e.up+' 分钟');lines.push('  '+cLine(e.c));if(e.trend?.length>1)lines.push('  趋势：'+e.trend.map(x=>x.m+'分 K'+x.bars+' 盘'+x.book+' 队'+x.tapeQ+' 强'+x.mlRows+'/'+x.mlSeen+' D'+x.dom).join(' → '));}
+  for(const e of L.slice().reverse()){lines.push(fmtT(e.at)+' '+(e.bg?'在后台时被回收':'前台运行中被终止')+' · '+e.ver+' · '+e.view+' · 已运行 '+e.up+' 分钟');lines.push('  '+cLine(e.c));if(e.trend?.length>1)lines.push('  趋势：'+e.trend.map(x=>x.m+'分 K'+x.bars+' 盘'+x.book+' 队'+x.tapeQ+' 强'+x.mlRows+'/'+x.mlSeen+' D'+x.dom+(x.ws!=null?' 连'+x.ws+'/'+x.wsAll+' 画'+x.cv+'/'+x.mp+'MP 时'+x.iv:'')).join(' → '));}
   return lines.join('\n');}
  const box=$('diag-box');
  $('settings-open').addEventListener('click',()=>{box.textContent=diagText()});
