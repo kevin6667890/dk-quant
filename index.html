@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V42 · 全球行情终端</title>
+<title>V43 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2378,7 +2378,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  async function get(url,cache){const a=new AbortController(),t=setTimeout(()=>a.abort(),8000);try{const r=await fetch(url,{cache,signal:a.signal});return r.ok?await r.text():null}catch{return null}finally{clearTimeout(t)}}
  async function latest(){const m=(await get(location.pathname+'?check='+Date.now(),'no-store'))?.match(/<title>\s*(V\d+)/);return m?m[1]:null}
  // The plain URL has its own cache entry, and iPadOS reopens that one: refresh it too, or an old build comes back.
- async function go(v){saveLive();await get(location.pathname,'reload');write('dk_reload',{from:CUR,to:v||'',t:Date.now()});leaving=true;beat(true);location.replace(location.pathname+'?v='+Date.now()+location.hash);}
+ // Every address this page has been opened with (home-screen icons may keep an old ?N) has a separate entry.
+ const fromRefresh=/[?&]v=/.test(location.search),entries=new Set([location.pathname,location.pathname.replace(/[^/]*$/,''),location.pathname.replace(/[^/]*$/,'index.html'),location.pathname+'?40',...(read('dk_entries')||[])]);
+ if(!/[?&](v|check)=/.test(location.search)&&location.search.length<40)entries.add(location.pathname+location.search);
+ write('dk_entries',[...entries].slice(-8));
+ const renew=()=>Promise.all([...entries].slice(-8).map(u=>get(u,'reload')));
+ // The refresh button of an older build does not renew them, so the new build does it on arrival.
+ if(fromRefresh)renew();
+ async function go(v){saveLive();await renew();write('dk_reload',{from:CUR,to:v||'',t:Date.now()});leaving=true;beat(true);location.replace(location.pathname+'?v='+Date.now()+location.hash);}
  btn.onclick=async()=>{if(btn.classList.contains('spin'))return;btn.classList.add('spin');go(await latest());};
  async function check(opening){if(document.hidden)return;const v=await latest();if(!v||verNum(v)<=verNum(CUR)||btn.classList.contains('spin'))return;
   btn.classList.add('has-update');btn.title='有新版本 '+v+'，点击刷新';
