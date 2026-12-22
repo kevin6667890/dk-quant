@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V48 · 全球行情终端</title>
+<title>V49 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2441,6 +2441,15 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(b=>b.onclick=()=>{cfg.ccy=b.dataset.pnlCcy;dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));persist();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.pnlDays);dialog.querySelectorAll('[data-pnl-days]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));loadHistory();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.pnlCcy===cfg.ccy)));
+ // The small P&L window (docked or floating, place, size, period) comes back after a reload.
+ let viewSaved='';
+ function saveView(){const j=JSON.stringify({mode:mode==='mini'?'mini':'closed',floating,span:floatSpan,rect:floatRect});if(j!==viewSaved){viewSaved=j;safeStorage.set('dk_pnl_view',j);}}
+ try{const v=JSON.parse(safeStorage.get('dk_pnl_view')||'null');if(v){
+  if([...el('pm-chart-mode').options].some(o=>+o.value===v.span)){floatSpan=v.span;el('pm-chart-mode').value=String(v.span);}
+  const r=v.rect;if(r&&['x','y','w','h'].every(k=>Number.isFinite(r[k])))floatRect={x:r.x,y:r.y,w:r.w,h:r.h};
+  if(v.mode==='mini'&&cfg.since)setTimeout(()=>{if(active())return;show('mini');if(v.floating&&!floating)el('pm-float').onclick();},300);
+ }}catch{}
+ setTimeout(()=>{setInterval(saveView,2000);addEventListener('pagehide',saveView);},1500);
  document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
 })();
 </script>
@@ -2506,9 +2515,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   write('dk_auto_update',{v,t:Date.now()});btn.classList.add('spin');go(v);}
  check(true);setInterval(check,300000);
  // iPadOS has ended long-running pages after 90 minutes or more. Reload first, at a quiet moment, only if the site answers.
- const REFRESH_MS=80*60000;let touched=Date.now();for(const t of ['pointerdown','pointermove','keydown'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
+ const REFRESH_MS=60*60000;let touched=Date.now();for(const t of ['pointerdown','pointermove','keydown'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
  const isIPad=navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);
- async function periodic(){const now=Date.now();if(!isIPad||now-start<REFRESH_MS||document.hidden||now-touched<20000||btn.classList.contains('spin')||$('settings').classList.contains('visible')||!$('pnl-modal').hidden||!$('pnl-mini').hidden)return;
+ async function periodic(){const now=Date.now();if(!isIPad||now-start<REFRESH_MS||document.hidden||now-touched<20000||btn.classList.contains('spin')||$('settings').classList.contains('visible')||!$('pnl-modal').hidden)return;
   const v=await latest();if(!v||document.hidden||Date.now()-touched<20000)return;btn.classList.add('spin');go(v,true);}
  setInterval(periodic,15000);
  const rl=read('dk_reload');
