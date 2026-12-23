@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-23 上午，V74）
+# DK Quant 交接（2026-12-23 上午，V75）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -49,7 +49,7 @@
 
 状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
 
-**`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V64: phones only` 手机样式 · `const REFRESH_MS` 自动刷新
+**`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max） · `const REFRESH_MS` 自动刷新
 
 ## 5. 账户与安全
 
@@ -92,7 +92,7 @@
 
 从旧工作环境拷来的，路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
-- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰 · `v73.py` 成本小点和汇率 · `v74.py` `v74.cjs` 手机 P&L、换日、推送重发
+- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰 · `v73.py` 成本小点和汇率 · `v74.py` `v74.cjs` 手机 P&L、换日、推送重发（V75 后手机部分以 `v75.py` 为准） · `v75.py` 手机版
 - `safe.py` 新旧两版逐元素对比，确认 iPad 和电脑没变 · `leak.py` 测内存增长
 - `soaksrv2.py` 假交易所 · `px.cjs` 本地转接真服务器 · `fc.cjs` 看服务器推送的数据 · `mrest.cjs` 假币安历史接口
 - 测 iPad 要开触屏模式（`has_touch`、`is_mobile`），不然有些样式测不到。

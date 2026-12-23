@@ -8,7 +8,7 @@ for i,t in enumerate((old,new)):
   # frozen data: no server, no exchange; only layout and styles are compared
   open(f'{D}/f{i}.html','w',encoding='utf-8').write(t.replace('<title>V63','<title>V64').replace('wss://52-196','wss://none.52-196'));E.append(subprocess.Popen(['python3','-m','http.server',str(9160+i),'--bind','127.0.0.1','-d',D],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL))
 time.sleep(1)
-SNAP="()=>[...document.querySelectorAll('body *')].filter(e=>!e.closest('script,style,#pnl-modal')).map(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect(),b=getComputedStyle(e,'::before').content;return [e.tagName,e.className?.baseVal??e.className,r.x,r.y,r.width,r.height,c.display,c.order,c.fontSize,c.padding,c.margin,c.position,c.color,b].join('|')})"
+SNAP="()=>[...document.querySelectorAll('body *')].filter(e=>!e.closest('script,style,#pnl-modal,.phone-nav,.ph-seg')).map(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect(),b=getComputedStyle(e,'::before').content;return [e.tagName,e.className?.baseVal??e.className,r.x,r.y,r.width,r.height,c.display,c.order,c.fontSize,c.padding,c.margin,c.position,c.color,b].join('|')})"
 with sync_playwright() as p:
   b=p.webkit.launch()
   for n,v,sc in(('iPad 横',(1180,820),(820,1180)),('iPad 竖',(820,1180),(820,1180)),('iPad 13 横',(1366,1024),(1024,1366)),('iPad 分屏窄',(375,820),(820,1180)),('iPad mini 半屏',(560,744),(744,1133)),('电脑',(1440,900),(1440,900)),('电脑窄窗',(500,800),(1920,1080)),('iPhone',(393,852),(393,852))):

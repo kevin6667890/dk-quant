@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V74 · 全球行情终端</title>
+<title>V75 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -627,45 +627,152 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-loan p{margin:4px 0 0;font-size:13px;line-height:1.6}
 .okx-in{display:block;width:100%;margin:0 0 8px;min-height:42px;background:#2c2c2c;color:#fff;border:1px solid #5d5d5d;border-radius:6px;padding:8px 10px;font-size:16px;-webkit-text-security:disc}
 .okx-st{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px;margin:8px 0;color:#ccc}.okx-st b{font-weight:500;color:#999}.okx-st .no{color:#e9a23b}
-/* ===== V64: phones only. Both the window and the device screen must be at most 600 px wide, so an iPad (also in split view) or a computer never matches. ===== */
+/* ===== V75: phones only. Both the window and the device screen must be at most 600 px wide, so an iPad (also in split view) or a computer never matches.
+   Four pages with a bar at the bottom: body[data-tab] = home / liq / pnl / set. The page's own elements are only laid out differently. ===== */
+.phone-nav,.ph-seg,.ph-tf,.ph-tabs,.ph-hint{display:none}
 @media (max-width:600px) and (max-device-width:600px){
- :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
- .app{padding-top:max(7px,var(--sat));padding-bottom:max(7px,var(--sab));gap:6px}
+ :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--nav:calc(54px + max(4px,var(--sab) - 8px));--gold:#f3d08a}
  body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);background:#000;z-index:90}
- .market-layout.with-liq .ml-rows .liq-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px}
- .market-layout.with-liq .ml-rows .liq-row>span:last-child{text-align:right}
- .compact-toolbar{gap:6px 8px}
- /* Home: quotes first, a short liquidation summary under them */
- .market-layout.with-liq{gap:8px}
- .market-layout.with-liq>.grid{gap:6px;grid-auto-rows:auto}
- .market-layout.with-liq>.grid .tile{min-height:0;height:138px;padding:9px 10px}
- .market-layout.with-liq>.grid .name{font-size:16px}
- .market-layout.with-liq>.grid .price{height:42px}
- .market-layout.with-liq>.grid .spark-svg{min-height:0}
- .market-layout.with-liq>.market-liq{order:1;height:560px}
- /* Chart: below the status bar, back button on the left */
- .chart-dialog{border:0;border-radius:0;padding:var(--sat) 0 0}
- #tv-chart-host .lc-work{padding:0 6px var(--sab);-webkit-overflow-scrolling:touch}
- .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;gap:8px;margin:2px 0 6px}
- .lc-main .lc-quotehead .lc-summary{flex:1;order:1;min-width:0}
- .lc-main .lc-quotehead .lc-info,.lc-main .lc-mode,.lc-main .lc-version{display:none!important}
- .lc-main .lc-quotehead .lc-controls{display:contents}
- .lc-main .lc-controls>*{order:2}
- .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:48px;height:42px!important;min-height:42px!important;padding:0;font-size:0;background:#1b1b1b}
- .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.5px 0 0 2.5px;transform:translateX(3px) rotate(-45deg)}
- .lc-main .lc-symbol,.lc-main .lc-controls .lc-interval,.lc-main .lc-controls .snd-btn{height:42px!important;min-height:42px!important;font-size:16px}
- .lc-chartpair{height:calc(56dvh - var(--sat)*.5);min-height:340px}
- .lc-chartpair.dual>.lc-main:not(.selected){display:none}
- .lc-chartpair.dual>.lc-main{border:0;padding:0}
- .lc-side{height:760px}
- .settings-box{max-height:calc(100dvh - var(--sat) - var(--sab) - 16px)}
+ .app{height:100dvh;min-height:0;padding:var(--sat) 0 var(--nav);gap:0}
+ .phone-nav{position:fixed;left:0;right:0;bottom:0;z-index:195;height:var(--nav);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;padding:4px 8px 0;background:#0c0c0c;border-top:1px solid #242424}
+ .phone-nav button{height:50px;min-height:0;padding:0;border:0;background:none;color:#9a9a9a;display:grid;place-items:center;align-content:center;gap:3px;font-size:12px;font-weight:650;-webkit-tap-highlight-color:transparent}
+ .phone-nav button[aria-current=page]{color:#e9c883}
+ .phone-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ .modal-open .phone-nav{display:none}
+ .ph-seg,.ph-tf,.ph-tabs{display:grid}
+ .ph-seg button,.ph-tf button{border:0!important;background:transparent!important;color:#b0b0b0!important;border-radius:9px!important;padding:0!important;font-weight:650!important}
+ .ph-seg button[aria-pressed=true],.ph-tf button[aria-pressed=true]{background:#33291a!important;color:var(--gold)!important}
+ /* Header */
+ .compact-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 16px 8px;min-height:0}
+ .compact-toolbar>*{grid-row:1}
+ .brand{font-size:0;padding:0;margin:0}.brand::before,.brand span{display:none}
+ .brand::after{content:"行情";font-size:25px;font-weight:750;letter-spacing:0;color:#f4f4f4}
+ body[data-tab=liq] .brand::after{content:"爆仓"}
+ #pnl-open,#settings-open,body:not([data-tab=liq]) .compact-toolbar .snd-btn,body:not([data-tab=liq]) .ph-seg,body[data-tab=liq] :is(#period,#reload,.idx-bar){display:none}
+ .compact-toolbar :is(#period,#reload,.snd-btn){height:42px;min-width:44px;border-radius:10px;border-color:#3a3a3a;background-color:#171717;font-size:16px;font-weight:600}
+ #period{-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;padding:0 12px}
+ .ph-seg{grid-template-columns:repeat(3,minmax(54px,auto));gap:3px;padding:2px;border-radius:11px;background:#141414}
+ .ph-seg button{height:40px;min-height:0;font-size:15px!important}
+ .idx-bar{grid-row:2!important;grid-column:1/-1;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;align-content:normal;gap:0 6px;height:auto;margin:2px 0 0;overflow:visible}
+ .idx{display:grid;gap:1px;line-height:1.25}.idx b{font-size:12px}.idx i{font-size:15px;font-weight:650}.idx em{font-size:12px;min-height:1.25em}
+ .dk-toast{top:calc(var(--sat) + 8px)}
  .alert-pop{top:calc(var(--sat) + 52px);bottom:auto}
- #pnl-modal,#pnl-modal.calendar-open{padding:calc(var(--sat) + 4px) 5px calc(var(--sab) + 5px);place-items:start center}
- #pnl-dialog,#pnl-calendar{max-height:calc(100dvh - var(--sat) - var(--sab) - 9px)}
- #pnl-dialog .ph{position:sticky;top:0;z-index:3;background:#1b170f}
- #pnl-dialog .ph button{min-height:42px}
+ #pnl-mini{display:none!important}
+ /* Home: one coin a row */
+ .market-layout.with-liq{flex:1 1 0;min-height:0;gap:0}
+ body[data-tab=liq] #grid,body:not([data-tab=liq]) #market-liq{display:none!important}
+ .market-layout.with-liq>.grid{flex:1 1 0;width:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(46px,1fr);gap:0;overflow-x:hidden;overflow-y:auto;border-top:1px solid #1f1f1f}
+ .market-layout.with-liq>.grid>.tile{display:grid;grid-template-columns:74px minmax(0,1fr) 88px 76px;align-items:center;gap:10px;min-height:0;height:auto;padding:0 16px;border:0;border-bottom:1px solid #181818;border-radius:0;background:#000;container-type:normal}
+ .market-layout.with-liq>.grid>.tile :is(.tile-top,.asset-label,.valuearea,.quote-side){display:contents}
+ .market-layout.with-liq>.grid :is(.tile-actions,.delta-row,.spark-head,.spark-axis,.spark-placeholder,.plot31 small,.spark-svg .area){display:none!important}
+ .market-layout.with-liq>.grid .name{grid-row:1;grid-column:1;font-size:0;overflow:visible}.market-layout.with-liq>.grid .name>*{display:none}
+ .name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
+ .market-layout.with-liq>.grid .spark{grid-row:1;grid-column:2;display:block;align-self:stretch;height:100%;padding:0}
+ .market-layout.with-liq>.grid .plot31{height:100%;margin:0}
+ .spark-svg .trace{stroke-width:1.9}.plot31 .tip31{width:5px;height:5px}
+ .market-layout.with-liq>.grid .price{grid-row:1;grid-column:3;display:block;height:auto;flex:none;overflow:visible;text-align:right;font-size:18px!important;letter-spacing:-.2px}
+ .market-layout.with-liq>.grid .top-pct{grid-row:1;grid-column:4;margin:0;padding:7px 0;border-radius:7px;text-align:center;font-size:15px;line-height:1.15;color:#fff;background:#2a2a2a}
+ .market-layout.with-liq>.grid .top-pct.positive{background:#c93545;color:#fff}.market-layout.with-liq>.grid .top-pct.negative{background:#137a4c;color:#fff}
+ .market-layout.with-liq>.grid>.tile.shut .top-pct{background:#222;color:#b5b5b5}.tile.shut .name::after{color:#8c8c8c}
+ .tile[data-feed-state=warning] .price{opacity:.55}
+ /* Liquidations */
+ .market-layout.with-liq>.market-liq{order:0;flex:1 1 0;width:100%;height:auto;min-height:0;gap:0;padding:0;border:0;border-radius:0;background:#000}
+ .market-liq .liq-stat{margin:0;padding:2px 16px 12px;border:0;border-bottom:1px solid #1f1f1f;border-radius:0;background:none}.market-liq .liq-stat:active{background:none}
+ .market-liq .liq-stat b,.market-liq .liq-stat b.long{font-size:46px;font-weight:780;line-height:1.1;letter-spacing:-1px}
+ .ml-window{display:none}
+ .market-liq .ml-split{margin:8px 0 7px;font-size:16px;font-weight:650}.market-liq .ml-split .ml-v{font-size:20px}.ml-long{color:#1fb26f}.ml-short{color:#f0485a}
+ .market-liq .liq-stat canvas{height:74px;margin-top:12px}
+ .market-layout.with-liq .ml-rows .liq-row{height:48px;min-height:48px;grid-template-columns:minmax(0,1fr) auto 74px;column-gap:10px;padding:0 16px 0 12px;border-bottom-color:#161616}
+ .ml-rows .liq-row>span:first-child{display:flex;align-items:baseline;gap:7px}.ml-rows .ml-sym{font-style:normal;font-size:17px;font-weight:700;color:#f4f4f4}
+ .ml-rows .liq-row small{display:inline;font-size:13px}
+ .ml-rows .liq-row strong{font-size:16px}.ml-rows .liq-tier-2 strong{font-size:18px}.ml-rows .liq-tier-3 strong{font-size:21px}.ml-rows .liq-tier-4 strong{font-size:24px}
+ .market-layout.with-liq .ml-rows .liq-row>span:last-child{text-align:right;font-size:13px;color:#a8a8a8}
+ /* P&L */
+ #pnl-modal,#pnl-modal.calendar-open{display:block;inset:0 0 var(--nav);padding:var(--sat) 0 0;overflow:hidden;background:#000}
+ #pnl-dialog,#pnl-calendar{width:100%;height:100%;max-height:none;border:0;border-radius:0;background:#000;box-shadow:none}
  #pnl-modal.calendar-open #pnl-dialog{display:none}
- #pnl-calendar{width:100%}#pnl-calendar #pc-close{min-width:48px;min-height:42px;font-size:18px}
+ #pnl-calendar{padding:10px 16px}#pnl-calendar .pc-head strong{font-size:25px}#pnl-calendar button{min-width:46px;min-height:42px;font-size:18px}#pnl-calendar .pc-cell{min-height:56px;padding-top:7px}#pnl-calendar .pc-cell b{margin-top:5px;font-size:11px}#pnl-calendar .pc-total{font-size:34px}
+ #pnl-dialog .ph{position:sticky;top:0;z-index:3;padding:8px 16px;border:0;background:#000}
+ #pnl-dialog .ph .logo,#pnl-minimize,#pnl-close{display:none}
+ #pnl-dialog .ph strong{font-size:0}#pnl-dialog .ph strong::after{content:"P&L";font-size:25px;font-weight:750}
+ #pnl-dialog .p-live{font-size:13px}
+ #pnl-dialog .p-body{display:flex;flex-direction:column;gap:14px;padding:0 16px 14px}
+ #pnl-dialog .p-hero{display:block;padding:0;border:0}
+ #pnl-dialog .p-label{font-size:13px}
+ #pnl-dialog .p-hero>div:first-child{position:relative}
+ #pnl-dialog .p-ccy{position:absolute;right:0;top:0;gap:3px;padding:2px;border-radius:11px;background:#141414}
+ #pnl-dialog :is(.p-ccy,.p-range) button{height:40px;min-height:0;min-width:56px;padding:0;border:0;border-radius:9px;background:transparent;color:#b0b0b0;font-size:15px;font-weight:650}
+ #pnl-dialog :is(.p-ccy,.p-range) button[aria-pressed=true]{background:#33291a;color:var(--gold)}
+ #pnl-dialog .p-equity{margin-top:4px;font-size:clamp(34px,10vw,44px);letter-spacing:-1px}
+ #pnl-dialog .p-hero .p-alt{font-size:15px}
+ #pnl-dialog .p-daily{display:flex;align-items:baseline;gap:9px;margin-top:6px;text-align:left}#pnl-dialog .p-daily b{display:inline;font-size:21px}#pnl-dialog .p-daily span{font-size:18px;font-weight:650}#pnl-dialog .p-daily .p-alt{margin-left:auto;font-size:13px}
+ #pnl-dialog .p-body>section:has(#pnl-canvas){display:flex;flex-direction:column}
+ #pnl-dialog #pnl-canvas{height:168px;margin:0}
+ #pnl-dialog .p-row:has(.p-range){order:3;margin-top:8px}#pnl-dialog .p-row:has(.p-range) strong{display:none}
+ #pnl-dialog .p-range{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ #pnl-loan{padding:11px 13px 12px;border:1px solid #393226;border-radius:12px;background:#14120d}
+ #pnl-dialog .p-body>section:has(#pnl-holdings){order:1}#pnl-dialog .p-stats{order:2}#pnl-dialog .p-body>section:has(#pnl-daily-list){order:3}
+ #pnl-dialog .p-row>strong{font-size:18px}#pnl-dialog .p-row>button{min-height:42px;padding:0 14px;font-size:15px}
+ #pnl-dialog .p-hold.p-muted{display:none}
+ #pnl-dialog .p-hold{grid-template-columns:auto minmax(0,1fr) auto;gap:3px 6px;align-items:baseline;padding:11px 0}
+ #pnl-dialog .p-hold>div:nth-child(1){grid-column:1/3;grid-row:1;display:flex;align-items:baseline;gap:7px;overflow:hidden}
+ #pnl-dialog .p-hold>div:nth-child(2){grid-column:1;grid-row:2}
+ #pnl-dialog .p-hold>div:nth-child(3){display:contents}
+ #pnl-dialog .p-hold>div:nth-child(4){grid-column:3;grid-row:2;display:flex;align-items:baseline;gap:7px;justify-content:flex-end}
+ #pnl-dialog .p-hold>div:nth-child(1) b{font-size:18px}#pnl-dialog .p-hold>div:nth-child(1) small{font-size:13px;overflow:hidden;text-overflow:ellipsis}
+ #pnl-dialog .p-hold>div:nth-child(2) b,#pnl-dialog .p-hold>div:nth-child(3) b{font-size:13px;font-weight:500;color:#a7a093}
+ #pnl-dialog .p-hold>div:nth-child(2) b::before{content:"均价 "}#pnl-dialog .p-hold>div:nth-child(3) b::before{content:"· 现价 "}
+ #pnl-dialog .p-hold>div:nth-child(3) b{grid-column:2;grid-row:2;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+ #pnl-dialog .p-hold>div:nth-child(3) small{grid-column:3;grid-row:1;font-size:18px;font-weight:700;color:#f4f0e7;text-align:right}
+ #pnl-dialog .p-hold>div:nth-child(4) :is(b,small){font-size:14px;font-weight:650}
+ #pnl-dialog .p-hold b.p-up+small{color:var(--pnl-up)}#pnl-dialog .p-hold b.p-down+small{color:var(--pnl-down)}
+ #pnl-dialog .p-stats>div{padding:11px 8px}#pnl-dialog .p-stats b{font-size:16px}
+ #pnl-dialog .p-day b{font-size:11px}
+ .ph-hint{display:block;margin:0;padding:13px;border:1px solid #393226;border-radius:12px;background:#14120d;color:#cfc8b8;font-size:14px;line-height:1.6}.ph-hint[hidden]{display:none}
+ #pnl-dialog .ph-hint button{display:block;width:100%;min-height:44px;margin-top:9px;color:var(--gold);font-weight:650}
+ /* Settings: notifications and accounts first */
+ .settings,.settings.visible{inset:0 0 var(--nav);padding:var(--sat) 0 0;background:#000}
+ .settings.visible{display:block}
+ .settings-box{display:flex;flex-direction:column;width:100%;height:100%;max-height:none;padding:8px 16px 20px;border:0;border-radius:0;background:#000}
+ .settings-box>*{flex:none}.settings-close,.settings-box>p:not(:has(input)){display:none}
+ .settings-box h2{font-size:0;margin:0}.settings-box h2::after{content:"设置";font-size:25px;font-weight:750}
+ .settings-box .diag-h{margin:20px 0 6px;font-size:18px}
+ .diag-h:has(+#push-box),#push-box{order:1}.diag-h:has(+#okx-box),#okx-box{order:2}.diag-h:has(+#bybit-box),#bybit-box{order:3}
+ #symbol-settings{order:4;margin-top:22px}.settings-box>p:has(#move-threshold){order:5;font-size:14px}#settings-save{order:6}
+ .diag-h:has(+#diag-box),#diag-box{order:7}.settings-box>.diag-actions{order:8}
+ .settings-box :is(input,select,button){font-size:16px}.settings-box .action{min-height:44px}.settings-grid input{min-height:42px}
+ .push-row{font-size:15px}.push-row small{font-size:12.5px}
+ /* Chart */
+ .chart-dialog{border:0;border-radius:0;padding:var(--sat) 0 0}
+ #chart-modal.native-live .live-chart{padding:0;gap:0}
+ .native-live .lc-work{gap:0;padding:0 0 var(--sab);overflow:hidden}
+ .native-live .lc-chartpair{flex:1 1 0;height:auto;min-height:0;width:100%}
+ .lc-chartpair.dual>.lc-main{border:0;padding:0}.lc-chartpair.dual>.lc-main:not(.selected){display:none}
+ .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0;padding:4px 12px 4px 10px;height:58px;flex:none}
+ .lc-main .lc-quotehead .lc-controls{display:contents}
+ .lc-main .lc-quotehead :is(.lc-info,.lc-mode,.lc-version,.lc-snd,.lc-interval){display:none!important}
+ .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;font-size:0!important;background:#171717!important;border-color:#3a3a3a!important;border-radius:10px!important}
+ .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.3px 0 0 2.3px;transform:translateX(3px) rotate(-45deg)}
+ .lc-main .lc-quotehead .lc-summary,.lc-chartpair.dual .lc-summary{order:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}
+ .lc-chartpair .lc-main .lc-quotehead .lc-symbol{height:28px!important;min-height:28px!important;width:auto;padding:0 18px 0 0!important;border:0!important;background-color:transparent!important;font:750 18px system-ui;font-size:18px!important;background-position:right 5px center,right 0 center}
+ .ph-range{font-size:12px;line-height:1.3;color:#9a9a9a;white-space:nowrap}
+ .lc-quotehead .lc-bookquote{order:3;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin:0}
+ .lc-quotehead .lc-bookquote .lc-price{height:auto;font-size:28px;font-weight:750;line-height:1;letter-spacing:-.5px;white-space:nowrap}
+ .lc-quotehead .lc-daypct{font-size:15px}
+ .ph-tf{position:relative;flex:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;height:42px;padding:1px 8px 3px;border-bottom:1px solid #1c1c1c}
+ .ph-tf button{height:38px;min-height:0;font-size:15px}
+ .ph-cross{position:absolute;inset:0;z-index:2;display:flex;align-items:center;padding:0 12px;background:#0c0c0c;color:#e4e4e4;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}.ph-cross[hidden]{display:none}
+ .native-live .lc-canvas{min-height:0;height:0}
+ .ph-tabs{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px 10px;border-top:1px solid #1c1c1c}
+ .ph-tabs button{height:42px;min-height:0;border:1px solid #2c2c2c;border-radius:10px;background:#141414;color:#c4c4c4;font-size:15px;font-weight:650}
+ .ph-tabs button[aria-pressed=true]{border-color:#7a643f;background:#33291a;color:var(--gold)}
+ .native-live .lc-side{display:block;width:100%;height:min(326px,42dvh);flex:none!important;padding:0;border:0;overflow:hidden}
+ .native-live .lc-work[data-ph=ind] .lc-side,.lc-work[data-ph=book] .lc-side>section:last-child,.lc-work[data-ph=tape] .lc-side>section:first-child{display:none!important}
+ .native-live .lc-side>section{height:100%;padding:0 10px;border:0;border-radius:0;background:#000}
+ .lc-bookpanel .lc-bookscroll{--book-row-h:calc((min(326px,42dvh) - 62px)/var(--book-rows,7))}
+ .lc-bookgrip{display:none}
+ .lc-bookratio{font-size:15px}.lc-bookhead{font-size:13px}
+ .lc-side .lc-taperow:not(.lc-tapegap){font-size:16px}
 }
 </style>
 </head>
@@ -679,10 +786,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <button type="button" class="action icon snd-btn off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
     <button class="action icon" id="settings-open" title="品种 / 布局" aria-label="品种 / 布局">⚙</button>
     <button type="button" class="action primary icon" id="reload" title="强制刷新到最新版本" aria-label="强制刷新到最新版本">↻</button>
+    <div class="ph-seg" id="ph-seg" role="group" aria-label="统计时间"><button type="button" data-w="60">1h</button><button type="button" data-w="240">4h</button><button type="button" data-w="day">今日</button></div>
   </header>
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值<em id="pm-ltv"></em></span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
+<nav class="phone-nav" id="phone-nav" aria-label="页面"><button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>行情</button><button type="button" data-tab="liq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>爆仓</button><button type="button" data-tab="pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/></svg>P&amp;L</button><button type="button" data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>设置</button></nav>
 <div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
@@ -708,6 +817,7 @@ const STOCK_INTERVAL=5000;
 const PERP_SYMBOLS=Object.create(null);
 // Default board: 4 × 3, row by row. Stock cells are fixed; perpetual cells can be changed in settings.
 const perp=(id,binance)=>({id,type:'perp',unit:'USDT',binance});
+const phoneMQ=window.matchMedia('(max-width:600px) and (max-device-width:600px)');
 const assets=[
  perp('xrp','XRPUSDT'),perp('doge','DOGEUSDT'),perp('sndk','SNDKUSDT'),perp('sol','SOLUSDT'),
  {id:'tunnel',name:'隧道股份',sym:'SSE · 600820',unit:'CNY',type:'stock',code:'sh600820',em:['1.600820']},
@@ -722,6 +832,9 @@ const FULL_NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',DOGE:'Doge
  XAU:'Gold',XAG:'Silver',NVDA:'NVIDIA',MU:'Micron',SNDK:'SanDisk',ZHIPU:'Zhipu AI',TSLA:'Tesla',AAPL:'Apple',AMZN:'Amazon',GOOGL:'Alphabet',MSFT:'Microsoft',META:'Meta',AMD:'AMD',TSM:'TSMC',AVGO:'Broadcom',ORCL:'Oracle',NFLX:'Netflix',PLTR:'Palantir',COIN:'Coinbase',MSTR:'Strategy',HOOD:'Robinhood',CRCL:'Circle',INTC:'Intel',QQQ:'Nasdaq 100',SPY:'S&P 500',EWJ:'Japan ETF',EWY:'Korea ETF'};
 const fullName=code=>{const c=String(code).replace(/^1(000)+/,'');return FULL_NAMES[c]||c;};
 // Card title: the name in bold white, then "PERP" at the same size in a lighter weight and grey.
+// Short names for the phone's list.
+const CN_NAMES={XAU:'黄金',XAG:'白银',SNDK:'闪迪',ZHIPU:'智谱',MU:'美光',NVDA:'英伟达',TSLA:'特斯拉',AAPL:'苹果',AMZN:'亚马逊',GOOGL:'谷歌',MSFT:'微软',META:'Meta',HOOD:'罗宾汉',TSM:'台积电',INTC:'英特尔'};
+const rowName=a=>{const c=a.type==='perp'?a.binance.replace(/USDT$/,''):a.name;return CN_NAMES[c]||c.replace(/^1(000)+/,'');};
 const nameHTML=n=>{const i=String(n).indexOf(' · ');return i<0?esc(n):'<b>'+esc(n.slice(0,i))+'</b> <small>'+esc(n.slice(i+3))+'</small>';};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const formatters=new Map();
@@ -734,7 +847,7 @@ function schedulePaint(id){if(document.body.classList.contains('modal-open')||do
 function buildCards(){
  for(const a of assets){finishCount(a.id);clearTimeout(state[a.id].flashTimer);state[a.id].flashTimer=null;state[a.id].shownValue=null;}
  $('grid').innerHTML=assets.map(a=>`<article class="tile neutral" draggable="true" data-id="${a.id}" id="tile-${a.id}">
-  <div class="tile-top"><div class="asset-label"><div class="name">${a.type==='perp'?'<b>'+esc(a.binance.replace(/USDT$/,''))+'</b> <small>SWAP</small>':nameHTML(a.name)}</div></div><div class="tile-actions"></div><span class="top-pct neutral" id="toppct-${a.id}">—</span></div>
+  <div class="tile-top"><div class="asset-label"><div class="name" data-cn="${esc(rowName(a))}">${a.type==='perp'?'<b>'+esc(a.binance.replace(/USDT$/,''))+'</b> <small>SWAP</small>':nameHTML(a.name)}</div></div><div class="tile-actions"></div><span class="top-pct neutral" id="toppct-${a.id}">—</span></div>
   <div class="valuearea"><div class="quote-side">
    <div class="price neutral" id="price-${a.id}" role="text" aria-label="${esc(a.name)} 正在获取最新价格"><span class="plain initial">— —</span></div>
    <div class="delta-row neutral" id="delta-${a.id}"><span class="delta">—</span><span class="pct">—</span><span class="baseline">等待行情数据</span></div>
@@ -1682,6 +1795,7 @@ function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraT
  startTape(c);c.extraCleanup.push(()=>flowDirectStop(c));flowAsk();
  // The server failed within the last two minutes: don't wait for it, start with the venues (it takes over once steady).
  if(SV.trouble&&Date.now()-SV.trouble<120000)flowDirect(c);
+ window.dkPhoneChart?.(c);
  c.panelTimer=setInterval(()=>{if(liveChart!==c||document.hidden)return;if(!c.direct&&++c.srvMiss>(c.srvBook?40:20)){SV.trouble=Date.now();flowDirect(c);}paintDerivatives(c)},100);}
 // V53: order book and tape come merged from our server (server/flow.cjs) over the liquidation
 // connection: only the visible book rows, ten times a second. After 4 s without a frame (2 s when a chart opens)
@@ -1956,6 +2070,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(infoEl.style.fontSize!==fs+'px')infoEl.style.fontSize=fs+'px';
  if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
  if(infoEl.title!==infoText)infoEl.title=infoText;
+ if(c.phCross){c.phCross.hidden=hov==null;if(hov!=null)c.phCross.textContent=infoText;}
  }
  paintInfo(focus);
  const overlays=[];for(const k of ['ma60','ma200'])if(on[k])overlays.push([ind[k],indicatorDefs.find(x=>x[0]===k)[2]]);if(on.boll)overlays.push([ind.upper,'#ffab9b'],[ind.lower,'#76d8c2'],[ind.mid,'#c2c7cf']);let lo=Math.min(...arr.map(b=>b.l)),hi=Math.max(...arr.map(b=>b.h));const seenLo=lo,seenHi=hi;for(const [v] of overlays)for(const p of v.slice(start,end))if(Number.isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p);}const padOf=d=>(d||Math.max(hi*.001,1e-12))*.045,pad=padOf(hi-lo),cpad=padOf(seenHi-seenLo),goal=[lo-pad,hi+pad,seenLo-cpad,seenHi+cpad],now0=c.lastDraw;
@@ -2193,8 +2308,9 @@ function mlCount(el,v){if(!el)return;const from=el.mlV??0;if(el.mlTarget===v)ret
  if(v<=from||reducedMotion.matches||document.hidden){el.mlV=v;const t=mlMoney(v);if(el.textContent!==t)el.textContent=t;return;}
  const t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/500),e=1-Math.pow(1-k,3);el.mlV=from+(v-from)*e;const t=mlMoney(el.mlV);if(el.textContent!==t)el.textContent=t;if(k<1)el.mlRaf=requestAnimationFrame(step);};el.mlRaf=requestAnimationFrame(step);}
 function mlPanel(isGlobal){return `<div class="liq-stat" role="button" tabindex="0" aria-label="切换强平统计时间：1 小时 / 4 小时 / 今日"><div><span class="ml-window" data-ml-window></span><b data-ml-total>$0</b><div class="ml-split"><span class="ml-long">多 <span class="ml-v" data-ml-long>$0</span></span><span class="ml-short">空 <span class="ml-v" data-ml-short>$0</span></span></div><div class="ml-ratio"><i data-ml-ratio></i></div></div><canvas data-ml-chart></canvas></div><div class="lc-liquid ml-rows" data-ml-rows>等待强平推送…</div>`;}
+function mlSetWindow(root,w){mlWindow=w;safeStorage.set('dk_liq_window',String(w));cancelAnimationFrame(root.mlBarRaf);root.mlBarPx=null;mlPaint(root,Date.now());window.dkSeg?.();}
 function mlBind(root,base){root.mlBase=base;root.mlPaused=false;root.mlDirty=true;mlHoldList(root);
- const stat=root.querySelector('.liq-stat'),flip=()=>{mlWindow=mlWindow===60?240:mlWindow===240?'day':60;safeStorage.set('dk_liq_window',String(mlWindow));cancelAnimationFrame(root.mlBarRaf);root.mlBarPx=null;mlPaint(root,Date.now());};
+ const stat=root.querySelector('.liq-stat'),flip=()=>mlSetWindow(root,mlWindow===60?240:mlWindow===240?'day':60);
  stat.onclick=flip;stat.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}};}
 // Alert sound: BTC/ETH only. Fixed thresholds and full volume; market-wide statistics are unchanged.
 //   > $5K: one note · ≥ $250K: two notes · ≥ $1M: three low, thick notes · cascade: its own four-note call.
@@ -2466,6 +2582,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <div id="pnl-modal" hidden><section id="pnl-dialog" role="dialog" aria-modal="true" aria-labelledby="pnl-title">
 <header class="ph"><span class="logo">DK</span><strong id="pnl-title">个人 P&amp;L</strong><span class="p-grow"></span><span class="p-live" id="pnl-status">未配置</span><button id="pnl-minimize" type="button">迷你</button><button id="pnl-close" type="button" aria-label="关闭个人资产">关闭 ×</button></header>
 <div class="p-body">
+<div class="ph-hint" id="ph-hint" hidden>手机上还没连账户。OKX、Bybit 的密钥只存在各自的设备里，要在这台手机上也连一次只读密钥。<button type="button">去设置里连接</button></div>
 <div class="p-hero"><div><div class="p-label">账户净值 <span class="p-ccy"><button type="button" data-pnl-ccy="USD" aria-pressed="true">USD</button><button type="button" data-pnl-ccy="CNY" aria-pressed="false">CNY</button></span></div><div class="p-equity" data-pnl-v="eq">—</div><div class="p-alt" data-pnl-v="alt">—</div></div><div class="p-daily"><div class="p-label">今日 P&amp;L </div><b data-pnl-v="daily">—</b><span data-pnl-v="pct">—</span><div class="p-alt" data-pnl-v="dailyAlt">—</div></div></div>
 <section><div class="p-row"><strong>净值走势</strong><span class="p-range"><button type="button" data-pnl-days="1" aria-pressed="true">1日</button><button type="button" data-pnl-days="7" aria-pressed="false">1周</button><button type="button" data-pnl-days="30" aria-pressed="false">1月</button><button type="button" data-pnl-days="365" aria-pressed="false">1年</button></span></div><canvas id="pnl-canvas" role="img" aria-label="按当前持仓估算的历史净值走势"></canvas><div class="p-row p-muted"><span id="pnl-chart-start">—</span><span id="pnl-chart-note">历史按当前持仓回算</span><span>现在</span></div></section>
 <div class="p-stats"><div><span class="p-label">总资产</span><b data-pnl-v="gross">—</b></div><div><span class="p-label">持仓浮盈</span><b data-pnl-v="profit">—</b></div><div><span class="p-label">总负债<em id="pnl-ltv"></em></span><b data-pnl-v="debt">—</b></div></div>
@@ -2646,7 +2763,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>=60000){const prev=history.at(-1),spacing=range===1?300000:range===7?3600000:range===30?14400000:DAY;if(prev&&now-prev.t>=spacing){history.push({t:now,v:a.eq});}lastHist=now;}
  if(covered){frame=requestAnimationFrame(step);return}if(mode==='mini'&&floating)rollingWindowPL(eq,now);rollingEq=eq;if(!(mode==='mini'&&floating&&floatSpan)&&now-lastDraw>=100&&(changed||now-lastDraw>=1000)){lastDraw=now;renderChart(eq,now);}
  }if(!covered&&mode==='mini'&&floating&&floatSpan&&t-rollingPaintAt>=15){rollingPaintAt=t;renderRolling(rollingEq,Date.now());}frame=requestAnimationFrame(step);}
- function show(next){const was=active();mode=next;mini.hidden=next!=='mini';modal.hidden=next!=='full';el('pnl-open').setAttribute('aria-expanded',String(active()));if(next!=='full')hideCalendar();if(!was){shown=null;resetRolling();day=startDay(Date.now());loadHistory();if(!document.hidden&&!frame)frame=requestAnimationFrame(step);}if(next==='mini'&&floating){fitFloat();if(floatSpan>120000)loadRollingHistory();}if(next==='full'){buildRows();buildEditor();el('pnl-editor').hidden=!!cfg.since&&!el('pnl-open').classList.contains('due');}lastDraw=0;}
+ const phone=()=>phoneMQ.matches; // on a phone P&L is a page of its own: no small window
+ function show(next){if(next==='mini'&&phone())return;const was=active();mode=next;mini.hidden=next!=='mini';modal.hidden=next!=='full';el('pnl-open').setAttribute('aria-expanded',String(active()));if(next!=='full')hideCalendar();if(!was){shown=null;resetRolling();day=startDay(Date.now());loadHistory();if(!document.hidden&&!frame)frame=requestAnimationFrame(step);}if(next==='mini'&&floating){fitFloat();if(floatSpan>120000)loadRollingHistory();}if(next==='full'){buildRows();buildEditor();el('pnl-editor').hidden=(!!cfg.since||phone())&&!el('pnl-open').classList.contains('due');el('ph-hint').hidden=!!cfg.auto||!!cfg.since;}lastDraw=0;}
  function open(){if(active()){if(mode==='mini')show('full');else show('mini');return;}show(cfg.since?'mini':'full');}
  function close(){mode='closed';mini.hidden=true;modal.hidden=true;hideCalendar();el('pnl-open').setAttribute('aria-expanded','false');generation++;cancelAnimationFrame(frame);frame=0;history=[];resetRolling();shown=null;}
  function hideCalendar(){calendar.hidden=true;modal.classList.remove('calendar-open');el('pnl-cal-open').setAttribute('aria-expanded','false');}
@@ -2657,9 +2775,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  el('pnl-open').onclick=open;el('pnl-close').onclick=close;el('pnl-minimize').onclick=()=>show('mini');el('pm-expand').onclick=()=>show('full');el('pm-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)show('mini')});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='full'){if(!calendar.hidden)hideCalendar();else show('mini');}});
  // Resizable floating window, pointer capture for mouse, pen and iPad touch.
  let gesture=null,floatRect=null;
- const phoneTop=()=>matchMedia('(max-width:600px) and (max-device-width:600px)').matches?Math.max(0,parseFloat(getComputedStyle(document.querySelector('.app')).paddingTop)-7):0;
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
- function setFloat(x,y,w,h){const vw=innerWidth,vh=innerHeight,minW=Math.min(270,vw),maxW=Math.max(minW,vw-8);w=clamp(w,minW,maxW);const narrow=w<425,wide=w>=760;mini.classList.toggle('pm-narrow',narrow);mini.classList.toggle('pm-wide',wide);const minH=Math.min(vh,wide?205:265);h=clamp(h,minH,Math.max(minH,vh-8));x=clamp(x,0,Math.max(0,vw-w));{const top=phoneTop();y=clamp(y,top,Math.max(top,vh-h));}mini.style.width=w+'px';mini.style.height=h+'px';mini.style.left=x+'px';mini.style.top=y+'px';floatRect={x,y,w,h};}
+ function setFloat(x,y,w,h){const vw=innerWidth,vh=innerHeight,minW=Math.min(270,vw),maxW=Math.max(minW,vw-8);w=clamp(w,minW,maxW);const narrow=w<425,wide=w>=760;mini.classList.toggle('pm-narrow',narrow);mini.classList.toggle('pm-wide',wide);const minH=Math.min(vh,wide?205:265);h=clamp(h,minH,Math.max(minH,vh-8));x=clamp(x,0,Math.max(0,vw-w));y=clamp(y,0,Math.max(0,vh-h));mini.style.width=w+'px';mini.style.height=h+'px';mini.style.left=x+'px';mini.style.top=y+'px';floatRect={x,y,w,h};}
  function fitFloat(){if(!floating||mini.hidden)return;const r=floatRect||{x:7,y:55,w:Math.min(620,innerWidth*.88),h:innerWidth<490?330:320};setFloat(r.x,r.y,r.w,r.h);lastDraw=0;}
  el('pm-float').onclick=()=>{floating=!floating;mini.classList.toggle('pm-float',floating);el('pm-float').textContent=floating?'停靠':'浮动';if(floating){fitFloat();if(floatSpan>120000)loadRollingHistory();}else{rollingCache=null;mini.classList.remove('pm-narrow','pm-wide');for(const k of ['width','height','left','top'])mini.style[k]='';}lastDraw=0;};
  el('pm-chart-mode').onchange=()=>{floatSpan=Number(el('pm-chart-mode').value);rollingCache=null;rollingAxis=null;lastDraw=0;if(floatSpan>120000)loadRollingHistory();};
@@ -2681,7 +2798,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  try{const v=JSON.parse(safeStorage.get('dk_pnl_view')||'null');if(v){
   if([...el('pm-chart-mode').options].some(o=>+o.value===v.span)){floatSpan=v.span;el('pm-chart-mode').value=String(v.span);}
   const r=v.rect;if(r&&['x','y','w','h'].every(k=>Number.isFinite(r[k])))floatRect={x:r.x,y:r.y,w:r.w,h:r.h};
-  if(v.mode==='mini'&&cfg.since)setTimeout(()=>{if(active())return;show('mini');if(v.floating&&!floating)el('pm-float').onclick();},300);
+  if(v.mode==='mini'&&cfg.since)setTimeout(()=>{if(active()||phone())return;show('mini');if(v.floating&&!floating)el('pm-float').onclick();},300);
  }}catch{}
  setTimeout(()=>{setInterval(saveView,2000);addEventListener('pagehide',saveView);},1500);
  // V65: quantities and debt from the OKX account; V67: and from Bybit (byQ, byDebt, byPos). Holdings elsewhere (cfg.extra) and cost prices stay typed in; the
@@ -2699,7 +2816,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
- window.dkPnl={active,stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
+ window.dkPnl={active,page:on=>on?show('full'):close(),stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
    if(Date.now()-(noPx.get(s)||0)<21600000)return;
    try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+s+'USDT',4000),p=Number((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)extraPx.set(s,{p,t:Date.now()});}catch(e){if(/HTTP 4(00|04)/.test(e.message)||e.status===400)noPx.set(s,Date.now());}},tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
@@ -3065,6 +3182,48 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const show=c=>{const a=assets.find(a=>a.binance===c);if(a&&!livePanels.some(p=>p.id===a.id)){$('settings').classList.remove('visible');openTileChart(a.id);}};
  if(can)navigator.serviceWorker.addEventListener('message',e=>{if(typeof e.data?.open==='string'&&e.data.open)show(e.data.open);});
  const h=/[#&]c=([A-Z0-9]+USDT)/.exec(location.hash);if(h){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>show(h[1]),700);}
+})();
+</script>
+<script>
+/* V75: phones. The bar at the bottom switches between pages made of the same elements the iPad shows; the rest is CSS. */
+(()=>{
+ const nav=$('phone-nav'),seg=$('ph-seg');let tab='home';
+ function go(t){
+  if(!phoneMQ.matches)return;const old=tab;
+  if(t===old){({home:$('grid'),liq:document.querySelector('[data-ml-rows]'),pnl:$('pnl-dialog'),set:document.querySelector('.settings-box')})[t]?.scrollTo({top:0,behavior:'smooth'});return;}
+  tab=document.body.dataset.tab=t;for(const b of nav.children)if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  if(old==='pnl')dkPnl.page(false);if(t==='pnl')dkPnl.page(true);
+  if(t==='set')$('settings-open').click();else if(old==='set')$('settings').classList.remove('visible');
+  if(t==='home'){for(const a of assets){schedulePaint(a.id);drawSpark(a.id);}}
+  if(t==='liq'){dkSeg();mlPaint($('market-liq'),Date.now());}
+ }
+ document.body.dataset.tab=tab;
+ for(const b of nav.children)b.onclick=()=>go(b.dataset.tab);
+ $('ph-hint').querySelector('button').onclick=()=>go('set');
+ window.dkSeg=()=>{for(const b of seg.children)b.setAttribute('aria-pressed',String(b.dataset.w===String(mlWindow)));};
+ for(const b of seg.children)b.onclick=()=>mlSetWindow($('market-liq'),b.dataset.w==='day'?'day':+b.dataset.w);dkSeg();
+ // Saving the settings closes them, and an alert or a notification opens a chart from any page.
+ new MutationObserver(()=>{if(tab==='set'&&!$('settings').classList.contains('visible'))go('home');}).observe($('settings'),{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if($('chart-modal').classList.contains('visible')&&(tab==='set'||tab==='pnl'))go('home');}).observe($('chart-modal'),{attributes:true,attributeFilter:['class']});
+ // ---- chart: price in the header, a row of intervals, and one of book / tape / indicators below ----
+ let part=['book','tape','ind'].includes(safeStorage.get('dk_ph_part'))?safeStorage.get('dk_ph_part'):'book';
+ const make=(cls,items,pick)=>{const d=document.createElement('div');d.className=cls;for(const [k,n] of items){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=n;b.onclick=()=>pick(k);d.append(b);}return d;};
+ const press=(d,k)=>{for(const b of d.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===k));};
+ window.dkPhoneChart=c=>{
+  if(!phoneMQ.matches)return;const p=c.chart,work=c.host.querySelector('.lc-work'),head=p.host.querySelector('.lc-quotehead');
+  head.querySelector('.lc-bookquote')?.remove();head.append(c.host.querySelector('.lc-side .lc-bookquote'));
+  if(!p.phTf){
+   const pick=p.host.querySelector('[data-interval]');p.phTf=make('ph-tf',Object.keys(chartIntervals).map(i=>[i,i]),i=>{if(p.interval===i)return;pick.value=i;pick.onchange();press(p.phTf,i);});
+   p.phCross=document.createElement('div');p.phCross.className='ph-cross';p.phCross.hidden=true;p.phTf.append(p.phCross);head.after(p.phTf);
+   p.phRange=document.createElement('span');p.phRange.className='ph-range';head.querySelector('.lc-summary').append(p.phRange);
+  }
+  press(p.phTf,p.interval);
+  let tabs=work.querySelector('.ph-tabs');
+  const use=k=>{part=k;safeStorage.set('dk_ph_part',k);work.dataset.ph=k;press(tabs,k);for(const x of livePanels)if(x.ind){for(const i of ['stoch','oi','cvd'])x.ind[i]=k==='ind';queueLive(x);}};
+  if(!tabs){tabs=make('ph-tabs',[['book','订单簿'],['tape','逐笔'],['ind','指标']],use);work.insertBefore(tabs,work.querySelector('.lc-side'));}
+  use(part);
+ };
+ setInterval(()=>{const p=liveChart?.chart;if(!p?.phRange||!p.range||document.hidden)return;const f=v=>digits(v,precisionFor(p.id,String(v))),t='高 '+f(p.range[3])+' · 低 '+f(p.range[2]);if(p.phRange.textContent!==t)p.phRange.textContent=t;},1000);
 })();
 </script>
 <script>
