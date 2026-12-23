@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V70 · 全球行情终端</title>
+<title>V71 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -39,6 +39,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .idx em{font-size:clamp(11px,.95vw,14px);font-style:normal;font-weight:600;color:#8e8e8e;order:2}
 .idx i{font-size:clamp(14px,1.3vw,19px);font-style:normal;font-weight:700;color:#ececec;order:1}
 .idx em.up{color:var(--up)}.idx em.down{color:var(--down)}
+.idx.shut b,.idx.shut em,.idx.shut i{color:#6b6b6b}.tile.shut .price,.tile.shut .delta,.tile.shut .pct,.tile.shut .top-pct{color:#7a7a7a}.tile.shut .spark{opacity:.45}
 .action{border:1px solid #464646;background:#282828;border-radius:8px;color:#ebebeb;font-size:12px;font-weight:680;padding:9px 11px;white-space:nowrap}
 .compact-toolbar button,.compact-toolbar select{border:1px solid #262626;background:#111;color:#dcdcdc;border-radius:6px;padding:6px 10px;min-height:34px;font-size:13px;font-weight:500}
 .action:hover{background:#1c1c1c;color:#fff}
@@ -1018,6 +1019,7 @@ function tencentTime(raw){
 function readTencent(id,values){
  const raw=values[map[id].code];if(typeof raw!=='string'||!raw.includes('~'))return false;
  const v=raw.split('~');const price=Number(v[3]),prev=Number(v[4]);
+ const q=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(v[30]||'');if(q)state[id].quoteAt=Date.UTC(+q[1],q[2]-1,+q[3],q[4]-8,+q[5]);
  if(!(Number.isFinite(price)&&price>0))return false;
  return updateQuote(id,price,{prev:prev>0?prev:null,sourceTime:tencentTime(v[30]),provider:'腾讯财经 · 沪市'});
 }
@@ -1107,7 +1109,7 @@ async function serverRest(path,timeout){
   HOME.jobs.set(i,q=>{end();if(q.err)fail(Error(q.err));else ok(q.d);});
   try{SV.ws.send(JSON.stringify({op:'rest',i,p:path}));}catch(e){end();fail(e);}});
 }
-async function binanceFetch(path,timeout=4500){if(HOME_REST.test(path)&&Date.now()>HOME.skip)try{return await serverRest(path,3500);}catch{}return binanceDirect(path,timeout);}
+async function binanceFetch(path,timeout=4500){if(HOME_REST.test(path)&&Date.now()>HOME.skip)try{return await serverRest(path,3500);}catch(e){if(e.message==='HTTP 400')throw e;}return binanceDirect(path,timeout);}
 function homeMessage(q){
  const now=Date.now();
  if(q.k==='r'){HOME.jobs.get(q.i)?.(q);return;}
@@ -2156,14 +2158,21 @@ const ML_VENUES=['Binance','Bybit','OKX','Gate','Bitget','Aster','Hyperliquid','
 // SPY / QQQ are Binance USDT perps (24 h change).
 const IDX=[{k:'sh',name:'上证',em:'1.000001',tc:'s_sh000001'},{k:'n225',name:'日经225',em:'100.N225',alt:'EWJUSDT',altName:'日本ETF'},{k:'ks11',name:'KOSPI',em:'100.KS11',alt:'EWYUSDT',altName:'韩国ETF'},{k:'spy',name:'SPY',bn:'SPYUSDT'},{k:'qqq',name:'QQQ',bn:'QQQUSDT'}];
 const idxState=Object.fromEntries(IDX.map(x=>[x.k,{p:null,pct:null,miss:0,useAlt:false}]));
+// V71: grey while the exchange is closed: outside its hours (their own time, no daylight saving there), or on a holiday, when the
+// quote still carries an earlier date. SPY / QQQ and the ETF stand-ins trade around the clock on Binance and stay as they are.
+const HOURS={sh:[8,[570,690],[780,900]],n225:[9,[540,690],[750,930]],ks11:[9,[540,930]]};
+function marketShut(k,quoteAt,now=Date.now()){const [zone,...open]=HOURS[k],local=t=>new Date(t+zone*3600000),d=local(now),m=d.getUTCHours()*60+d.getUTCMinutes(),day=x=>x.toISOString().slice(0,10);
+ return d.getUTCDay()%6===0||!open.some(([a,b])=>m>=a&&m<b)||quoteAt>0&&day(local(quoteAt))!==day(d);}
+function shutMark(el,on){if(el&&el.classList.contains('shut')!==on){el.classList.toggle('shut',on);if(el.dataset.idx)el.title=on?'休市':'';}}
 function idxRender(){const bar=$('idx-bar');if(!bar)return;if(!bar.children.length)bar.innerHTML=IDX.map(x=>`<span class="idx" data-idx="${x.k}"><b></b><em></em><i>—</i></span>`).join('');
  for(const x of IDX){const st=idxState[x.k],el=bar.querySelector(`[data-idx="${x.k}"]`),[nb,pe,pi]=[el.children[0],el.children[1],el.children[2]];
   const name=st.useAlt?x.altName:x.name,price=st.p==null?'—':digits(st.p,st.p>=1000?0:2),pct=st.pct==null?'':(st.pct>0?'+':'')+st.pct.toFixed(2)+'%',cls=st.pct>0?'up':st.pct<0?'down':'';
-  if(nb.textContent!==name)nb.textContent=name;if(pi.textContent!==price)pi.textContent=price;if(pe.textContent!==pct)pe.textContent=pct;if(pe.className!==cls)pe.className=cls;}}
+  if(nb.textContent!==name)nb.textContent=name;if(pi.textContent!==price)pi.textContent=price;if(pe.textContent!==pct)pe.textContent=pct;if(pe.className!==cls)pe.className=cls;shutMark(el,!!HOURS[x.k]&&!st.useAlt&&marketShut(x.k,st.at));}
+ for(const a of assets)if(a.type==='stock')shutMark($('tile-'+a.id),marketShut('sh',state[a.id].quoteAt));}
 function idxSet(k,p,pct){const st=idxState[k];st.miss=0;if(st.useAlt){st.useAlt=false;}st.p=p;st.pct=Number.isFinite(pct)?pct:null;}
 async function idxPollEM(){if(document.hidden)return;const list=IDX.filter(x=>x.em);let got=new Set();
- try{const r=await jsonp('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&secids='+list.map(x=>x.em).join(',')+'&fields=f2,f3,f12,f13',5000);const diff=r?.data?.diff;
-  for(const d of Array.isArray(diff)?diff:Object.values(diff||{})){const x=list.find(x=>x.em===d.f13+'.'+d.f12),p=Number(d.f2),pct=Number(d.f3);if(!x||!(p>0))continue;got.add(x.k);idxSet(x.k,p,pct);}}catch{}
+ try{const r=await jsonp('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&secids='+list.map(x=>x.em).join(',')+'&fields=f2,f3,f12,f13,f124',5000);const diff=r?.data?.diff;
+  for(const d of Array.isArray(diff)?diff:Object.values(diff||{})){const x=list.find(x=>x.em===d.f13+'.'+d.f12),p=Number(d.f2),pct=Number(d.f3);if(!x||!(p>0))continue;got.add(x.k);idxSet(x.k,p,pct);const at=Number(d.f124)*1000;if(at>1.6e12&&at<Date.now()+86400000)idxState[x.k].at=at;}}catch{}
  // Anything the batch call left out is asked for on its own through the single-quote endpoint (the one A-shares use).
  await Promise.all(list.filter(x=>!got.has(x.k)&&x.k!=='sh').map(async x=>{try{const r=await jsonp('https://push2.eastmoney.com/api/qt/stock/get?secid='+x.em+'&fltt=2&invt=2&fields=f43,f170,f57',5000),d=r?.data,p=Number(d?.f43),pct=Number(d?.f170);if(p>0){got.add(x.k);idxSet(x.k,p,pct);}}catch{}}));
  for(const x of list)if(!got.has(x.k)){const st=idxState[x.k];st.miss++;if(x.alt&&st.miss>=3&&!st.useAlt){st.useAlt=true;st.p=st.pct=null;}}

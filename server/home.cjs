@@ -73,16 +73,18 @@ module.exports = function createHome(api) {
   // ---- Binance REST for the page: only the listed public reads; the same question asked at once is fetched once ----
   const ALLOW = { '/fapi/v1/klines': ['symbol', 'interval', 'limit', 'startTime', 'endTime'], '/fapi/v1/ticker/24hr': ['symbol', 'symbols'], '/fapi/v1/exchangeInfo': [], '/futures/data/openInterestHist': ['symbol', 'period', 'limit'] };
   const KEEP = { '/fapi/v1/ticker/24hr': 1500, '/fapi/v1/exchangeInfo': 240000, '/futures/data/openInterestHist': 5000 };
-  const cache = new Map(), rest = { n: 0, failed: 0, issue: '', until: 0 };
+  const cache = new Map(), rest = { n: 0, failed: 0, issue: '', until: 0 }, unlisted = new Map(); // contracts Binance says it doesn't have: asked again after six hours
   function load(url, keep, shape) {
     const old = cache.get(url); if (old && (!old.at || Date.now() - old.at < keep)) return old.p;
+    const sym = new URL(url, 'http://x').searchParams.get('symbol'); if (sym && Date.now() - (unlisted.get(sym) || 0) < 21600000) return Promise.reject(Error('HTTP 400'));
     if (Date.now() < rest.until) return Promise.reject(Error('waiting for Binance rate limit'));
     rest.n++; const e = { at: 0 }; cache.set(url, e);
     e.p = fetch(REST + url, { signal: AbortSignal.timeout(8000) }).then(async r => {
       if (r.status === 429 || r.status === 418) rest.until = Date.now() + 1000 * Math.min(600, Math.max(30, +r.headers.get('retry-after') || 60));
+      if (r.status === 400 && sym && (await r.json().catch(() => null))?.code === -1121) { if (unlisted.size > 500) unlisted.clear(); unlisted.set(sym, Date.now()); throw Error('HTTP 400'); }
       if (!r.ok) throw Error('HTTP ' + r.status); const d = await r.json(); return shape ? shape(d) : d;
     });
-    e.p.then(() => { e.at = Date.now(); if (!keep) cache.delete(url); }, x => { rest.failed++; rest.issue = x.message; if (cache.get(url) === e) cache.delete(url); });
+    e.p.then(() => { e.at = Date.now(); if (!keep) cache.delete(url); }, x => { if (!unlisted.has(sym)) { rest.failed++; rest.issue = x.message; } if (cache.get(url) === e) cache.delete(url); });
     return e.p;
   }
   // The contract list is several MB; the page uses five fields of it.
@@ -128,7 +130,7 @@ module.exports = function createHome(api) {
     pages: key => crypto.createHash('sha256').update(String(key)).digest('hex') === KEY_HASH ? pages : null,
     status() {
       const g = [...lags].sort((a, b) => a - b), l = [...links.values()].filter(r => /^[qk]:/.test(r.key));
-      return { coins: coins.size, candles: [...candles.keys()], up: l.filter(r => r.state === '已连接').length + '/' + l.length, drops: l.reduce((n, r) => n + (r.drops || 0), 0), lagP50: g[g.length >> 1] ?? null, lagP95: g[Math.floor(g.length * .95)] ?? null, rest: { asked: rest.n, failed: rest.failed, issue: rest.issue }, pages: pages.length };
+      return { coins: coins.size, candles: [...candles.keys()], up: l.filter(r => r.state === '已连接').length + '/' + l.length, drops: l.reduce((n, r) => n + (r.drops || 0), 0), lagP50: g[g.length >> 1] ?? null, lagP95: g[Math.floor(g.length * .95)] ?? null, rest: { asked: rest.n, failed: rest.failed, issue: rest.issue, unlisted: unlisted.size }, pages: pages.length };
     },
   };
 };
