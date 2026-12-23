@@ -7,7 +7,7 @@ const https = require('https');
 const PATHS = {
   config: '/api/v5/account/config', loan: '/api/v5/finance/flexible-loan/loan-info', interest: '/api/v5/finance/flexible-loan/interest-accrued',
   funding: '/api/v5/asset/balances', trading: '/api/v5/account/balance', savings: '/api/v5/finance/savings/balance',
-  staking: '/api/v5/finance/staking-defi/orders-active', value: '/api/v5/asset/asset-valuation',
+  staking: '/api/v5/finance/staking-defi/orders-active', value: '/api/v5/asset/asset-valuation', worth: '/api/v5/asset/asset-valuation?ccy=USDT',
 };
 const BASE = process.env.OKX_REST || 'https://www.okx.com';
 const token = (v, re) => typeof v === 'string' && re.test(v);
