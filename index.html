@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V58 · 全球行情终端</title>
+<title>V59 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -571,15 +571,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(4.8cqw,var(--book-qty-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(3.6cqw,var(--book-cash-fit,3.6cqw)),13px)}
-.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.24;z-index:-1;transition:transform .13s linear;transform-origin:right}
+.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.13;z-index:-1;transition:transform .13s linear;transform-origin:right}
 .lc-bookpanel [data-asks] .lc-bookrow i{transform-origin:left}
 .lc-bookpanel .lc-bookrow::after{content:"";position:absolute;inset:1px 0 1px 50%;background:var(--book-flash,transparent);opacity:0;pointer-events:none;z-index:0}
 .lc-bookpanel .lc-bookrow[data-flash^=up]{--book-flash:var(--up)}
 .lc-bookpanel .lc-bookrow[data-flash^=down]{--book-flash:var(--down)}
 .lc-bookpanel .lc-bookrow[data-flash$=a]::after{animation:lcBookFlashA .42s ease-out}
 .lc-bookpanel .lc-bookrow[data-flash$=b]::after{animation:lcBookFlashB .42s ease-out}
-@keyframes lcBookFlashA{from{opacity:.24}to{opacity:0}}
-@keyframes lcBookFlashB{from{opacity:.24}to{opacity:0}}
+@keyframes lcBookFlashA{from{opacity:.2}to{opacity:0}}
+@keyframes lcBookFlashB{from{opacity:.2}to{opacity:0}}
 .lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{left:0;right:0;width:auto;top:calc(var(--book-row-h) - 2px);height:2px;z-index:2;transform:translateY(calc(var(--book-mark-row,0) * var(--book-row-h)));transition:transform .11s ease-out,opacity .18s}
 @media(prefers-reduced-motion:reduce){.lc-bookpanel .lc-bookrow::after{animation:none!important}.lc-bookpanel .lc-bookrow i,.lc-bookratio-track i,.lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{transition:none}}
 
