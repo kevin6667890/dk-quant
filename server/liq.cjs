@@ -5,7 +5,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 1;
+const VERSION = 2;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -174,19 +174,34 @@ async function bybitList() {
   }
   resubscribe('Bybit', names, 250, bybitFeed);
 }
+// Gate's liquidation channel accepts subscriptions but sends nothing, so its all-market history is read every 3 s.
 const gate = new Map();
-const gateFeed = part => ({
-  url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', ping: () => J({ time: Math.floor(Date.now() / 1000), channel: 'futures.ping' }),
-  subs: () => [J({ time: Math.floor(Date.now() / 1000), channel: 'futures.public_liquidates', event: 'subscribe', payload: part })],
-  handle(q) {
-    if (q.channel !== 'futures.public_liquidates' || q.event !== 'update') return;
-    for (const a of q.result || []) { const n = +a.size, m = gate.get(a.contract); if (n) event({ venue: 'Gate', symbol: a.contract, side: n < 0 ? 'SELL' : 'BUY', t: +a.time_ms, price: +a.price, qty: Math.abs(n), amount: m ? Math.abs(n) * m * +a.price : null, estimated: true }); }
-  },
-});
-async function gateList() {
-  const names = [];
-  for (const a of await getJSON('https://api.gateio.ws/api/v4/futures/usdt/contracts')) if (!a.in_delisting && +a.quanto_multiplier > 0) { gate.set(a.name, +a.quanto_multiplier); names.push(a.name); }
-  resubscribe('Gate', names, 180, gateFeed);
+async function gateSpecs() { for (const a of await getJSON('https://api.gateio.ws/api/v4/futures/usdt/contracts')) if (+a.quanto_multiplier > 0) gate.set(a.name, +a.quanto_multiplier); if (!gate.size) throw Error('empty list'); }
+async function startGate() {
+  const rec = { key: 'Gate', venue: 'Gate', state: '连接中', last: Date.now(), drops: 0 }; links.set('Gate', rec);
+  for (; ;) {
+    let wait = 3000;
+    if (gate.size) try {
+      const to = Math.floor(Date.now() / 1000);
+      for (const a of (await getJSON(`https://api.gateio.ws/api/v4/futures/usdt/liq_orders?limit=1000&from=${to - 90}&to=${to + 1}`)).reverse()) {
+        const n = +a.order_size, qty = Math.abs(n) - Math.abs(+a.left || 0), m = gate.get(a.contract), price = +a.fill_price || +a.order_price;
+        if (n && qty > 0) event({ venue: 'Gate', symbol: a.contract, side: n < 0 ? 'SELL' : 'BUY', t: +a.time * 1000, price, qty, amount: m ? qty * m * price : null, id: [a.time, a.order_size, a.order_price, a.fill_price].join('_'), estimated: false });
+      }
+      rec.state = '已连接'; rec.last = Date.now();
+    } catch (e) { if (rec.state === '已连接') rec.drops++; rec.state = '重连中'; rec.issue = String(e.message).slice(0, 160); wait = 15000; }
+    await new Promise(r => setTimeout(r, wait));
+  }
+}
+
+// HTX sends every liquidation twice, a few ms apart: once per direction with the same price and size. Its own history
+// lists only the one with the later time, so each is held for 0.4 s and the earlier twin is dropped.
+const htxHeld = new Map();
+function htx(a) {
+  const key = [a.contract_code, a.price, a.volume].join('|'), h = htxHeld.get(key);
+  if (h && !h.paired && h.a.direction !== a.direction && Math.abs(h.a.created_at - a.created_at) < 1000) { h.paired = true; if (!h.sent && a.created_at > h.a.created_at) h.a = a; return; }
+  const n = { a, paired: false, sent: false }; htxHeld.set(key, n);
+  setTimeout(() => { n.sent = true; const x = n.a; fill('HTX', x.contract_code, x.direction, x.created_at, x.price, x.amount, x.trade_turnover, null, { estimated: true }); }, 400);
+  setTimeout(() => { if (htxHeld.get(key) === n) htxHeld.delete(key); }, 3000);
 }
 
 function startSimple() {
@@ -212,7 +227,7 @@ function startSimple() {
     handle(q, ws) {
       if (q.op === 'ping') { ws.send(J({ op: 'pong', ts: q.ts })); return; }
       if (q.op === 'sub' && q['err-code']) throw Error('HTX ' + q['err-code']);
-      if (q.op === 'notify' && q.topic?.endsWith('.liquidation_orders')) for (const a of q.data || []) if (a.offset === 'close') fill('HTX', a.contract_code, a.direction, a.created_at, a.price, a.amount, a.trade_turnover, null, { estimated: true });
+      if (q.op === 'notify' && q.topic?.endsWith('.liquidation_orders')) for (const a of q.data || []) if (a.offset === 'close') htx(a);
     },
   });
 }
@@ -318,4 +333,4 @@ server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startIron(); startParadex();
 keepList('OKX', okxSpecs);
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
-keepList('Gate', gateList, () => resubscribe('Gate', BASICS.map(b => b + '_USDT'), 180, gateFeed));
+keepList('Gate', gateSpecs); startGate();
