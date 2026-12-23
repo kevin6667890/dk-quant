@@ -1,0 +1,321 @@
+'use strict';
+// DK Quant liquidation collector. Listens to every venue's public feed around the clock, keeps the last 4 h by minute,
+// today's hourly totals (Toronto day) and the last 30 min of events, and streams them to the page over one WebSocket.
+// Read-only: public market data only, no keys, no orders. Needs Node 18+ and the "ws" package (Ubuntu: nodejs, node-ws).
+const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
+const WebSocket = require('ws');
+
+const VERSION = 1;
+const PORT = +process.env.PORT || 8787;
+const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
+const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
+const WINDOW_MIN = 240, KEEP_MS = 30 * 60000, MAX_ROWS = 1000, MAX_CLIENTS = 50;
+const BASICS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE'];
+const started = Date.now();
+const log = (...a) => console.log(...a);
+
+// ---- Toronto calendar day (same rule as marketDay() in index.html) ----
+const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const parts = t => { const o = {}; for (const x of clock.formatToParts(t)) if (x.type !== 'literal') o[x.type] = +x.value; return o; };
+function midnight(y, m, d) {
+  const target = Date.UTC(y, m - 1, d); let guess = target;
+  for (let i = 0; i < 4; i++) { const q = parts(guess), delta = target - Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute, q.second); if (!delta) break; guess += delta; }
+  return guess;
+}
+let bounds = null;
+function dayBounds(now) {
+  if (bounds && now >= bounds.start && now < bounds.end) return bounds;
+  const q = parts(now); return bounds = { start: midnight(q.year, q.month, q.day), end: midnight(q.year, q.month, q.day + 1) };
+}
+
+// ---- State ----
+const S = { rows: [], buckets: new Map(), seen: new Map(), since: started, day: null, version: 0, count: {} };
+function day(now = Date.now()) {
+  const { start, end } = dayBounds(now);
+  if (S.day?.start !== start) S.day = { start, h: Array.from({ length: Math.round((end - start) / 3600000) }, () => [0, 0]) };
+  return S.day;
+}
+const cents = v => Math.round(v * 100) / 100;
+const flags = x => (x.orderOnly ? 1 : 0) | (x.delayed ? 2 : 0) | (x.estimated ? 4 : 0);
+// The same layout the page already uses for its own saved copy (mlSave / mlRestore).
+function snapshot(now, seenToo) {
+  const first = Math.floor(now / 60000) - WINDOW_MIN + 1, cut = now - KEEP_MS, d = day(now);
+  const b = []; for (const v of S.buckets.values()) if (v.minute >= first) b.push([v.minute, 'all', v.venue, v.side, v.n, cents(v.amount), v.unknown]);
+  const r = []; for (const x of S.rows) { if (x.t > cut) r.push([x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]); if (r.length >= 500) break; }
+  const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
+  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
+}
+let savedVersion = -1;
+function save() {
+  if (savedVersion === S.version) return;
+  try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); savedVersion = S.version; }
+  catch (e) { log('save failed', e.message); }
+}
+function restore() {
+  let d; try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return; }
+  const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
+  if (d.day?.start === today.start) today.h.forEach((h, i) => { for (const k of [0, 1]) if (d.day.h[i]?.[k] > 0) h[k] = d.day.h[i][k]; });
+  for (const [minute, , venue, side, n, amount, unknown] of d.b || []) if (minute >= first) S.buckets.set([minute, venue, side].join('|'), { minute, venue, side, n, amount, unknown });
+  for (const [venue, symbol, base, side, t, price, amount, f] of d.r || []) if (t > now - KEEP_MS) S.rows.push({ venue, symbol, base, side, t, price, amount, orderOnly: !!(f & 1), delayed: !!(f & 2), estimated: !!(f & 4) });
+  for (const [k, t] of d.s || []) S.seen.set(k, t);
+  if (d.since > 0) S.since = Math.min(now, Math.max(now - WINDOW_MIN * 60000, d.since));
+  log(`restored ${S.rows.length} rows, ${S.buckets.size} minute totals`);
+}
+
+// ---- Events ----
+const baseOf = s => String(s || '').toUpperCase().replace(/^(PF|PI)_/, '').replace(/F0:(UST|USD|USDT|USDC)F0$/, '').replace(/[-_]?PERP(?:ETUAL)?$/, '').replace(/[-_]?(USDT|USDC|USD|UST)([-_]?SWAP)?$/, '').replace(/^XBT$/, 'BTC');
+const stable = s => /(USDT|USDC)(-SWAP)?$/.test(String(s));
+const sideOf = v => ['BUY', 'SELL'].includes(String(v).toUpperCase()) ? String(v).toUpperCase() : null;
+const timeOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : Date.parse(v); };
+let queue = [], flushTimer = 0;
+function event(x) {
+  const now = Date.now();
+  if (!x.symbol || !sideOf(x.side) || !Number.isFinite(x.t) || x.t < started - 120000 || x.t < now - 600000 || x.t > now + 120000 || !(x.price > 0)) return;
+  x.base = baseOf(x.base || x.symbol); if (!x.base) return;
+  x.amount = Number.isFinite(x.amount) && x.amount > 0 ? x.amount : null;
+  const key = x.id ? [x.venue, x.symbol, x.side, x.id].join('|') : [x.venue, x.symbol, x.side, x.t, x.price, x.amount, x.qty].join('|');
+  if (S.seen.has(key)) return;
+  S.seen.set(key, x.t); if (S.seen.size > 20000) S.seen.delete(S.seen.keys().next().value);
+  S.rows.unshift(x); if (S.rows.length > MAX_ROWS) S.rows.length = MAX_ROWS;
+  S.version++; const c = S.count[x.venue] || (S.count[x.venue] = { n: 0, last: 0 }); c.n++; c.last = now;
+  if (!x.orderOnly) {
+    const minute = Math.floor(x.t / 60000), k = [minute, x.venue, x.side].join('|');
+    let v = S.buckets.get(k); if (!v) S.buckets.set(k, v = { minute, venue: x.venue, side: x.side, n: 0, amount: 0, unknown: 0 });
+    v.n++; v.amount += x.amount || 0; v.unknown += x.amount === null ? 1 : 0;
+    const d = day(now), h = d.h[Math.floor((x.t - d.start) / 3600000)]; if (h) h[x.side === 'SELL' ? 0 : 1] += x.amount || 0;
+  }
+  queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
+}
+function flush() { flushTimer = 0; const e = queue; queue = []; send(JSON.stringify({ k: 'e', e })); }
+const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
+  if (sideOf(side)) event({ venue, symbol, side: sideOf(side), t: timeOf(t), price: +price, qty: +qty, amount: amount == null ? null : +amount, id: id == null ? '' : String(id), ...extra });
+};
+
+// ---- Venue connections ----
+const links = new Map(), J = JSON.stringify;
+async function getJSON(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'dk-quant' } });
+  if (!r.ok) throw Error('HTTP ' + r.status); return r.json();
+}
+// o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat. Reconnects forever.
+function connect(key, venue, o, attempt = 0) {
+  const old = links.get(key); if (old) drop(old);
+  const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
+  const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: false });
+  let opened = 0;
+  const beat = setInterval(() => {
+    if (ws.readyState !== 1) return;
+    if (Date.now() - rec.last > 75000) { rec.issue = '超过 75 秒没有回应'; ws.terminate(); return; }
+    ws.ping(); if (o.ping) ws.send(o.ping());
+  }, 20000);
+  ws.on('open', () => { opened = rec.last = Date.now(); rec.state = '已连接'; for (const m of o.subs ? o.subs() : []) ws.send(m); });
+  ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
+  ws.on('message', (data, binary) => {
+    if (rec.dead) return; rec.last = Date.now();
+    let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : data); } catch { return; }
+    if (q.error || q.event === 'error' || q.success === false) { rec.issue = String(q.error?.message || q.error || q.msg || q.message || q.ret_msg || '订阅被拒绝').slice(0, 160); return; }
+    try { o.handle(q, ws); } catch (e) { rec.issue = 'parse: ' + e.message; }
+  });
+  ws.on('error', e => { rec.issue = String(e.message).slice(0, 160); });
+  ws.on('close', () => {
+    clearInterval(beat); if (rec.dead) return; rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
+    const next = opened && Date.now() - opened > 60000 ? 0 : attempt + 1;
+    rec.timer = setTimeout(() => { if (rec.dead) return; connect(key, venue, o, next); const n = links.get(key); n.drops = rec.drops; n.issue = rec.issue; }, Math.min(60000, 1000 * 2 ** Math.min(attempt, 6)));
+  });
+}
+function drop(rec) { rec.dead = true; clearTimeout(rec.timer); if (rec.ws && rec.ws.readyState !== 3) rec.ws.terminate(); links.delete(rec.key); }
+
+const forceOrders = venue => q => {
+  for (const d of Array.isArray(q) ? q : [q.data || q]) {
+    const o = d.o; if (!o?.s) continue; const p = +o.ap, z = +o.z;
+    if (p > 0 && z > 0) event({ venue, symbol: o.s, side: o.S, t: +o.T, price: p, qty: z, amount: stable(o.s) && d.st !== 2 ? z * p : null, estimated: false });
+  }
+};
+
+const okx = new Map();
+async function okxSpecs() { for (const a of (await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data || []) if (+a.ctVal > 0) okx.set(a.instId, a); if (!okx.size) throw Error('empty list'); }
+function startOKX() {
+  connect('OKX', 'OKX', {
+    url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping',
+    subs: () => [J({ op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] })],
+    handle(q) {
+      if (q.arg?.channel !== 'liquidation-orders') return;
+      for (const a of q.data || []) {
+        const spec = okx.get(a.instId), base = baseOf(a.instId);
+        for (const d of a.details || []) {
+          const side = d.posSide === 'long' ? 'SELL' : d.posSide === 'short' ? 'BUY' : String(d.side).toUpperCase(), p = +d.bkPx, qty = +d.sz; let amount = null;
+          if (spec && qty > 0) { const m = +spec.ctVal * (+spec.ctMult || 1); if (spec.ctValCcy === base && stable(a.instId)) amount = qty * m * p; else if (['USD', 'USDT', 'USDC'].includes(spec.ctValCcy)) amount = qty * m; }
+          event({ venue: 'OKX', symbol: a.instId, side, t: +d.ts, price: p, qty, amount, estimated: true });
+        }
+      }
+    },
+  });
+}
+
+// Venues without an all-market channel: subscribe to every contract, and again when the hourly list changes.
+const listed = {};
+function resubscribe(venue, names, size, make) {
+  const id = [...names].sort().join(); if (!names.length || listed[venue] === id) return; listed[venue] = id;
+  for (const r of [...links.values()]) if (r.venue === venue) drop(r);
+  for (let i = 0; i < names.length; i += size) { const part = names.slice(i, i + size); setTimeout(() => { if (listed[venue] === id) connect(venue + '-' + i, venue, make(part)); }, (i / size) * 700); }
+}
+const bybitFeed = part => ({
+  url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }),
+  subs: () => { const m = []; for (let j = 0; j < part.length; j += 50) m.push(J({ op: 'subscribe', args: part.slice(j, j + 50).map(s => 'allLiquidation.' + s) })); return m; },
+  handle(q) { if (q.topic?.startsWith('allLiquidation.')) for (const a of q.data || []) if (['Buy', 'Sell'].includes(a.S)) event({ venue: 'Bybit', symbol: a.s, side: a.S === 'Buy' ? 'SELL' : 'BUY', t: +a.T, price: +a.p, qty: +a.v, amount: stable(a.s) ? +a.v * +a.p : null, estimated: true }); },
+});
+async function bybitList() {
+  const names = []; let cursor = '';
+  for (let i = 0; i < 20; i++) {
+    const q = await getJSON('https://api.bybit.com/v5/market/instruments-info?category=linear&status=Trading&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
+    if (q.retCode !== 0) throw Error('retCode ' + q.retCode);
+    for (const a of q.result.list) if (a.contractType === 'LinearPerpetual' && ['USDT', 'USDC'].includes(a.quoteCoin)) names.push(a.symbol);
+    cursor = q.result.nextPageCursor; if (!cursor) break;
+  }
+  resubscribe('Bybit', names, 250, bybitFeed);
+}
+const gate = new Map();
+const gateFeed = part => ({
+  url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', ping: () => J({ time: Math.floor(Date.now() / 1000), channel: 'futures.ping' }),
+  subs: () => [J({ time: Math.floor(Date.now() / 1000), channel: 'futures.public_liquidates', event: 'subscribe', payload: part })],
+  handle(q) {
+    if (q.channel !== 'futures.public_liquidates' || q.event !== 'update') return;
+    for (const a of q.result || []) { const n = +a.size, m = gate.get(a.contract); if (n) event({ venue: 'Gate', symbol: a.contract, side: n < 0 ? 'SELL' : 'BUY', t: +a.time_ms, price: +a.price, qty: Math.abs(n), amount: m ? Math.abs(n) * m * +a.price : null, estimated: true }); }
+  },
+});
+async function gateList() {
+  const names = [];
+  for (const a of await getJSON('https://api.gateio.ws/api/v4/futures/usdt/contracts')) if (!a.in_delisting && +a.quanto_multiplier > 0) { gate.set(a.name, +a.quanto_multiplier); names.push(a.name); }
+  resubscribe('Gate', names, 180, gateFeed);
+}
+
+function startSimple() {
+  connect('Binance', 'Binance', { url: 'wss://fstream.binance.com/market/ws/!forceOrder@arr', handle: forceOrders('Binance') });
+  connect('Aster', 'Aster', { url: 'wss://fstream.asterdex.com/ws/!forceOrder@arr', handle: forceOrders('Aster') });
+  connect('Bitget', 'Bitget', {
+    url: 'wss://ws.bitget.com/v3/ws/public', ping: () => 'ping',
+    subs: () => [J({ op: 'subscribe', args: [{ instType: 'usdt-futures', topic: 'liquidation' }, { instType: 'usdc-futures', topic: 'liquidation' }] })],
+    handle(q) { if (q.arg?.topic === 'liquidation') for (const a of q.data || []) if (['buy', 'sell'].includes(a.side)) event({ venue: 'Bitget', symbol: a.symbol, side: a.side === 'buy' ? 'SELL' : 'BUY', t: +a.ts, price: +a.price, amount: +a.amount, estimated: false }); },
+  });
+  connect('Bitfinex', 'Bitfinex', {
+    url: 'wss://api-pub.bitfinex.com/ws/2', subs: () => [J({ event: 'subscribe', channel: 'status', key: 'liq:global' })],
+    handle(q) {
+      if (!Array.isArray(q) || !Array.isArray(q[1])) return;
+      for (const a of Array.isArray(q[1][0]) ? q[1] : [q[1]]) {
+        if (a[0] !== 'pos' || +a[8] !== 1) continue; const qty = +a[5], p = +a[11]; if (!qty) continue; const s = String(a[4]).replace(/^t/, '');
+        fill('Bitfinex', s, qty > 0 ? 'SELL' : 'BUY', a[2], p, Math.abs(qty), /(USD|UST|USDT|USDC)(F0)?$/.test(s) ? Math.abs(qty) * p : null, [a[1], a[2], qty, a[8]].join('|'), { estimated: true });
+      }
+    },
+  });
+  connect('HTX', 'HTX', {
+    url: 'wss://api.hbdm.com/linear-swap-notification', subs: () => [J({ op: 'sub', topic: 'public.*.liquidation_orders', business_type: 'swap', cid: 'market-liq' })],
+    handle(q, ws) {
+      if (q.op === 'ping') { ws.send(J({ op: 'pong', ts: q.ts })); return; }
+      if (q.op === 'sub' && q['err-code']) throw Error('HTX ' + q['err-code']);
+      if (q.op === 'notify' && q.topic?.endsWith('.liquidation_orders')) for (const a of q.data || []) if (a.offset === 'close') fill('HTX', a.contract_code, a.direction, a.created_at, a.price, a.amount, a.trade_turnover, null, { estimated: true });
+    },
+  });
+}
+
+// Hyperliquid through Ironflow's public stream (about 60 s late without a key).
+let ironId = '';
+async function startIron(attempt = 0) {
+  const rec = { key: 'Hyperliquid', venue: 'Hyperliquid', state: '连接中', last: Date.now(), drops: links.get('Hyperliquid')?.drops || 0, issue: links.get('Hyperliquid')?.issue }; links.set('Hyperliquid', rec);
+  const ctrl = new AbortController(), opened = Date.now(); let wait = 0;
+  const watch = setInterval(() => { if (Date.now() - rec.last > 120000) ctrl.abort(); }, 15000);
+  try {
+    const u = new URL('https://api.ironflow.sh/v1/liquidations/stream'); if (ironId) u.searchParams.set('last_event_id', ironId);
+    const res = await fetch(u, { headers: { Accept: 'text/event-stream' }, signal: ctrl.signal });
+    if (!res.ok) { if ([401, 402, 403, 429].includes(res.status)) wait = 600000; throw Error('HTTP ' + res.status); }
+    rec.state = '已连接'; const dec = new TextDecoder(); let buf = '', ev = '', id = '', data = [];
+    for await (const chunk of res.body) {
+      rec.last = Date.now(); buf += dec.decode(chunk, { stream: true }); if (buf.length > 1e6) throw Error('frame too large');
+      let i; while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+        if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('id:')) id = line.slice(3).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+        else if (!line) {
+          if (ev === 'liquidation' && data.length) try {
+            const a = JSON.parse(data.join('\n')), p = +a.price, z = Math.abs(+a.size);
+            if (a.market && a.market_type !== 'spot' && p > 0 && z > 0) fill('Hyperliquid', a.market, a.side, a.timestamp, p, z, p * z, id || [a.hash, a.address, a.sequence, a.market, a.timestamp, a.side, p, z].join('|'), { base: a.base_market || undefined, delayed: true });
+          } catch { }
+          if (id) ironId = id; ev = ''; id = ''; data = [];
+        }
+      }
+    }
+  } catch (e) { rec.issue = String(e.message).slice(0, 160); }
+  clearInterval(watch); ctrl.abort(); rec.state = '重连中'; rec.drops++;
+  const next = Date.now() - opened > 60000 ? 0 : attempt + 1;
+  setTimeout(() => startIron(next), wait || Math.min(60000, 3000 * 2 ** Math.min(attempt, 5)));
+}
+
+// Paradex has no liquidation channel: read recent trades of the main markets in turn.
+async function startParadex() {
+  const rec = { key: 'Paradex', venue: 'Paradex', state: '连接中', last: Date.now() }; links.set('Paradex', rec);
+  let ids = []; const since = new Map();
+  for (let i = 0; ; i++) {
+    try {
+      if (!ids.length) { ids = ((await getJSON('https://api.prod.paradex.trade/v1/markets')).results || []).map(a => a.symbol).filter(s => String(s).endsWith('-USD-PERP') && BASICS.includes(baseOf(s))); if (!ids.length) throw Error('no markets'); }
+      const s = ids[i % ids.length], start = since.get(s) || Date.now() - 60000, end = Date.now(); let cursor = '';
+      for (let j = 0; j < 3; j++) {
+        const q = cursor ? { cursor } : { market: s, start_at: String(Math.max(start, end - 300000)), end_at: String(end), page_size: '1000' };
+        const a = await getJSON('https://api.prod.paradex.trade/v1/trades?' + new URLSearchParams(q));
+        for (const t of a.results || []) if (t.trade_type === 'LIQUIDATION') fill('Paradex', t.market, t.side, t.created_at, t.price, t.size, +t.price * +t.size, t.id, { delayed: true });
+        cursor = a.next; if (!cursor) break;
+      }
+      since.set(s, end - 1000); rec.state = '已连接'; rec.last = Date.now();
+    } catch (e) { rec.state = '重连中'; rec.issue = String(e.message).slice(0, 160); await new Promise(r => setTimeout(r, 15000)); }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+}
+
+// Contract lists: hourly; retried every 30 s after a failure. Until a first list arrives, only the main coins.
+async function keepList(venue, load, basics) {
+  for (let fails = 0; ;) {
+    let wait = 3600000;
+    try { await load(); fails = 0; } catch (e) { wait = 30000; log(venue, 'list failed:', e.message); if (++fails === 2 && basics && !listed[venue]) basics(); }
+    await new Promise(r => setTimeout(r, wait));
+  }
+}
+
+// ---- Page side ----
+function status() {
+  const now = Date.now(), venues = {};
+  for (const r of links.values()) {
+    const v = venues[r.venue] || (venues[r.venue] = { up: 0, links: 0, events: S.count[r.venue]?.n || 0, lastEventSec: S.count[r.venue] ? Math.round((now - S.count[r.venue].last) / 1000) : null, drops: 0 });
+    v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
+  }
+  const m = process.memoryUsage(), d = day(now);
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues };
+}
+const server = http.createServer((req, res) => {
+  if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(status(), null, 1));
+});
+const wss = new WebSocket.Server({
+  server, path: '/liq', maxPayload: 1024, perMessageDeflate: { threshold: 4096 },
+  verifyClient: ({ origin }) => (!origin || ORIGINS.includes(origin)) && wss.clients.size < MAX_CLIENTS,
+});
+wss.on('connection', ws => {
+  ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
+  if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
+  ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
+});
+function send(text) { for (const c of wss.clients) if (c.ready && c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } }
+setInterval(() => send(JSON.stringify({ k: 'h', t: Date.now() })), 10000);
+setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); } }, 30000);
+
+setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
+setInterval(save, 10000);
+function stop() { save(); process.exit(0); }
+process.on('SIGTERM', stop); process.on('SIGINT', stop);
+process.on('unhandledRejection', e => log('unhandled', e));
+// update.sh replaces this file after a syntax check; systemd then starts the new version.
+const mtime = fs.statSync(__filename).mtimeMs;
+setInterval(() => { try { if (fs.statSync(__filename).mtimeMs !== mtime) { log('new version, restarting'); stop(); } } catch { } }, 5000);
+
+restore(); day();
+server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
+startSimple(); startOKX(); startIron(); startParadex();
+keepList('OKX', okxSpecs);
+keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
+keepList('Gate', gateList, () => resubscribe('Gate', BASICS.map(b => b + '_USDT'), 180, gateFeed));
