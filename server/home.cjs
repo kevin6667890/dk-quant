@@ -21,7 +21,7 @@ module.exports = function createHome(api) {
       url: `${BWS}/market/stream?streams=${l}@aggTrade/${l}@ticker`, stale: 60000,
       handle: x => {
         const q = x.data || x; if (q.s !== s) return;
-        if (q.e === 'aggTrade') { const f = [+q.p, q.T, q.a, q.l]; if (!(f[0] > 0)) return; if (!c.hi || f[0] > c.hi[0]) c.hi = f; if (!c.lo || f[0] < c.lo[0]) c.lo = f; c.last = c.lastAll = f; }
+        if (q.e === 'aggTrade') { const f = [+q.p, q.T, q.a, q.l]; if (!(f[0] > 0)) return; api.onTrade?.(s, f[0]); if (!c.hi || f[0] > c.hi[0]) c.hi = f; if (!c.lo || f[0] < c.lo[0]) c.lo = f; c.last = c.lastAll = f; }
         else if (q.e === '24hrTicker') { c.tick = [+q.c, q.E]; c.tickNew = true; }
       },
     });
@@ -58,10 +58,10 @@ module.exports = function createHome(api) {
     return c;
   }
   setInterval(() => {
-    const now = Date.now(), all = [...api.clients()];
-    for (const [s, c] of coins) if (all.some(w => w.homeSyms?.includes(s))) c.usedAt = now; else if (now - c.usedAt > WARM_MS) { const r = links.get(c.key); if (r) drop(r); coins.delete(s); }
+    const now = Date.now(), all = [...api.clients()], held = api.held?.() || new Set(); for (const s of held) coin(s); // coins the phones are waiting for
+    for (const [s, c] of coins) if (held.has(s) || all.some(w => w.homeSyms?.includes(s))) c.usedAt = now; else if (now - c.usedAt > WARM_MS) { const r = links.get(c.key); if (r) drop(r); coins.delete(s); }
     for (const [k, c] of candles) if (all.some(w => w.homeCandles?.includes(k))) c.usedAt = now; else if (now - c.usedAt > WARM_MS) { const r = links.get(c.key); if (r) drop(r); candles.delete(k); }
-  }, 30000);
+  }, 5000);
   function watch(ws, syms, list) {
     ws.homeSyms = [...new Set((Array.isArray(syms) ? syms : []).filter(isSym))].slice(0, 30); ws.homeKey = J(ws.homeSyms);
     const old = ws.homeCandles || []; ws.homeCandles = [];

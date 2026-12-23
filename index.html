@@ -9,9 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="DK Quant">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V62 · 全球行情终端</title>
+<title>V63 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -382,6 +384,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 @keyframes dkSpin{to{transform:rotate(360deg)}}
 #reload{position:relative}
 #reload.has-update::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#f0485a;box-shadow:0 0 0 2px #000}
+/* V63: phone notifications (settings) */
+.push-row{display:flex;align-items:center;gap:8px;min-height:44px;border-bottom:1px solid #2c2c2c;font-size:14px}
+.push-row>span:first-of-type{flex:1;min-width:0;line-height:1.35}.push-row small{display:block;color:#999;font-size:11.5px}
+.push-row input[type=number],.push-row select{width:76px;min-height:36px;background:#2c2c2c;color:#fff;border:1px solid #5d5d5d;border-radius:6px;padding:4px 8px;font-size:16px}
+.push-row input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--accent);flex:none}
+.push-row .pu{color:#999;font-size:12px;width:28px;flex:none;white-space:nowrap}
+.push-row.lv input{width:110px}.push-row.lv select{width:auto;flex:1}
+.push-msg{font-size:13px;line-height:1.6;color:#ccc;margin:8px 0}
 .diag-h{margin:16px 0 6px;font-size:15px}
 .diag-box{font-size:12px;line-height:1.6;color:#bbb;background:#0d0d0d;border:1px solid #2a2a2a;border-radius:6px;padding:8px 10px;max-height:220px;overflow:auto;white-space:pre-wrap;font-variant-numeric:tabular-nums}
 .diag-actions{display:flex;gap:8px;margin-top:8px}
@@ -619,7 +629,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值</span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
@@ -2266,6 +2276,7 @@ function mlServer(){
    if(SV.ready&&SV.bad>=2)mlDirect();else if(SV.ready&&SV.bad<=-3&&ML.direct)mlDirectStop();
   }
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
+  else if(q.k==='p')window.dkPush?.(q);
   else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r')homeMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
  };
@@ -2680,6 +2691,75 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   else setTimeout(()=>{restoring=false;const ok=st.p.filter(x=>map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i));if(!ok.length||livePanels.length)return;
    try{if(!chartLayout.p.some(slotOK)){chartLayout.p=[ok[0],ok[1]||null];chartLayout.sel=st.sel===1&&ok[1]?1:0;chartLayout.dual=!!ok[1];}openChartLayout();}catch(e){console.warn(e)}saveLive();},700);
  }else restoring=false;
+})();
+</script>
+<script>
+/* V63: phone notifications. The server watches prices and liquidations and sends them through the phone's own push
+   service, so nothing has to stay open. The rules belong to this device and are kept on the server (server/push.cjs). */
+(()=>{
+ const box=$('push-box'),can='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,KEY='dk_push';
+ const phone=/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1,b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+ const DEF={move:1,main:2,other:3,one:1,oneM:1,burst:1,burstM:20,quiet:0,from:1,to:9,levels:[]};
+ let sub=null,set=null,serverKey='',busy=false,note='',saveTimer=0,asked=0;
+ const saved=()=>{try{return JSON.parse(safeStorage.get(KEY)||'null')}catch{return null}};
+ const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(JSON.stringify({op:'push',ep:sub?.endpoint||'',...o}));return true;}catch{return false;}};
+ const coins=()=>assets.filter(a=>a.type==='perp');
+ function send(){if(!sub||!set)return;safeStorage.set(KEY,JSON.stringify(set));const j=sub.toJSON().keys;post({a:'set',p:j.p256dh,au:j.auth,set:{...set,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,syms:coins().map(a=>a.binance)}});}
+ const later=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(send,500);};
+ window.dkPush=q=>{
+  clearTimeout(asked);serverKey=q.key;busy=false;
+  if(q.err)note=q.err;else if(q.test===true)note='已发出，几秒内会弹出来';else if(q.test===false)note='没发出去：'+q.why;
+  if(q.on){set={...DEF,...q.set};safeStorage.set(KEY,JSON.stringify(set));}
+  else if(sub&&!q.err&&saved()){set={...DEF,...saved()};send();return;} // the server has lost this phone: register it again
+  render();
+ };
+ async function on(){
+  if(busy)return;busy=true;note='';render();
+  try{
+   if(await Notification.requestPermission()!=='granted'){note='通知没有被允许。到手机的“设置 → 通知 → DK Quant”里打开，再回来点一次';busy=false;return render();}
+   if(!serverKey){post({a:'key'});for(let i=0;i<40&&!serverKey;i++)await new Promise(r=>setTimeout(r,100));busy=true;}
+   if(!serverKey)throw Error('服务器没有回应，稍后再试');
+   const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+   const old=await reg.pushManager.getSubscription(),bin=Uint8Array.from(atob(serverKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+   if(old&&b64(old.options.applicationServerKey||new ArrayBuffer(0))!==serverKey)await old.unsubscribe();
+   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bin});
+   set={...DEF,...(saved()||{})};asked=setTimeout(()=>{busy=false;note='服务器没有回应，稍后再试';render();},6000);send();setTimeout(()=>post({a:'test'}),1200);
+  }catch(e){busy=false;note='没有开成：'+(e.message||e);render();}
+ }
+ async function off(){post({a:'off'});safeStorage.set(KEY,'null');try{await sub?.unsubscribe();}catch{}sub=set=null;note='已关闭';render();}
+ const row=(k,name,small,n)=>`<label class="push-row"><input type="checkbox" data-p="${k}"${set[k]?' checked':''}><span>${name}<small>${small}</small></span>${n?`<input type="number" inputmode="decimal" step="10" min="0" data-p="${n}" data-wan value="${+(set[n]*100).toFixed(2)}"><span class="pu">万$</span>`:''}</label>`;
+ const hour=k=>`<select data-p="${k}">${Array.from({length:24},(_,h)=>`<option value="${h}"${set[k]===h?' selected':''}>${h} 点</option>`).join('')}</select>`;
+ function render(){
+  const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
+  if(!can){box.innerHTML=`<p class="push-msg">${phone?'要先装到主屏幕：用 Safari 打开这个网页 → 分享 → 添加到主屏幕，再从桌面图标打开，回到这里开启。':'这个浏览器不支持推送，请在手机上开启。'}</p>`;return;}
+  if(!sub||!set){box.innerHTML=`<p class="push-msg">异动、大额爆仓和到价会直接推到这台设备，网页关着也能收到。</p><button type="button" class="action primary" data-on${busy?' disabled':''}>${busy?'正在开启…':'在这台设备上开启'}</button>${msg}`;box.querySelector('[data-on]').onclick=on;return;}
+  const m=set.main,o=set.other;
+  box.innerHTML=`<label class="push-row"><input type="checkbox" data-p="move"${set.move?' checked':''}><span>BTC / ETH 异动<small>5 分钟内涨跌</small></span><input type="number" inputmode="decimal" step="0.1" min="0" data-p="main" value="${m}"><span class="pu">%</span></label>
+<div class="push-row"><span style="padding-left:30px">其他币异动<small>黄金按它的三分之一，智谱、闪迪按三分之四</small></span><input type="number" inputmode="decimal" step="0.1" min="0" data-p="other" value="${o}"><span class="pu">%</span></div>`
+   +row('one','大额爆仓','单笔达到','oneM')+row('burst','连环爆仓','5 分钟全市场合计达到','burstM')
+   +`<div class="push-row"><input type="checkbox" data-p="quiet"${set.quiet?' checked':''} aria-label="免打扰"><span>免打扰<small>到价提醒照常推</small></span>${hour('from')}<span class="pu" style="width:auto">到</span>${hour('to')}</div>`
+   +`<p class="push-msg"><b>到价提醒</b>（响一次就自动删掉）</p>`+set.levels.map((l,i)=>`<div class="push-row"><span>${esc(l.s.replace(/USDT$/,''))} ${l.up?'涨到':'跌到'} ${l.p.toLocaleString('en-US',{maximumFractionDigits:8})}</span><button type="button" class="action" data-del="${i}">删除</button></div>`).join('')
+   +`<div class="push-row lv"><select data-lv-s aria-label="币种">${coins().map(a=>`<option value="${esc(a.binance)}">${esc(a.binance.replace(/USDT$/,''))}</option>`).join('')}</select><input type="number" inputmode="decimal" min="0" step="any" placeholder="价位" data-lv-p aria-label="价位"><button type="button" class="action" data-add>添加</button></div>`
+   +`<div class="diag-actions"><button type="button" class="action" data-test>发一条试试</button><button type="button" class="action" data-off>关闭推送</button></div>${msg}`;
+  for(const el of box.querySelectorAll('[data-p]'))el.onchange=()=>{const k=el.dataset.p;if(el.type==='checkbox')set[k]=el.checked?1:0;else{const v=Number(el.value);const x=el.hasAttribute('data-wan')?100:1;if(!(v>0)&&el.type==='number'){el.value=set[k]*x;return;}set[k]=v/x;}note='';later();};
+  const pick=box.querySelector('[data-lv-s]');if(coins().some(a=>a.binance==='BTCUSDT'))pick.value='BTCUSDT';
+  box.querySelector('[data-add]').onclick=()=>{const s=pick.value,p=Number(box.querySelector('[data-lv-p]').value),now=state[PERP_SYMBOLS[s]]?.price;
+   if(!(p>0))return;if(!(now>0)){note='现价还没到，稍等几秒再添加';return render();}
+   if(set.levels.length>=20||set.levels.some(l=>l.s===s&&l.p===p))return;set.levels.push({s,p,up:p>now});note='';send();render();};
+  for(const b of box.querySelectorAll('[data-del]'))b.onclick=()=>{set.levels.splice(+b.dataset.del,1);send();render();};
+  box.querySelector('[data-test]').onclick=()=>{note='正在发…';render();post({a:'test'});};box.querySelector('[data-off]').onclick=off;
+ }
+ async function open(){
+  if(can&&Notification.permission==='granted')try{sub=await(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()||null;}catch{}
+  if(sub)set=set||{...DEF,...(saved()||{})};render();if(can&&homeLinked())post({a:'key'});
+ }
+ $('settings-open').addEventListener('click',()=>{note='';open();});
+ // Once after opening: if this device has notifications on, make sure the server still knows it.
+ if(can&&saved())setTimeout(open,5000);
+ // A tapped notification opens that coin's chart.
+ const show=c=>{const a=assets.find(a=>a.binance===c);if(a&&!livePanels.some(p=>p.id===a.id)){$('settings').classList.remove('visible');openTileChart(a.id);}};
+ if(can)navigator.serviceWorker.addEventListener('message',e=>{if(typeof e.data?.open==='string'&&e.data.open)show(e.data.open);});
+ const h=/[#&]c=([A-Z0-9]+USDT)/.exec(location.hash);if(h){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>show(h[1]),700);}
 })();
 </script>
 </body>
