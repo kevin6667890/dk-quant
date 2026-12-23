@@ -1,12 +1,12 @@
 'use strict';
 // DK Quant liquidation collector. Listens to every venue's public feed around the clock, keeps the last 4 h by minute,
 // today's hourly totals (Toronto day) and the last 30 min of events, and streams them to the page over one WebSocket.
-// The order book and trade tape for open charts are in flow.cjs and use the same connection to the page.
+// The order book and trade tape for open charts are in flow.cjs, home quotes and candles in home.cjs; both use the same connection to the page.
 // Read-only: public market data only, no keys, no orders. Needs Node 18+ and the "ws" package (Ubuntu: nodejs, node-ws).
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 6;
+const VERSION = 7;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -208,6 +208,8 @@ function htx(a) {
 
 const flow = require('./flow.cjs')({ connect, drop, links, okx, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 
+const home = require('./home.cjs')({ connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
+
 function startSimple() {
   connect('Binance', 'Binance', { url: 'wss://fstream.binance.com/market/ws/!forceOrder@arr', handle: forceOrders('Binance') });
   connect('Aster', 'Aster', { url: 'wss://fstream.asterdex.com/ws/!forceOrder@arr', handle: forceOrders('Aster') });
@@ -334,25 +336,27 @@ async function keepList(venue, load, basics) {
 function status() {
   const now = Date.now(), venues = {};
   for (const r of links.values()) {
-    if (r.key.startsWith('f:')) continue;
+    if (/^[fqk]:/.test(r.key)) continue;
     const v = venues[r.venue] || (venues[r.venue] = { up: 0, links: 0, events: S.count[r.venue]?.n || 0, lastEventSec: S.count[r.venue] ? Math.round((now - S.count[r.venue].last) / 1000) : null, drops: 0 });
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status() };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status() };
 }
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(status(), null, 1));
+  const key = new URL(req.url, 'http://x').searchParams.get('pages'), out = key == null ? status() : home.pages(key);
+  if (!out) { res.writeHead(403); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out, null, 1));
 });
 const wss = new WebSocket.Server({
-  server, path: '/liq', maxPayload: 1024, perMessageDeflate: { threshold: 4096 },
+  server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 4096 },
   verifyClient: ({ origin }) => (!origin || ORIGINS.includes(origin)) && wss.clients.size < MAX_CLIENTS,
 });
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
-  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (q?.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
-  ws.on('close', () => flow.watch(ws, null));
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q || home.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
+  ws.on('close', () => { flow.watch(ws, null); home.closed(ws); });
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
 });
@@ -368,11 +372,11 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop() { save(); process.exit(0); }
+function stop() { save(); home.save(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
 restore(); day();
