@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 11;
+const VERSION = 12;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
