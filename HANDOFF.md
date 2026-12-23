@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-23 上午，V72）
+# DK Quant 交接（2026-12-23 上午，V73）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -92,7 +92,7 @@
 
 从旧工作环境拷来的，路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
-- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰
+- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰 · `v73.py` 成本小点和汇率
 - `safe.py` 新旧两版逐元素对比，确认 iPad 和电脑没变 · `leak.py` 测内存增长
 - `soaksrv2.py` 假交易所 · `px.cjs` 本地转接真服务器 · `fc.cjs` 看服务器推送的数据 · `mrest.cjs` 假币安历史接口
 - 测 iPad 要开触屏模式（`has_touch`、`is_mobile`），不然有些样式测不到。
