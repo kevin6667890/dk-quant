@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 3;
+const VERSION = 4;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -324,7 +324,13 @@ wss.on('connection', ws => {
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
 });
 function send(text) { for (const c of wss.clients) if (c.ready && c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } }
-setInterval(() => send(JSON.stringify({ k: 'h', t: Date.now() })), 10000);
+// bad: one of the three biggest venues has been down for 20 s, so pages should also listen by themselves.
+const downSince = {};
+setInterval(() => {
+  const now = Date.now(); let bad = false;
+  for (const v of ['Binance', 'Bybit', 'OKX']) { const l = [...links.values()].filter(r => r.venue === v); if (l.some(r => r.state === '已连接')) delete downSince[v]; else if (now - (downSince[v] ||= now) >= 20000) bad = true; }
+  send(JSON.stringify({ k: 'h', t: now, ...(bad ? { bad } : {}) }));
+}, 10000);
 setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); } }, 30000);
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
