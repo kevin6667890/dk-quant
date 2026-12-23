@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V55 · 全球行情终端</title>
+<title>V56 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -342,7 +342,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-taperow span:first-child{font-size:.94em}
 .lc-bookrow span{white-space:nowrap}
 
-.lc-side{grid-template-rows:auto auto minmax(126px,1fr);container-type:inline-size;font-size:16px}
+.lc-side{grid-template-rows:auto minmax(126px,1fr);container-type:inline-size;font-size:16px}
 .lc-side>section{padding:7px 9px;background:#090909;border-color:#272727}
 .lc-side h4{font-size:16px;color:#eee}
 .lc-note,.lc-tapehead,.lc-interval,.lc-info{font-size:14px}
@@ -361,7 +361,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-summary .lc-info{font-size:13px;line-height:1.4}
 .lc-main{container-type:inline-size}
 @container(max-width:625px){.lc-quotehead{grid-template-columns:1fr auto;gap:2px}.lc-summary{grid-row:2;grid-column:1/-1}.lc-price{font-size:36px}}
-.lc-flow span{line-height:1.1;flex:none}
 @media(max-width:760px){.lc-side{width:100%;min-width:0!important;flex:none!important}}
 [data-spread]{display:none!important}
 .lc-side [data-asks]{border-bottom:1px solid #333;padding-bottom:3px;margin-bottom:3px}
@@ -375,11 +374,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-taperow .lc-tapesrc{font-size:.72em;font-weight:600;color:#90949b;align-self:center;text-align:left;overflow:hidden}
 .lc-side .lc-taperow .lc-tapetime{font-size:.94em;color:#a9a9a9;text-align:left}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
-.lc-side>section.lc-flow{padding:5px 9px}
-.lc-flow .ratio28{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:6px 13px;align-items:center;row-gap:4px;height:23px;font:bold 12px Arial;color:var(--up)}
-.ratio28 i{grid-column:1/-1;position:relative;overflow:hidden;height:6px;background:var(--down);border-radius:2px}
-.ratio28 em{display:block;height:100%;background:var(--up);border-right:3px solid #090909;transform:translateX(-50%) skewX(-20deg)}
-.ratio28 span:last-child{text-align:right;color:var(--down)}
 
 /* V40: reload button, diagnostics, toast */
 #reload.spin{animation:dkSpin .8s linear infinite}
@@ -549,6 +543,13 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookscroll{--book-row-h:clamp(34px,12cqw,44px)}
 .lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,15px);font-weight:600;line-height:1.2;margin-bottom:4px}
 .lc-bookratio span:first-child{color:var(--up)}.lc-bookratio span:last-child{color:var(--down)}
+.lc-bookratio{align-items:center}.lc-bookpanel{position:relative}
+.lc-bookpanel .lc-bookscroll{margin-top:-4px;padding-top:5px}
+.lc-bookstep{position:relative;flex:none;margin:-4px 0;padding:1px 9px;border:1px solid #3a3a3a;border-radius:6px;background:#141414;color:#d9d9d9;font:inherit;font-variant-numeric:tabular-nums;line-height:1.35;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lc-bookstep::before{content:"";position:absolute;inset:-9px -14px}.lc-bookstep::after{content:"";display:inline-block;margin-left:5px;border:4px solid transparent;border-top-color:#8f8f8f;transform:translateY(2px)}.lc-bookstep[aria-expanded=true]{border-color:#7b6031;color:#f4c465}
+.lc-stepmenu{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:112px;padding:4px;border:1px solid #3d3d3d;border-radius:9px;background:#171717;box-shadow:0 10px 28px #000c}.lc-stepmenu button{display:block;width:100%;height:42px;border:0;border-radius:6px;background:none;color:#dcdcdc;font:600 16px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.lc-stepmenu button[aria-checked=true]{background:#2a2110;color:#f4c465}
+.lc-bookpanel .lc-bookrow{transition:opacity .2s}.lc-bookpanel .lc-bookrow.far{opacity:.48}.lc-bookpanel .lc-bookrow.far::after{display:none}
+.lc-bookgrip{position:relative;flex:none;height:9px;margin:1px 0 -5px;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}.lc-bookgrip::before{content:"";position:absolute;inset:-9px 0 -12px;z-index:3}.lc-bookgrip::after{content:"";position:absolute;left:50%;top:3px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:#4b4b4b}.lc-bookgrip.on::after{background:#f4c465}
 .lc-bookratio-track{position:relative;height:5px;border-radius:3px;background:var(--down);overflow:hidden;margin-bottom:8px}
 .lc-bookratio-track i{display:block;width:100%;height:100%;transform:scaleX(.5);transform-origin:left;background:var(--up);transition:transform .14s linear}
 .lc-bookpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -556,7 +557,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookhalf:last-child{--book-side:var(--down)}
 .lc-bookhead{display:flex;align-items:center;justify-content:space-between;gap:2px;color:var(--book-side);font-size:clamp(11px,4.1cqw,14px);line-height:1.3;white-space:nowrap;padding:0 1px 4px;font-weight:600}
 .lc-bookhead small{font-size:clamp(9px,3.4cqw,12px);font-weight:400;color:#9a9a9a}
-.lc-bookpanel [data-bids],.lc-bookpanel [data-asks]{position:relative;display:grid;grid-template-rows:repeat(5,var(--book-row-h));margin:0;padding:0;border:0;color:var(--book-side);font-size:clamp(12px,4.8cqw,18px)}
+.lc-bookpanel [data-bids],.lc-bookpanel [data-asks]{position:relative;display:grid;grid-template-rows:none;grid-auto-rows:var(--book-row-h);height:calc(var(--book-rows,7) * var(--book-row-h));margin:0;padding:0;border:0;color:var(--book-side);font-size:clamp(12px,4.8cqw,18px)}
 .lc-bookpanel .lc-bookrow{height:var(--book-row-h);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;align-content:center;row-gap:1px;column-gap:3px;padding:1px;line-height:1.1;overflow:hidden;color:var(--book-side)}
 .lc-bookpanel .lc-bookrow span{position:relative;z-index:1;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
 .lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
@@ -1458,13 +1459,13 @@ function startMultiVenue(c){
  const sym=c.sym,base=sym.replace(/USDT$/,''),okInst=base+'-USDT-SWAP';
  if(!/^[A-Z0-9]+USDT$/.test(sym))return;
  const run=c.directRun,alive=()=>liveChart===c&&c.directRun===run;
- c.multiBooks=new Map();c.extraInbox=[];c.multiTradeStart=new Map();c.multiTradeOffline=new Set();c.multiFlowGap=0;
+ c.multiBooks=new Map();c.extraInbox=[];c.multiTradeStart=new Map();c.multiTradeOffline=new Set();
  const cleaners=c.extraCleanup,ac=new AbortController();cleaners.push(()=>ac.abort());
  function link(key,url,args,ping,handler,tradeVenue){
   let ws,timer,watch,retry,stopped=false,attempt=0,last=0,opened=0;
   const isCurrent=s=>alive()&&!stopped&&s===ws;
   function clear(){clearInterval(timer);clearInterval(watch);clearTimeout(retry);}
-  function lost(){c.multiBooks.delete(key);if(tradeVenue&&c.multiTradeStart.has(tradeVenue)){c.multiFlowGap=Date.now();c.multiTradeOffline.add(tradeVenue);}}
+  function lost(){c.multiBooks.delete(key);if(tradeVenue&&c.multiTradeStart.has(tradeVenue))c.multiTradeOffline.add(tradeVenue);}
   function connect(){
    if(!alive()||stopped)return;last=Date.now();
    try{ws=new WebSocket(url)}catch{retry=setTimeout(connect,10000);return}
@@ -1491,8 +1492,7 @@ function startMultiVenue(c){
   if(m.has(id))return false;m.set(id,t);if(m.size>8192)m.delete(m.keys().next().value);
   if(!c.multiTradeStart.has(src))c.multiTradeStart.set(src,Math.max(t,opened));c.multiTradeOffline.delete(src);
   const x={p,v,t,buy:side==='buy',src};
-  // Count every valid extra fill once, even when the visual tape is saturated.
-  c.flowAdd(x);tapeCount(c,Date.now(),1,src,t);c.extraInbox.push(x);if(c.extraInbox.length>6000)c.extraInbox.splice(0,c.extraInbox.length-5000);
+  tapeCount(c,Date.now(),1,src,t);c.extraInbox.push(x);if(c.extraInbox.length>6000)c.extraInbox.splice(0,c.extraInbox.length-5000);
   return true;
  }
  function book(key,m,snapshot,b,a,seq,prev,factor,close){
@@ -1554,100 +1554,63 @@ function mergedVenueBook(c,now){
  return c.multiBookResult={b:rows('b'),a:rows('a'),bestBid,bestAsk,at:now,backup:valid.every(x=>x[1].backup)};
 }
 
-function initFlow21(c){
- const ratio=c.host.querySelector('.ratio28'),meter=ratio.querySelector('em'),pct=ratio.querySelectorAll('span');
- let previous=-2;
- function split(value){
- const p=value==null?-1:Math.max(0,Math.min(10000,Math.round(value)));if(previous===p)return;previous=p;
- meter.style.transform='translateX('+((p<0?5000:p)/100-100)+'%) skewX(-20deg)';
- ratio.firstChild.style.visibility=p<0?'hidden':'visible';
- pct[0].textContent=p<0?'—':(p/100).toFixed(2)+'%';pct[1].textContent=p<0?'—':((10000-p)/100).toFixed(2)+'%';
- }
- split(null);
- let current=null,goal=null,raf=0,at=0;
- c.extraCleanup.push(()=>cancelAnimationFrame(raf));
- function frame(t){
-  raf=0;if(liveChart!==c||goal==null||document.hidden)return;
-  if(t-at>=32){const f=1-Math.exp(-(t-at)/55);at=t;
-   current=Math.abs(goal-current)<1?goal:current+(goal-current)*f;split(current)}
-  if(current!==goal)raf=requestAnimationFrame(frame)
- }
- const buckets=new Map(),extraBuckets=new Map();let last=0,broken=0,cutoff=0,loaded=false;
- const minute=60000;
- async function backfill(){
-  const run=c.directRun;if(liveChart!==c||!c.direct)return;
-  try{
-   const began=Date.now(),rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval=1m&limit=62',5000);
-   if(liveChart!==c||c.directRun!==run||!Array.isArray(rows)||!rows.length)return;
-   const stamp=began-(c.clockSkews?.length?Math.min(...c.clockSkews):0);
-   for(const k of rows){
-    const key=Math.floor(+k[0]/minute),buy=+k[10],total=+k[7];
-    if(!Number.isFinite(total)||!(buy>=0&&buy<=total))continue;
-    if((key+1)*minute<=stamp||(!loaded&&key===Math.floor(stamp/minute))){
-      buckets.set(key,[buy,total-buy]);
-      if((key+1)*minute>stamp)cutoff=stamp;
-    }
-   }
-   loaded=true;
-  }catch{}
-  finally{if(liveChart===c&&c.directRun===run)c.backfillTimer=setTimeout(backfill,loaded?60000:10000)}
- }
- c.startBackfill=()=>{buckets.clear();extraBuckets.clear();last=broken=cutoff=0;loaded=false;backfill();c.extraCleanup.push(()=>clearTimeout(c.backfillTimer));};
-
- c.flowAdd=x=>{
-  if(x.gap){broken=x.t;return}
-  if(x.src){const key=Math.floor(x.t/minute),b=extraBuckets.get(key)||[0,0];b[x.buy?0:1]+=x.p*x.v;extraBuckets.set(key,b);return;}
-  last=Math.max(last,x.t);if(x.t<=cutoff)return;
-  const key=Math.floor(x.t/minute),b=buckets.get(key)||[0,0];b[x.buy?0:1]+=x.p*x.v;buckets.set(key,b);
- };
- c.trimFlow=now=>{const cut=Math.floor(now/minute)-62;for(const m of [buckets,extraBuckets])for(const k of m.keys())if(k<cut)m.delete(k)};
- c.paintFlow=()=>{
-  const now=Date.now();
-  if(!c.direct){
-   goal=c.srvBook&&now-c.srvBook.at<=6000&&c.srvBook.ratio>=0?c.srvBook.ratio:null;
-   const label=c.srvBook?.partial?'历史不足':'';if(ratio.title!==label)ratio.title=label;
-   if(current===null||goal===null||reducedMotion.matches){if(current!==goal){current=goal;split(current)}return}
-   if(!raf&&goal!==current){at=performance.now()-32;raf=requestAnimationFrame(frame)}
-   return;
-  }
-  if(!c.pollOK||now-c.pollOK>3500||(!loaded&&!last)){if(current!==null){current=goal=null;split(null)}return}
-  const end=Math.max(last,Math.min(now-c.tapeLag,(c.tapeQueue[0]?.t??Infinity),c.pollThrough??last));
-  const begin=end-3600000;let buy=0,sell=0,oldest=Infinity;
-  for(const [k,b] of buckets){
-    const t=k*minute;if(t+minute<=begin){buckets.delete(k);continue}
-    if(t>end)continue;
-    oldest=Math.min(oldest,t);const weight=Math.min(1,(t+minute-begin)/minute);
-    buy+=b[0]*weight;sell+=b[1]*weight;
-  }
-  for(const [k,b] of extraBuckets){const t=k*minute;if(t+minute<=begin){extraBuckets.delete(k);continue}if(t>end)continue;const weight=Math.min(1,(t+minute-begin)/minute);buy+=b[0]*weight;sell+=b[1]*weight;}
-  const incomplete=[...(c.multiTradeStart?.values()||[])].some(t=>t>begin);
-  const label=broken>begin||(c.multiFlowGap||0)>begin||c.multiTradeOffline?.size?'缺笔':!loaded||oldest>begin||incomplete?'历史不足':'';
-  if(ratio.title!==label)ratio.title=label;
-  goal=buy+sell>0?Math.round(10000*buy/(buy+sell)):null;
-  if(current===null||goal===null||reducedMotion.matches){current=goal;split(current);return}
-  if(!raf&&goal!==current){at=performance.now()-32;raf=requestAnimationFrame(frame)}
- }
-}
 
 function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
- const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div></section><section class="lc-flow"><div class="ratio28"><i><em></em></i><span>—</span><span>—</span></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
+ const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><button type="button" class="lc-bookstep" data-book-step aria-haspopup="menu" aria-expanded="false" aria-label="每档价格宽度">—</button><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div><div class="lc-bookgrip" data-book-grip aria-label="拖动调整档数"></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
- c.extraCleanup=[];c.multiBooks=new Map();c.extraInbox=[];c.direct=false;c.directRun=0;c.directStops=[];c.srvBook=null;c.srvMiss=0;
- initFlow21(c);startTape(c);c.extraCleanup.push(()=>flowDirectStop(c));flowAsk();
+ c.extraCleanup=[];bookControls(c,side);c.multiBooks=new Map();c.extraInbox=[];c.direct=false;c.directRun=0;c.directStops=[];c.srvBook=null;c.srvMiss=0;
+ startTape(c);c.extraCleanup.push(()=>flowDirectStop(c));flowAsk();
  // The server failed within the last two minutes: don't wait for it, start with the venues (it takes over once steady).
  if(SV.trouble&&Date.now()-SV.trouble<120000)flowDirect(c);
- c.panelTimer=setInterval(()=>{if(liveChart!==c||document.hidden)return;if(!c.direct&&++c.srvMiss>(c.srvBook?40:20)){SV.trouble=Date.now();flowDirect(c);}c.paintFlow();paintDerivatives(c)},100);}
-// V53: order book, tape and the one-hour ratio come merged from our server (server/flow.cjs) over the liquidation
+ c.panelTimer=setInterval(()=>{if(liveChart!==c||document.hidden)return;if(!c.direct&&++c.srvMiss>(c.srvBook?40:20)){SV.trouble=Date.now();flowDirect(c);}paintDerivatives(c)},100);}
+// V53: order book and tape come merged from our server (server/flow.cjs) over the liquidation
 // connection: only the visible book rows, ten times a second. After 4 s without a frame (2 s when a chart opens)
 // this device connects to the venues itself (flowDirect), and stops doing so as soon as the server's frames are back.
-function flowAsk(){if(SV.ready&&SV.ws?.readyState===1)try{SV.ws.send(JSON.stringify({op:'flow',s:liveChart?.sym||null}));}catch{}}
+// Rows a side (5–10, drag the grip under the book) and price step (tap the number between 买盘 and 卖盘): finer or
+// wider than the coin's own step, so BTC 100 corresponds to ETH 5. Both are kept on this device.
+const BOOK_OFFS=[-2,0,1,3],BOOK_LADDER=[];for(let e=-9;e<6;e++)for(const m of [1,2,5])BOOK_LADDER.push(+(m+'e'+e));
+// The coin's own step is about 0.1% of its price on a 1-2-5 ladder (BTC 50, ETH 2, SOL 0.05). It changes only once the
+// price has moved well past the switching point, so it can't flip back and forth. Same rule in server/flow.cjs.
+function bookBase(ref,old){const x=Math.log(ref*.001),d=v=>Math.abs(Math.log(v)-x);if(old&&d(old)<.65)return old;return BOOK_LADDER.reduce((a,b)=>d(b)<d(a)?b:a);}
+const bookStepAt=(base,off)=>BOOK_LADDER[Math.max(0,Math.min(BOOK_LADDER.length-1,BOOK_LADDER.indexOf(base)+off))];
+let bookRows=Math.min(10,Math.max(5,Math.round(+safeStorage.get('dk_book_rows'))||7)),bookOff=BOOK_OFFS.includes(+safeStorage.get('dk_book_off'))?+safeStorage.get('dk_book_off'):0;
+const stepText=v=>digits(v,Math.max(0,-Math.floor(Math.log10(v)+1e-9)));
+function bookControls(c,side){
+ const btn=side.querySelector('[data-book-step]'),grip=side.querySelector('[data-book-grip]'),panel=side.querySelector('.lc-bookpanel'),ui=c.bookUI;ui.step=btn;
+ ui.scroll.style.setProperty('--book-rows',bookRows);
+ let menu=null;const close=()=>{if(!menu)return;menu.remove();menu=null;btn.setAttribute('aria-expanded','false');document.removeEventListener('pointerdown',outside,true);};
+ const outside=e=>{if(menu&&!menu.contains(e.target)&&!btn.contains(e.target))close();};
+ btn.onclick=()=>{
+  if(menu)return close();if(!c.bookBase)return;
+  menu=document.createElement('div');menu.className='lc-stepmenu';menu.setAttribute('role','menu');
+  for(const m of BOOK_OFFS){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(m===bookOff));b.textContent=stepText(bookStepAt(c.bookBase,m));
+   b.onclick=()=>{close();if(m===bookOff)return;bookOff=m;safeStorage.set('dk_book_off',String(m));btn.textContent=b.textContent;c.bookMarkPrev=c.lastBook=null;flowAsk();paintDerivatives(c);};menu.append(b);}
+  menu.style.top=btn.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+7+'px';panel.append(menu);btn.setAttribute('aria-expanded','true');document.addEventListener('pointerdown',outside,true);
+ };
+ let drag=null;
+ grip.onpointerdown=e=>{e.preventDefault();close();grip.setPointerCapture(e.pointerId);drag={y:e.clientY,n:bookRows,h:parseFloat(getComputedStyle(ui.bids).gridAutoRows)||38};grip.classList.add('on');};
+ grip.onpointermove=e=>{
+  if(!drag)return;const free=side.querySelector('.lc-tape')?.clientHeight-90+(bookRows-5)*drag.h; // the tape keeps at least about four rows
+  const n=Math.max(5,Math.min(10,5+Math.max(0,Math.floor(free/drag.h)),Math.round(drag.n+(e.clientY-drag.y)/drag.h)));
+  if(n===bookRows)return;bookRows=n;ui.scroll.style.setProperty('--book-rows',n);c.lastBook=null;flowAsk();paintDerivatives(c);
+ };
+ grip.onpointerup=grip.onpointercancel=()=>{if(!drag)return;drag=null;grip.classList.remove('on');safeStorage.set('dk_book_rows',String(bookRows));};
+ c.extraCleanup.push(close);
+}
+// Direct mode: how far every connected venue's book reaches; rows beyond that are incomplete and drawn faint.
+function bookReach(c,now){
+ if(c.reachAt&&now-c.reachAt<2000)return c.reach;c.reachAt=now;let lo=-Infinity,hi=Infinity;
+ for(const b of [c.book,...(c.multiBooks?.values()||[])]){if(!(b?.b instanceof Map))continue;let l=Infinity,h=-Infinity;for(const p of b.b.keys())if(p<l)l=p;for(const p of b.a.keys())if(p>h)h=p;lo=Math.max(lo,l);hi=Math.min(hi,h);}
+ return c.reach=[lo,hi];
+}
+function flowAsk(){if(SV.ready&&SV.ws?.readyState===1)try{SV.ws.send(JSON.stringify({op:'flow',s:liveChart?.sym||null,n:bookRows,o:bookOff}));}catch{}}
 function flowSwitch(c){c.bookMarkPrev=c.lastBook=null;c.tapeFloor=c.tape.reduce((m,x)=>Math.max(m,x.t),0);c.tapeQueue=[];c.extraInbox=[];c.tapeLag=null;c.tapeLags=[];c.tapeLastId=null;}
 function flowDirect(c){
  if(c.direct||liveChart!==c)return;c.direct=true;c.directRun++;c.srvBook=null;flowSwitch(c);
- const keep=c.extraCleanup;c.extraCleanup=c.directStops=[];startBook21(c);c.startBackfill();startMultiVenue(c);c.startPoll();c.extraCleanup=keep;
+ const keep=c.extraCleanup;c.extraCleanup=c.directStops=[];startBook21(c);startMultiVenue(c);c.startPoll();c.extraCleanup=keep;
 }
 function flowDirectStop(c){
- if(!c.direct)return;c.direct=false;c.directRun++;for(const fn of c.directStops)fn();c.directStops=[];clearTimeout(c.pollTimer);clearTimeout(c.backfillTimer);
+ if(!c.direct)return;c.direct=false;c.directRun++;for(const fn of c.directStops)fn();c.directStops=[];clearTimeout(c.pollTimer);
  c.book=null;c.multiBooks=new Map();c.multiBookInputs=c.multiBookResult=null;c.multiTradeOffline=new Set();
 }
 const FLOW_VENUES=['Binance','OKX','Bybit','Bitget'];
@@ -1659,8 +1622,8 @@ function flowMessage(q){
   const lags=c.srvLags||(c.srvLags=[]),late=lags.length>=5&&Math.min(...lags)>2500,good=String(q.v).split('|').includes('Binance')&&!late;
   c.srvGood=good?(c.srvGood||0)+1:0;if(good)c.srvMiss=0;
   if(c.direct){if(c.srvGood<100)return;SV.trouble=0;flowDirectStop(c);flowSwitch(c);}
-  if(c.srvSources!==q.v){c.srvSources=q.v;c.bookMarkPrev=null;}
-  c.srvBook={rows:q,bestBid:q.bb,bestAsk:q.ba,at:now,ratio:q.r,partial:!!q.h};c.pollOK=now;
+  if(c.srvSources!==q.v||c.srvStep!==q.st){c.srvSources=q.v;c.srvStep=q.st;c.bookMarkPrev=null;}
+  c.srvBook={rows:q,bestBid:q.bb,bestAsk:q.ba,at:now};c.pollOK=now;
   const seen=c.tapeSourceLast=Object.create(null);for(const v of q.l||[])seen[v]=now;
   if(!document.hidden)paintDerivatives(c);return;
  }
@@ -1705,8 +1668,8 @@ function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tap
 function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
 // Keep exchange order without sorting the whole pending queue on every frame.
 function tapeInsert(c,batch){
- // After a change of source, fills already listed are not listed again (Binance's still count towards the ratio).
- if(c.tapeFloor){const keep=[];for(const x of batch)if(x.gap||x.t>c.tapeFloor)keep.push(x);else if(!x.src)c.flowAdd(x);batch=keep;}
+ // After a change of source, fills already listed are not listed again.
+ if(c.tapeFloor){const keep=[];for(const x of batch)if(x.gap||x.t>c.tapeFloor)keep.push(x);batch=keep;}
  if(!batch.length)return;
  const q=c.tapeQueue;
  for(let i=1;i<batch.length;i++)if(batch[i-1].t>batch[i].t){batch.sort((a,b)=>a.t-b.t);break}
@@ -1715,7 +1678,6 @@ function tapeInsert(c,batch){
 }
 function tapeTrim(c){
  const n=c.tapeQueue.length-5000;if(n<=0)return;
- for(let i=0;i<n;i++){const x=c.tapeQueue[i];if(!x.src)c.flowAdd(x)}
  c.tapeQueue.copyWithin(0,n);c.tapeQueue.length=5000;
 }
 function startTape(c){
@@ -1729,7 +1691,7 @@ function startTape(c){
    let rows=await read(began<(c.tapeWide||0)?1000:200);
    if(liveChart===c&&c.tapeLastId!=null&&Array.isArray(rows)&&rows.length>=200&&rows.length<1000&&Math.min(...rows.map(x=>x.id))>c.tapeLastId+1){c.tapeWide=Date.now()+10000;rows=await read(1000);}
    if(liveChart!==c||c.directRun!==run)return;if(!Array.isArray(rows))throw Error('Invalid trades');rateBackoff=0;
-   c.pollOK=Date.now();c.pollThrough=c.pollOK-(c.clockSkews?.length?Math.min(...c.clockSkews):0);const fresh=[],batch=[];
+   c.pollOK=Date.now();const fresh=[],batch=[];
    let newest=0,maxId=c.tapeLastId??0;
    for(const x of rows){if(x.time>newest)newest=x.time;if(x.id>maxId)maxId=x.id;if(c.tapeLastId==null||x.id>c.tapeLastId)fresh.push(x)}
    fresh.sort((a,b)=>a.id-b.id);
@@ -1757,7 +1719,7 @@ function startTape(c){
   const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
   const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
   if(take){
-   for(let i=0;i<take;i++){const x=c.tapeQueue[i];if(!x.src)c.flowAdd(x);if(!x.gap)added.push(x)}
+   for(let i=0;i<take;i++){const x=c.tapeQueue[i];if(!x.gap)added.push(x)}
    c.tapeQueue.splice(0,take);
   }
   tapeTrim(c);
@@ -1813,17 +1775,20 @@ function paintDerivatives(c){
  if(!book||now-book.at>6000){ui.scroll.classList.add('book-stale');c.bookMarkPrev=null;return;}
  ui.scroll.classList.toggle('book-stale',!!book.backup);if(c.lastBook===book)return;c.lastBook=book;
  const ref=book.bestBid??(book.b instanceof Map?bookBest(book.b,true):+book.b[0]?.[0]);if(!(ref>0))return;
- const step=bookStep(ref),dec=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
- const asks=book.rows?book.rows.a:groupBook(book.a,step,'ask',5,book.bestAsk),bids=book.rows?book.rows.b:groupBook(book.b,step,'bid',5,book.bestBid);
+ c.bookBase=book.rows?.sb||bookBase(ref,c.bookBase);const step=book.rows?.st||bookStepAt(c.bookBase,bookOff),dec=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+ const asks=book.rows?book.rows.a:groupBook(book.a,step,'ask',bookRows,book.bestAsk),bids=book.rows?book.rows.b:groupBook(book.b,step,'bid',bookRows,book.bestBid);
+ const reach=book.rows?null:bookReach(c,now),fullB=book.rows?book.rows.fb??bids.length:bids.filter(r=>r[0]>=reach[0]).length,fullA=book.rows?book.rows.fa??asks.length:asks.filter(r=>r[0]<=reach[1]).length;
+ if(ui.step){const t=stepText(bookStepAt(c.bookBase,bookOff));if(ui.step.textContent!==t)ui.step.textContent=t;}
  const max=Math.max(1e-12,...asks.concat(bids).map(x=>x[1]));
- const bsum=bids.reduce((v,r)=>v+r[1],0),asum=asks.reduce((v,r)=>v+r[1],0),total=bsum+asum;
+ // The share uses only rows every venue covers, the same number on both sides.
+ const even=Math.max(1,Math.min(fullB,fullA)),bsum=bids.slice(0,even).reduce((v,r)=>v+r[1],0),asum=asks.slice(0,even).reduce((v,r)=>v+r[1],0),total=bsum+asum;
  const put=(el,v)=>{if(el.textContent!==v)el.textContent=v;};
  const ratio=total>0?bsum/total:.5,percent=Math.round(ratio*1000)/10;
  put(ui.buy,total>0?'买盘 '+percent.toFixed(1)+'%':'买盘 —');
  put(ui.sell,total>0?'卖盘 '+(100-percent).toFixed(1)+'%':'卖盘 —');
  const transform='scaleX('+ratio+')';if(ui.ratio.style.transform!==transform)ui.ratio.style.transform=transform;
  const prev=c.bookMarkPrev||{},next={};
- for(const [k,box,list,col] of [['a',ui.asks,asks,'var(--down)'],['b',ui.bids,bids,'var(--up)']]){
+ for(const [k,box,list,col,full] of [['a',ui.asks,asks,'var(--down)',fullA],['b',ui.bids,bids,'var(--up)',fullB]]){
   const before=book.backup?null:prev[k],values=new Map();let idx=-1,change=0;
   while(box.children.length>list.length)box.lastElementChild.remove();
   while(box.children.length<list.length){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<i></i><span></span><span></span><span></span>';box.append(r);}
@@ -1833,8 +1798,9 @@ function paintDerivatives(c){
    if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(4.8,37/pt.length)+'cqw');delete r.dataset.flash;}
    if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(4.8,36/qt.length)+'cqw');}
    if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(3.6,36/cash.length)+'cqw');}
+   const far=i>=Math.max(1,full);if(r.classList.contains('far')!==far){r.classList.toggle('far',far);delete r.dataset.flash;}
    values.set(p,q);
-   if(before?.values.has(p)){
+   if(!far&&before?.values.has(p)){
     const diff=q-before.values.get(p),magnitude=Math.abs(diff);
     if(magnitude>0){
      r.dataset.flash=(diff>0?'up':'down')+'-'+(r.dataset.flash?.endsWith('a')?'b':'a');
@@ -1849,9 +1815,6 @@ function paintDerivatives(c){
  }
  c.bookMarkPrev=book.backup?null:next;
 }
-// Price step for the grouped book: ≥ 10,000 → 50, ≥ 500 → 5, ≥ 20 → 0.5, then finer for cheap contracts.
-// Sized so three steps each side stay inside the 1000-level snapshot Binance allows.
-function bookStep(p){return p>=10000?50:p>=500?5:p>=20?0.5:p>=2?0.05:p>=0.2?0.005:0.0005;}
 // Bids round down into their step, asks round up (a 44,150 bid sits in 44,100; a 44,150.1 ask in 44,200).
 // Returns n consecutive steps from the best one outward, empty steps included.
 function bookBest(map,bid){let best=bid?-Infinity:Infinity;for(const p of map.keys())if(bid?p>best:p<best)best=p;return best}
@@ -2314,7 +2277,6 @@ function pruneMarket(now){
  for(const [k,v] of ML.buckets)if(v.minute<cut)ML.buckets.delete(k);
  for(const [k,v] of ML_CASCADE.events)if(!v.length||now-v[v.length-1].at>10000)ML_CASCADE.events.delete(k);
  for(const [k,t] of ML_CASCADE.last)if(now-t>30000)ML_CASCADE.last.delete(k);
- liveChart?.trimFlow?.(now);
 }
 function mlInit(){setInterval(()=>pruneMarket(Date.now()),60000);setInterval(mlSave,10000);const el=$('market-liq');el.innerHTML=mlPanel(true);mlBind(el,null);setInterval(()=>{if(!ML.active)return;const now=Date.now();if(!el.hidden&&!document.hidden&&!liveChart)mlPaint(el,now);},500);}
 // V18 adapters. All public market data; Ironflow credential is memory-only.
