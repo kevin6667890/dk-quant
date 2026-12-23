@@ -4,7 +4,7 @@
 // US dollars or null, flags: 1 order only, 2 late feed, 4 size estimated]. Lines in {} mark a start of this program and
 // which venues were down from that minute on, so a quiet hour can be told from a missing one.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { pipeline } = require('stream/promises');
-const J = JSON.stringify, DAY = 86400000, MIN_FREE = 3e9;
+const J = JSON.stringify, MIN_FREE = 3e9;
 const name = t => new Date(t).toISOString().slice(0, 10);
 
 // api: { dir, log, down() -> names of venues without a connection, version }

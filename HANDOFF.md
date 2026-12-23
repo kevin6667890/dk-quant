@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-23 上午，V73）
+# DK Quant 交接（2026-12-23 上午，V74）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -8,7 +8,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页就是一个 `index.html`
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 15 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 16 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -92,7 +92,7 @@
 
 从旧工作环境拷来的，路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
-- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰 · `v73.py` 成本小点和汇率
+- `v68.py` 假 OKX + 假 Bybit，测账户、成本、净值 · `v63e.py` 推送全流程 · `v69.py` 白屏测试流程 · `v70.py` 白屏测试切走作废 · `v71.py` 休市变灰 · `v73.py` 成本小点和汇率 · `v74.py` `v74.cjs` 手机 P&L、换日、推送重发
 - `safe.py` 新旧两版逐元素对比，确认 iPad 和电脑没变 · `leak.py` 测内存增长
 - `soaksrv2.py` 假交易所 · `px.cjs` 本地转接真服务器 · `fc.cjs` 看服务器推送的数据 · `mrest.cjs` 假币安历史接口
 - 测 iPad 要开触屏模式（`has_touch`、`is_mobile`），不然有些样式测不到。
