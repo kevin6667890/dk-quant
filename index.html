@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V54 · 全球行情终端</title>
+<title>V55 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1634,10 +1634,12 @@ function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraT
  c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
  c.extraCleanup=[];c.multiBooks=new Map();c.extraInbox=[];c.direct=false;c.directRun=0;c.directStops=[];c.srvBook=null;c.srvMiss=0;
  initFlow21(c);startTape(c);c.extraCleanup.push(()=>flowDirectStop(c));flowAsk();
- c.panelTimer=setInterval(()=>{if(liveChart!==c||document.hidden)return;if(!c.direct&&++c.srvMiss>40)flowDirect(c);c.paintFlow();paintDerivatives(c)},100);}
+ // The server failed within the last two minutes: don't wait for it, start with the venues (it takes over once steady).
+ if(SV.trouble&&Date.now()-SV.trouble<120000)flowDirect(c);
+ c.panelTimer=setInterval(()=>{if(liveChart!==c||document.hidden)return;if(!c.direct&&++c.srvMiss>(c.srvBook?40:20)){SV.trouble=Date.now();flowDirect(c);}c.paintFlow();paintDerivatives(c)},100);}
 // V53: order book, tape and the one-hour ratio come merged from our server (server/flow.cjs) over the liquidation
-// connection: only the visible book rows, ten times a second. After 4 s without a frame this device connects to the
-// venues itself (flowDirect), and stops doing so as soon as the server's frames are back.
+// connection: only the visible book rows, ten times a second. After 4 s without a frame (2 s when a chart opens)
+// this device connects to the venues itself (flowDirect), and stops doing so as soon as the server's frames are back.
 function flowAsk(){if(SV.ready&&SV.ws?.readyState===1)try{SV.ws.send(JSON.stringify({op:'flow',s:liveChart?.sym||null}));}catch{}}
 function flowSwitch(c){c.bookMarkPrev=c.lastBook=null;c.tapeFloor=c.tape.reduce((m,x)=>Math.max(m,x.t),0);c.tapeQueue=[];c.extraInbox=[];c.tapeLag=null;c.tapeLags=[];c.tapeLastId=null;}
 function flowDirect(c){
@@ -1656,7 +1658,7 @@ function flowMessage(q){
   // about 10 s of good frames, so a flaky link doesn't flip back and forth.
   const lags=c.srvLags||(c.srvLags=[]),late=lags.length>=5&&Math.min(...lags)>2500,good=String(q.v).split('|').includes('Binance')&&!late;
   c.srvGood=good?(c.srvGood||0)+1:0;if(good)c.srvMiss=0;
-  if(c.direct){if(c.srvGood<100)return;flowDirectStop(c);flowSwitch(c);}
+  if(c.direct){if(c.srvGood<100)return;SV.trouble=0;flowDirectStop(c);flowSwitch(c);}
   if(c.srvSources!==q.v){c.srvSources=q.v;c.bookMarkPrev=null;}
   c.srvBook={rows:q,bestBid:q.bb,bestAsk:q.ba,at:now,ratio:q.r,partial:!!q.h};c.pollOK=now;
   const seen=c.tapeSourceLast=Object.create(null);for(const v of q.l||[])seen[v]=now;
@@ -2212,7 +2214,7 @@ function mlLoad(d){
 // A snapshot replaces the list; for each minute and hour the larger of the server's and this device's total counts, so
 // time from before the server started or while it was down isn't lost. After 8 s without the server the device connects to the venues itself, and hands
 // back as soon as the server answers again.
-const ML_SERVER='wss://47-79-34-3.sslip.io/liq',SV={ws:null,ready:false,last:0,tries:0,retry:0,fallback:0,watch:0};
+const ML_SERVER='wss://52-196-236-117.sslip.io/liq',SV={ws:null,ready:false,last:0,tries:0,retry:0,fallback:0,watch:0};
 const mlRowKey=x=>[x.venue,x.symbol,x.side,x.t,x.price,x.amount].join('|');
 function mlAdopt(d){
  if(!d||!Array.isArray(d.b)||!Array.isArray(d.r)||!Array.isArray(d.s))return false;
@@ -2230,7 +2232,7 @@ function mlServer(){
  if(!SV.fallback&&!ML.direct)SV.fallback=setTimeout(()=>{SV.fallback=0;if(ML.active&&!SV.ready)mlDirect();},8000);
  if(!SV.watch)SV.watch=setInterval(()=>{if(SV.ws&&Date.now()-SV.last>25000)SV.gone();},5000);
  const gone=()=>{const w=SV.ws;SV.ws=null;SV.ready=false;if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close();}catch{}}
-  if(!ML.active)return;clearTimeout(SV.retry);SV.retry=setTimeout(mlServer,Math.min(30000,1000*2**Math.min(SV.tries++,5)));
+  if(!ML.active)return;SV.trouble=Date.now();clearTimeout(SV.retry);SV.retry=setTimeout(mlServer,Math.min(30000,1000*2**Math.min(SV.tries++,5)));
   if(!SV.fallback&&!ML.direct)SV.fallback=setTimeout(()=>{SV.fallback=0;if(ML.active&&!SV.ready)mlDirect();},8000);};
  SV.gone=gone;
  try{ws=SV.ws=new WebSocket(ML_SERVER);}catch{gone();return;}
