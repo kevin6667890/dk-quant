@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V56 · 全球行情终端</title>
+<title>V57 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -49,7 +49,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .tile:hover{border-color:#333}
 .tile:focus-visible{outline:2px solid #8facf4;outline-offset:-2px}
 .tile.dragging{opacity:.4}
-.tile.alerted{animation:edge31 1.6s ease-out}
+.tile.alerted{animation:edge31 10s linear}
 @keyframes edge31{0%,20%{border-color:var(--edge31);box-shadow:inset 0 0 0 1px var(--edge31)}100%{border-color:var(--border);box-shadow:inset 0 0 0 1px transparent}}
 @media(prefers-reduced-motion:reduce){.tile.alerted{animation:none;border-color:var(--edge31)}}
 .tile-top{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:34px;flex:0 0 auto}
@@ -126,8 +126,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .grid{grid-template-columns:1fr}
 }
 /* ===== Alerts & settings ===== */
-.alert-pop{position:fixed;right:15px;bottom:12px;z-index:50;display:grid;gap:5px;pointer-events:none}
-.alert-pop div{border:1px solid #aa8548;background:#292519;color:#ffe6b3;padding:8px 12px;border-radius:8px;font-size:12px;max-width:420px}
+.alert-pop{position:fixed;right:15px;bottom:12px;z-index:210;display:grid;gap:5px;justify-items:end;pointer-events:none}
+.modal-open .alert-pop{right:auto;bottom:auto;left:37%;top:58px;transform:translateX(-50%);justify-items:center}
+.alert-pop button{pointer-events:auto;min-height:0;height:36px;border:1px solid var(--edge31);background:#141414f2;color:#eee;padding:0 13px;border-radius:9px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 20px #000a}.alert-pop button b{margin-left:7px;color:var(--edge31)}
 .settings{position:fixed;inset:0;background:#02050cbf;z-index:80;display:none;place-items:center;padding:20px}
 .settings.visible{display:grid}
 .settings-box{background:#1e1e1e;border:1px solid #585858;border-radius:15px;width:min(560px,100%);max-height:86vh;overflow:auto;padding:20px;color:#f3f3f3}
@@ -255,6 +256,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .market-liq .ml-rows .liq-row{height:36px;min-height:36px;padding:3px 4px;font-size:12px;grid-template-columns:minmax(0,1.45fr) minmax(0,.9fr) minmax(0,.8fr) 56px}
 /* ===== Split view: quotes + liquidation sidebar ===== */
 .market-layout.with-liq{gap:4px;align-items:stretch}
+.liq-resize{display:none;position:relative;flex:none;width:4px;margin:0 -2px;touch-action:none;cursor:ew-resize;-webkit-user-select:none;user-select:none}.liq-resize::before{content:"";position:absolute;inset:0 -9px;z-index:4}.liq-resize::after{content:"";position:absolute;top:50%;left:0;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#3f3f3f}.liq-resize.on::after{background:#f4c465}
 .market-layout.with-liq>.grid{flex:1 1 0;width:0;min-width:0;min-height:0;grid-template-columns:repeat(var(--split-cols,2),minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(180px,1fr);align-content:stretch;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
 .market-layout.with-liq>.grid>.tile{min-height:180px;min-width:0;padding:7px 9px 5px;container-type:inline-size}
 .market-layout.with-liq>.grid .name{font-size:clamp(16px,8.4cqw,27px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -280,7 +282,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 }
 @media(min-width:700px){
  .app.split-open{height:100dvh;min-height:0}
- .market-layout.with-liq>.market-liq{width:clamp(230px,21.5%,400px);flex:none;align-self:stretch}
+ .market-layout.with-liq>.market-liq{width:clamp(210px,calc(var(--liq-share,.215)*100%),520px);flex:none;align-self:stretch}
+ .market-layout.with-liq>.liq-resize{display:block}
  .market-layout.with-liq .liq-head{flex-wrap:nowrap;gap:4px}
  .market-layout.with-liq .liq-head h4{min-width:0;overflow:hidden;text-overflow:ellipsis}
  .market-layout.with-liq .liq-head h4{font-size:14px;white-space:nowrap}
@@ -536,6 +539,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 @media(max-width:760px){.lc-chartpair{flex:none;height:480px;width:100%;min-height:310px}.lc-chartpair>.lc-main{flex:1 1 0!important;height:100%;min-width:0}.lc-chartpair.dual>.lc-main{padding:2px}.lc-work.is-dual .lc-width{display:none}}
 
 .lc-main .lc-quotehead .lc-controls{grid-row:1;grid-column:2}
+.lc-chartpair .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval,.lc-mode,.lc-close){box-sizing:border-box;height:32px;min-height:0;margin:0;padding-top:0;padding-bottom:0;line-height:1;background-color:#282828;border:1px solid #484848;border-radius:6px}
+.lc-chartpair .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval){-webkit-appearance:none;appearance:none;padding-left:9px;padding-right:22px;background-image:linear-gradient(45deg,transparent 50%,#a9a9a9 50%),linear-gradient(135deg,#a9a9a9 50%,transparent 50%);background-size:5px 5px;background-position:right 11px center,right 6px center;background-repeat:no-repeat}
+.lc-chartpair .lc-main .lc-quotehead .lc-snd{box-sizing:border-box;height:32px;min-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0}
+.lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval,.lc-mode,.lc-close,.lc-snd){height:28px}
+.lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval){padding-left:6px;padding-right:19px}
 .lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
@@ -544,10 +552,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,15px);font-weight:600;line-height:1.2;margin-bottom:4px}
 .lc-bookratio span:first-child{color:var(--up)}.lc-bookratio span:last-child{color:var(--down)}
 .lc-bookratio{align-items:center}.lc-bookpanel{position:relative}
-.lc-bookpanel .lc-bookscroll{margin-top:-4px;padding-top:5px}
-.lc-bookstep{position:relative;flex:none;margin:-4px 0;padding:1px 9px;border:1px solid #3a3a3a;border-radius:6px;background:#141414;color:#d9d9d9;font:inherit;font-variant-numeric:tabular-nums;line-height:1.35;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.lc-bookstep::before{content:"";position:absolute;inset:-9px -14px}.lc-bookstep::after{content:"";display:inline-block;margin-left:5px;border:4px solid transparent;border-top-color:#8f8f8f;transform:translateY(2px)}.lc-bookstep[aria-expanded=true]{border-color:#7b6031;color:#f4c465}
-.lc-stepmenu{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:112px;padding:4px;border:1px solid #3d3d3d;border-radius:9px;background:#171717;box-shadow:0 10px 28px #000c}.lc-stepmenu button{display:block;width:100%;height:42px;border:0;border-radius:6px;background:none;color:#dcdcdc;font:600 16px/1 inherit;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.lc-stepmenu button[aria-checked=true]{background:#2a2110;color:#f4c465}
+.lc-bookpanel .lc-bookscroll{margin-top:-2px;padding-top:2px}
+.lc-bookratio .lc-bookstep{position:relative;flex:none;box-sizing:border-box;height:1.45em;min-height:0;margin:-.15em 0;padding:0 8px;border:0;border-radius:4px;background:#232323;color:#e2e2e2;font:inherit;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lc-bookstep::before{content:"";position:absolute;inset:-9px -14px}.lc-bookstep::after{content:"";display:inline-block;margin-left:5px;border:3.5px solid transparent;border-top-color:#8f8f8f;transform:translateY(2px)}.lc-bookstep[aria-expanded=true]{background:#2a2110;color:#f4c465}
+.lc-stepmenu{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:98px;padding:3px;border:1px solid #3d3d3d;border-radius:9px;background:#171717;box-shadow:0 10px 28px #000c}.lc-stepmenu button{display:block;width:100%;height:34px;min-height:0;border:0;border-radius:6px;background:none;color:#dcdcdc;font-size:15px;font-weight:600;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.lc-stepmenu button[aria-checked=true]{background:#2a2110;color:#f4c465}
 .lc-bookpanel .lc-bookrow{transition:opacity .2s}.lc-bookpanel .lc-bookrow.far{opacity:.48}.lc-bookpanel .lc-bookrow.far::after{display:none}
 .lc-bookgrip{position:relative;flex:none;height:9px;margin:1px 0 -5px;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}.lc-bookgrip::before{content:"";position:absolute;inset:-9px 0 -12px;z-index:3}.lc-bookgrip::after{content:"";position:absolute;left:50%;top:3px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:#4b4b4b}.lc-bookgrip.on::after{background:#f4c465}
 .lc-bookratio-track{position:relative;height:5px;border-radius:3px;background:var(--down);overflow:hidden;margin-bottom:8px}
@@ -563,15 +571,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(4.8cqw,var(--book-qty-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(3.6cqw,var(--book-cash-fit,3.6cqw)),13px)}
-.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.13;z-index:-1;transition:transform .13s linear;transform-origin:right}
+.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.08;z-index:-1;transition:transform .13s linear;transform-origin:right}
 .lc-bookpanel [data-asks] .lc-bookrow i{transform-origin:left}
 .lc-bookpanel .lc-bookrow::after{content:"";position:absolute;inset:1px 0 1px 50%;background:var(--book-flash,transparent);opacity:0;pointer-events:none;z-index:0}
 .lc-bookpanel .lc-bookrow[data-flash^=up]{--book-flash:var(--up)}
 .lc-bookpanel .lc-bookrow[data-flash^=down]{--book-flash:var(--down)}
 .lc-bookpanel .lc-bookrow[data-flash$=a]::after{animation:lcBookFlashA .42s ease-out}
 .lc-bookpanel .lc-bookrow[data-flash$=b]::after{animation:lcBookFlashB .42s ease-out}
-@keyframes lcBookFlashA{from{opacity:.32}to{opacity:0}}
-@keyframes lcBookFlashB{from{opacity:.32}to{opacity:0}}
+@keyframes lcBookFlashA{from{opacity:.42}30%{opacity:.22}to{opacity:0}}
+@keyframes lcBookFlashB{from{opacity:.42}30%{opacity:.22}to{opacity:0}}
 .lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{left:0;right:0;width:auto;top:calc(var(--book-row-h) - 2px);height:2px;z-index:2;transform:translateY(calc(var(--book-mark-row,0) * var(--book-row-h)));transition:transform .11s ease-out,opacity .18s}
 @media(prefers-reduced-motion:reduce){.lc-bookpanel .lc-bookrow::after{animation:none!important}.lc-bookpanel .lc-bookrow i,.lc-bookratio-track i,.lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{transition:none}}
 
@@ -609,7 +617,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
     <button type="button" class="action primary icon" id="reload" title="强制刷新到最新版本" aria-label="强制刷新到最新版本">↻</button>
   </header>
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值</span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
-  <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
+  <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
 <div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
@@ -1176,12 +1184,17 @@ const alertSettings={move:Number(config.move)||.3};
 function onNewTrade(id,price,stamp){
  const recv=Date.now();
  const prev=rollingPrices[id]||[];prev.push({t:recv,p:price});while(prev.length&&prev[0].t<recv-11000)prev.shift();rollingPrices[id]=prev;
- if(prev.length>=2&&recv-prev[0].t>=1000){const pct=100*(price/prev[0].p-1);if(Math.abs(pct)>=alertSettings.move)showAlert(id,`10秒内 ${pct>0?'+':''}${pct.toFixed(2)}%`,12000);}
+ if(prev.length>=2&&recv-prev[0].t>=1000){const pct=100*(price/prev[0].p-1);if(Math.abs(pct)>=alertSettings.move)showAlert(id,pct,12000);}
 }
-function showAlert(id,msg,cooldown){const t=Date.now(),k=id+msg.replace(/[-+0-9.]/g,'');if(t-(alertsAt[k]||0)<cooldown)return;alertsAt[k]=t;
- const popup=document.createElement('div');popup.textContent=map[id].name+' · '+msg;
- $('alert-pop').append(popup);setTimeout(()=>popup.remove(),6500);
- const tile=$('tile-'+id);tile?.style.setProperty('--edge31',msg.includes('+')?'var(--up)':'var(--down)');tile?.classList.add('alerted');setTimeout(()=>tile?.classList.remove('alerted'),1600);
+function showAlert(id,pct,cooldown){
+ const now=Date.now(),k=id+(pct>0);if(now-(alertsAt[k]||0)<cooldown)return;alertsAt[k]=now;const color=pct>0?'var(--up)':'var(--down)';
+ // Not for a coin that is on screen as a chart. Tapping opens it: beside the other chart in dual view, else in its place.
+ if(!livePanels.some(c=>c.id===id)){
+  const box=$('alert-pop'),pop=document.createElement('button');pop.type='button';pop.style.setProperty('--edge31',color);pop.textContent=(map[id].binance||map[id].name).replace(/USDT$/,'')+' 10秒';
+  const b=document.createElement('b');b.textContent=(pct>0?'+':'')+pct.toFixed(2)+'%';pop.append(b);pop.onclick=()=>{pop.remove();openTileChart(id);};
+  while(box.children.length>=3)box.firstElementChild.remove();box.append(pop);setTimeout(()=>pop.remove(),7000);
+ }
+ const tile=$('tile-'+id);if(!tile)return;clearTimeout(tile.edgeTimer);tile.style.setProperty('--edge31',color);tile.classList.remove('alerted');void tile.offsetWidth;tile.classList.add('alerted');tile.edgeTimer=setTimeout(()=>tile.classList.remove('alerted'),10000);
 }
 // Fallback symbols when Binance's contract list is unavailable.
 const curated=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','HYPEUSDT','WLFIUSDT','XAUUSDT','XAGUSDT','QQQUSDT','SPYUSDT','NVDAUSDT','MUUSDT','SNDKUSDT','ZHIPUUSDT','TSLAUSDT','AAPLUSDT','AMZNUSDT','GOOGLUSDT','MSFTUSDT','METAUSDT'];
@@ -2313,11 +2326,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!perpW
 window.addEventListener('online',()=>{restartPerps();checkPerpREST(true);});
 for(const type of ['pointerdown','touchend','keydown'])document.addEventListener(type,()=>{if(ML.sound&&(!mlAudioRunning()||ML.audioStuck)){mlUnlockNow();setTimeout(mlSoundPaint,150);setTimeout(mlSoundPaint,600);}},{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ML.sound)mlAudioReady();});
-// The liquidation sidebar's width is pure CSS (21.5% of the board, 230–400 px), so it can't get stuck at a value
+// The liquidation sidebar's width is pure CSS (a share of the board, 210–520 px), so it can't get stuck at a value
 // measured mid-transition (iPad app switching fires resizes at intermediate sizes). This only sets the column count.
 // With it the grid keeps 4 columns on a 1920px screen at 175% scaling.
 const marketSplitLayout=document.querySelector('.market-layout');
 const SPLIT_DEFAULT=.215;
+// Drag the bar beside the liquidation column; double-tap resets it. Only a share of the board is stored and CSS turns it
+// into pixels, so a resize during iPad app switching can't leave a wrong width behind.
+(()=>{
+ const bar=$('liq-resize'),clamp=v=>Math.max(.14,Math.min(.4,v)),set=v=>marketSplitLayout.style.setProperty('--liq-share',v.toFixed(4));
+ let share=+safeStorage.get('dk_liq_share');share=share>0?clamp(share):SPLIT_DEFAULT;set(share);let drag=null,tapped=0;
+ const save=()=>{safeStorage.set('dk_liq_share',share.toFixed(4));applyMarketSplit();const el=$('market-liq');el.mlDirty=true;el.mlChartKey='';};
+ bar.onpointerdown=e=>{e.preventDefault();bar.setPointerCapture(e.pointerId);drag={x:e.clientX,share:$('market-liq').offsetWidth/marketSplitLayout.clientWidth,moved:false};bar.classList.add('on');};
+ bar.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>3)drag.moved=true;if(drag.moved){share=clamp(drag.share-dx/marketSplitLayout.clientWidth);set(share);}};
+ bar.onpointerup=bar.onpointercancel=()=>{if(!drag)return;const moved=drag.moved;drag=null;bar.classList.remove('on');if(!moved){const now=Date.now();if(now-tapped<400){share=SPLIT_DEFAULT;set(share);}tapped=now;}save();};
+})();
 function applyMarketSplit(){
  if(!marketSplitLayout.classList.contains('with-liq')||innerWidth<700)return;
  const w=marketSplitLayout.clientWidth;if(!w)return;
