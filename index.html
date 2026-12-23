@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V50 · 全球行情终端</title>
+<title>V51 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2021,7 +2021,7 @@ $('chart-modal').addEventListener('click',e=>{if(e.target===$('chart-modal'))clo
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTradingChart();});
 // V17: shared, bounded multi-venue liquidation engine. No private API keys.
 // Lighter, dYdX, Kraken and Deribit were dropped: they need every public trade just to find rare liquidations.
-const ML_VENUES=['Binance','Bybit','OKX','Gate','Bitget','Aster','Hyperliquid','HTX','Bitfinex','BitMEX','Paradex'];
+const ML_VENUES=['Binance','Bybit','OKX','Gate','Bitget','Aster','Hyperliquid','HTX','Bitfinex','Paradex'];
 // Header index bar. 上证 / 日经225 / KOSPI come from Eastmoney (real index points; 上证 falls back to Tencent);
 // if Eastmoney has no data for 日经 / KOSPI three times running, Binance's Japan / Korea ETF perps stand in, labelled ETF,
 // and Eastmoney keeps being asked so the real index comes back as soon as it answers.
@@ -2045,7 +2045,7 @@ function idxTencent(){const x=IDX[0],key='v_'+x.tc;try{delete window[key];}catch
 async function idxPollBN(){if(document.hidden)return;const jobs=IDX.filter(x=>x.bn||idxState[x.k].useAlt).map(async x=>{try{const sym=x.bn||x.alt,r=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+sym,4000),q=Array.isArray(r)?r.find(v=>v.symbol===sym)||{}:r;const p=Number(q.lastPrice);if(p>0&&(x.bn||idxState[x.k].useAlt)){ensureMarketDayBase(sym);idxState[x.k].p=p;idxState[x.k].pct=marketPct(sym,p);}}catch{}});await Promise.all(jobs);idxRender();}
 idxRender();idxPollEM();idxPollBN();setInterval(idxPollEM,5000);setInterval(idxPollBN,3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){idxPollEM();idxPollBN();}});
-const ML={active:false,gen:0,rows:[],buckets:new Map(),seen:new Map(),links:new Map(),timers:new Set(),controllers:new Set(),start:0,version:0,sound:true,audio:null};
+const ML={active:false,direct:false,gen:0,rows:[],buckets:new Map(),seen:new Map(),links:new Map(),timers:new Set(),controllers:new Set(),start:0,version:0,sound:true,audio:null};
 const mlBase=s=>String(s||'').toUpperCase().replace(/^(PF|PI)_/,'').replace(/F0:(UST|USD|USDT|USDC)F0$/,'').replace(/[-_]?PERP(?:ETUAL)?$/,'').replace(/[-_]?(USDT|USDC|USD|UST)([-_]?SWAP)?$/,'').replace(/^XBT$/,'BTC');
 const mlStable=s=>/(USDT|USDC)(-SWAP)?$/.test(String(s));
 const mlPrice=p=>Number.isFinite(p)&&p>0?p.toLocaleString('en-US',{maximumFractionDigits:Math.min(12,Math.max(2,Math.ceil(-Math.log10(p))+5))}):'—';
@@ -2145,8 +2145,8 @@ function mlSave(){
  const s=[];for(const [k,t] of ML.seen)if(t>now-300000)s.push([k,t]);
  if(safeStorage.set(ML_SAVE,JSON.stringify({t:now,since:ML.since,b,r,s:s.slice(-4000),day:{start:mlDay(now).start,h:mlDay(now).h.map(x=>x.map(v=>Math.round(v*100)/100))}})))mlSavedVersion=ML.version;
 }
-function mlRestore(){
- let d;try{d=JSON.parse(safeStorage.get(ML_SAVE)||'null')}catch{}
+function mlRestore(){let d;try{d=JSON.parse(safeStorage.get(ML_SAVE)||'null')}catch{}mlLoad(d);}
+function mlLoad(d){
  const now=Date.now(),cut=now-ML_KEEP,first=Math.floor(now/60000)-ML_WINDOW_MAX+1,side=v=>v==='SELL'||v==='BUY';
  ML.day=null;const today=mlDay(now),kept=d?.day?.start===today.start&&Array.isArray(d.day.h);
  if(kept)today.h.forEach((h,i)=>{const a=d.day.h[i];for(const k of [0,1])if(a?.[k]>0&&Number.isFinite(a[k]))h[k]=a[k];});
@@ -2156,9 +2156,46 @@ function mlRestore(){
  for(const a of d.s)if(Array.isArray(a)&&a[1]>0)ML.seen.set(String(a[0]),a[1]);
  if(ML.buckets.size&&d.since>0)ML.since=Math.min(now,Math.max(now-ML_WINDOW_MAX*60000,d.since));
 }
+// V51: our Tokyo server listens to every venue around the clock and sends one stream: a snapshot, then new events.
+// A snapshot replaces the list; for each minute and hour the larger of the server's and this device's total counts, so
+// time from before the server started or while it was down isn't lost. After 8 s without the server the device connects to the venues itself, and hands
+// back as soon as the server answers again.
+const ML_SERVER='wss://47-79-34-3.sslip.io/liq',SV={ws:null,ready:false,last:0,tries:0,retry:0,fallback:0,watch:0};
+const mlRowKey=x=>[x.venue,x.symbol,x.side,x.t,x.price,x.amount].join('|');
+function mlAdopt(d){
+ if(!d||!Array.isArray(d.b)||!Array.isArray(d.r)||!Array.isArray(d.s))return false;
+ const mine={rows:ML.rows,buckets:ML.buckets,day:ML.day,since:ML.since},uids=new Map(mine.rows.map(x=>[mlRowKey(x),x.uid]));
+ ML.rows=[];ML.buckets=new Map();ML.seen.clear();mlLoad(d);
+ for(const [k,v] of mine.buckets)if(!(ML.buckets.get(k)?.amount>=v.amount))ML.buckets.set(k,v);
+ if(mine.day?.start===ML.day?.start)ML.day.h.forEach((h,i)=>{for(const k of [0,1])h[k]=Math.max(h[k],mine.day.h[i]?.[k]||0);});
+ for(const x of ML.rows)x.uid=uids.get(mlRowKey(x))||x.uid; // rows already listed don't play their entrance again
+ const oldest=ML.rows.length?ML.rows[ML.rows.length-1].t:d.t;
+ if(ML.rows.length<500)for(const x of mine.rows)if(x.t<Math.min(oldest,d.since))ML.rows.push(x);
+ ML.since=Math.min(ML.since,mine.since);ML.version++;return true;
+}
+function mlServer(){
+ if(!ML.active)return;clearTimeout(SV.retry);SV.last=Date.now();let ws;
+ if(!SV.fallback&&!ML.direct)SV.fallback=setTimeout(()=>{SV.fallback=0;if(ML.active&&!SV.ready)mlDirect();},8000);
+ if(!SV.watch)SV.watch=setInterval(()=>{if(SV.ws&&Date.now()-SV.last>25000)SV.gone();},5000);
+ const gone=()=>{const w=SV.ws;SV.ws=null;SV.ready=false;if(w){w.onopen=w.onmessage=w.onclose=w.onerror=null;try{w.close();}catch{}}
+  if(!ML.active)return;clearTimeout(SV.retry);SV.retry=setTimeout(mlServer,Math.min(30000,1000*2**Math.min(SV.tries++,5)));
+  if(!SV.fallback&&!ML.direct)SV.fallback=setTimeout(()=>{SV.fallback=0;if(ML.active&&!SV.ready)mlDirect();},8000);};
+ SV.gone=gone;
+ try{ws=SV.ws=new WebSocket(ML_SERVER);}catch{gone();return;}
+ ws.onmessage=e=>{
+  if(SV.ws!==ws)return;SV.last=Date.now();let q;try{q=JSON.parse(e.data);}catch{return;}
+  if(q.k==='snap'){if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct)mlDirectStop();}
+  else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
+ };
+ ws.onclose=ws.onerror=()=>{if(SV.ws===ws)gone();};
+}
+function mlServerStop(){clearTimeout(SV.retry);clearTimeout(SV.fallback);clearInterval(SV.watch);SV.fallback=SV.watch=0;SV.ready=false;const w=SV.ws;SV.ws=null;if(w){w.onmessage=w.onclose=w.onerror=null;try{w.close();}catch{}}}
 addEventListener('pagehide',mlSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)mlSave()});
-function mlStart(){if(ML.active)return;ML.active=true;const g=++ML.gen;ML.start=ML.since=Date.now();ML.rows=[];ML.buckets.clear();ML.seen.clear();mlRestore();ML.version++;const okSpec=new Map();mlFetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP',g).then(q=>{for(const a of q.data||[])if(+a.ctVal>0)okSpec.set(a.instId,a);}).catch(()=>{});mlConnect('Binance','Binance','wss://fstream.binance.com/market/ws/!forceOrder@arr',null,q=>mlForce('Binance',q),null,'全市场快照');mlConnect('Aster','Aster','wss://fstream.asterdex.com/ws/!forceOrder@arr',null,q=>mlForce('Aster',q),null,'全市场快照');mlConnect('OKX','OKX','wss://ws.okx.com:8443/ws/v5/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{channel:'liquidation-orders',instType:'SWAP'}]})),q=>{if(q.arg?.channel!=='liquidation-orders')return false;for(const a of q.data||[]){const spec=okSpec.get(a.instId),base=mlBase(a.instId);for(const d of a.details||[]){const side=d.posSide==='long'?'SELL':d.posSide==='short'?'BUY':String(d.side).toUpperCase(),p=+d.bkPx,qty=+d.sz;let amount=null;if(spec&&qty>0){const mult=+spec.ctVal*(+spec.ctMult||1);if(spec.ctValCcy===base&&mlStable(a.instId))amount=qty*mult*p;else if(['USD','USDT','USDC'].includes(spec.ctValCcy))amount=qty*mult;}mlEvent({venue:'OKX',symbol:a.instId,side,t:+d.ts,price:p,qty,amount,estimated:true});}}return true;},()=> 'ping','SWAP 全市场 / 破产价估算');mlConnect('Bitget','Bitget','wss://ws.bitget.com/v3/ws/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{instType:'usdt-futures',topic:'liquidation'},{instType:'usdc-futures',topic:'liquidation'}]})),q=>{if(q.arg?.topic!=='liquidation')return false;for(const a of q.data||[])if(['buy','sell'].includes(a.side))mlEvent({venue:'Bitget',symbol:a.symbol,side:a.side==='buy'?'SELL':'BUY',t:+a.ts,price:+a.price,amount:+a.amount,estimated:false});return true;},()=> 'ping','USDT/USDC 全市场快照');mlBybit(g);mlGate(g);ML_CASCADE.events.clear();ML_CASCADE.last.clear();mlExtraStart(g);}
-function mlStop(){if(!ML.active)return;mlSave();mlIronStop();ML.active=false;ML.gen++;for(const c of ML.controllers)c.abort();ML.controllers.clear();for(const t of ML.timers)clearTimeout(t);ML.timers.clear();for(const r of ML.links.values()){clearInterval(r.ping);clearInterval(r.watch);if(r.ws){r.ws.onclose=null;r.ws.close();}}ML.links.clear();}
+function mlStart(){if(ML.active)return;ML.active=true;ML.start=ML.since=Date.now();ML.rows=[];ML.buckets.clear();ML.seen.clear();mlRestore();ML.version++;ML_CASCADE.events.clear();ML_CASCADE.last.clear();mlServer();}
+// Direct mode: this device connects to every venue itself. Used only while our server can't be reached.
+function mlDirect(){if(!ML.active||ML.direct)return;ML.direct=true;const g=++ML.gen;ML.start=Date.now();const okSpec=new Map();mlFetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP',g).then(q=>{for(const a of q.data||[])if(+a.ctVal>0)okSpec.set(a.instId,a);}).catch(()=>{});mlConnect('Binance','Binance','wss://fstream.binance.com/market/ws/!forceOrder@arr',null,q=>mlForce('Binance',q),null,'全市场快照');mlConnect('Aster','Aster','wss://fstream.asterdex.com/ws/!forceOrder@arr',null,q=>mlForce('Aster',q),null,'全市场快照');mlConnect('OKX','OKX','wss://ws.okx.com:8443/ws/v5/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{channel:'liquidation-orders',instType:'SWAP'}]})),q=>{if(q.arg?.channel!=='liquidation-orders')return false;for(const a of q.data||[]){const spec=okSpec.get(a.instId),base=mlBase(a.instId);for(const d of a.details||[]){const side=d.posSide==='long'?'SELL':d.posSide==='short'?'BUY':String(d.side).toUpperCase(),p=+d.bkPx,qty=+d.sz;let amount=null;if(spec&&qty>0){const mult=+spec.ctVal*(+spec.ctMult||1);if(spec.ctValCcy===base&&mlStable(a.instId))amount=qty*mult*p;else if(['USD','USDT','USDC'].includes(spec.ctValCcy))amount=qty*mult;}mlEvent({venue:'OKX',symbol:a.instId,side,t:+d.ts,price:p,qty,amount,estimated:true});}}return true;},()=> 'ping','SWAP 全市场 / 破产价估算');mlConnect('Bitget','Bitget','wss://ws.bitget.com/v3/ws/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{instType:'usdt-futures',topic:'liquidation'},{instType:'usdc-futures',topic:'liquidation'}]})),q=>{if(q.arg?.topic!=='liquidation')return false;for(const a of q.data||[])if(['buy','sell'].includes(a.side))mlEvent({venue:'Bitget',symbol:a.symbol,side:a.side==='buy'?'SELL':'BUY',t:+a.ts,price:+a.price,amount:+a.amount,estimated:false});return true;},()=> 'ping','USDT/USDC 全市场快照');mlBybit(g);mlGate(g);mlExtraStart(g);}
+function mlStop(){if(!ML.active)return;mlSave();ML.active=false;mlServerStop();mlDirectStop();}
+function mlDirectStop(){ML.direct=false;mlIronStop();ML.gen++;for(const c of ML.controllers)c.abort();ML.controllers.clear();for(const t of ML.timers)clearTimeout(t);ML.timers.clear();for(const r of ML.links.values()){clearInterval(r.ping);clearInterval(r.watch);if(r.ws){r.ws.onclose=null;r.ws.close();}}ML.links.clear();}
 function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-rows]'))return;const q=s=>root.querySelector(s),put=(s,v)=>{const e=q(s);if(e&&e.textContent!==v)e.textContent=v;};const isDay=mlWindow==='day',day=isDay?mlDay(now):null,minute=Math.floor(now/60000),bars=isDay?day.h.length:ML_BARS,span=isDay?60:mlWindow/ML_BARS,slot=isDay?Math.floor(day.start/3600000)+bars-1:Math.floor(minute/span),oldest=isDay?day.start:minute-mlWindow+1;put('[data-ml-window]',isDay?'今日':mlWindow/60+'h');
  const buckets=Array.from({length:bars},(_,i)=>isDay?{long:day.h[i][0],short:day.h[i][1]}:{long:0,short:0});let long=0,short=0;
  if(isDay)for(const b of buckets){long+=b.long;short+=b.short;}
@@ -2231,9 +2268,8 @@ function mlIronStop(){IF.token++;IF.controller?.abort();IF.controller=null;clear
 async function mlIronStart(g,attempt=0){if(!ML.active||g!==ML.gen)return;mlIronStop();const token=IF.token;if(IF.mode==='live'&&Date.now()>=IF.until){IF.mode='anonymous';IF.key='';IF.lastId='';}const mode=IF.mode,rec=mlNote('Hyperliquid',mode==='off'?'已关闭':'连接中',mode==='live'?'Ironflow 认证实时 / 额度受限':'Ironflow 匿名约60秒延迟');if(mode==='off')return;const ctrl=new AbortController();IF.controller=ctrl;const active=()=>ML.active&&ML.gen===g&&IF.token===token;let reader,watch,limit,connect,last=Date.now(),retry=true;try{const headers={Accept:'text/event-stream'};if(mode==='live')headers.Authorization='Bearer '+IF.key;const u=new URL('https://api.ironflow.sh/v1/liquidations/stream');if(IF.lastId)u.searchParams.set('last_event_id',IF.lastId);connect=setTimeout(()=>ctrl.abort(),15000);if(mode==='live')limit=setTimeout(()=>{if(active()){IF.mode='anonymous';IF.key='';IF.lastId='';mlIronStart(g);}},Math.max(1,IF.until-Date.now()));const res=await fetch(u,{headers,signal:ctrl.signal,cache:'no-store',referrerPolicy:'no-referrer'});clearTimeout(connect);if(!active())return;if([401,403,429,402].includes(res.status)){rec.state='HTTP '+res.status+' · '+(mode==='live'?'Key/额度受限':'匿名流受限');retry=false;return;}if(!res.ok||!res.body)throw Error('HTTP '+res.status);rec.state='已连接';reader=res.body.getReader();const dec=new TextDecoder();let buf='',ev='',id='',data=[];watch=setInterval(()=>{if(Date.now()-last>120000)ctrl.abort();},15000);const dispatch=()=>{if(ev==='liquidation'&&data.length){try{mlHyperRow(JSON.parse(data.join('\n')),id);rec.state='收到事件';}catch{}}if(id)IF.lastId=id;ev='';id='';data=[];};while(active()){const v=await reader.read();if(v.done)break;last=Date.now();buf+=dec.decode(v.value,{stream:true});if(buf.length>1000000)throw Error('SSE frame too large');let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).replace(/\r$/,'');buf=buf.slice(i+1);if(!line){dispatch();continue;}if(line.startsWith('event:'))ev=line.slice(6).trim();else if(line.startsWith('id:'))id=line.slice(3).trim();else if(line.startsWith('data:'))data.push(line.slice(5).trimStart());}}}catch(e){if(active())rec.state='流异常 / CORS 或网络';}finally{clearTimeout(connect);clearTimeout(limit);clearInterval(watch);try{reader?.cancel().catch(()=>{});}catch{}if(active()&&retry){rec.state='重连中';IF.timer=setTimeout(()=>{if(active())mlIronStart(g,attempt+1);},Math.min(30000,3000*2**Math.min(attempt,4)));}}}
 function mlBitfinex(){mlConnect('Bitfinex','Bitfinex','wss://api-pub.bitfinex.com/ws/2',ws=>ws.send(JSON.stringify({event:'subscribe',channel:'status',key:'liq:global'})),q=>{if(!Array.isArray(q)||!Array.isArray(q[1]))return false;const rows=Array.isArray(q[1][0])?q[1]:[q[1]];for(const a of rows){if(a[0]!=='pos'||+a[8]!==1)continue;const qty=+a[5],p=+a[11];if(!qty)continue;const s=String(a[4]).replace(/^t/,'');mlFill('Bitfinex',a,s,qty>0?'SELL':'BUY',a[2],p,Math.abs(qty),/(USD|UST|USDT|USDC)(F0)?$/.test(s)?Math.abs(qty)*p:null,[a[1],a[2],qty,a[8]].join('|'),{estimated:true});}return true;},null,'全市场已匹配事件 / 触发价估算');}
 function mlHTX(){mlConnect('HTX','HTX','wss://api.hbdm.com/linear-swap-notification',ws=>ws.send(JSON.stringify({op:'sub',topic:'public.*.liquidation_orders',business_type:'swap',cid:'market-liq'})),(q,r)=>{if(q.op==='ping'){r.ws.send(JSON.stringify({op:'pong',ts:q.ts}));return false;}if(q.op==='sub'){r.state=q.err_code?'订阅异常':'已订阅';return false;}if(q.op!=='notify'||!q.topic?.endsWith('.liquidation_orders'))return false;for(const a of q.data||[])if(a.offset==='close')mlFill('HTX',a,a.contract_code,mlSide(a.direction),a.created_at,a.price,a.amount,a.trade_turnover,null,{estimated:true});return true;},null,'USDT 永续全市场 / 破产价估算');}
-function mlBitMEX(){mlConnect('BitMEX','BitMEX','wss://ws.bitmex.com/realtime',ws=>ws.send(JSON.stringify({op:'subscribe',args:['liquidation']})),(q,r)=>{if(q.success===true&&q.subscribe==='liquidation'){r.state='已订阅';return false;}return ((q)=>{if(q.table!=='liquidation'||q.action!=='insert')return false;for(const a of q.data||[])mlFill('BitMEX',a,a.symbol,mlSide(a.side),a.timestamp||Date.now(),a.price,a.leavesQty,null,a.orderID,{orderOnly:true});return true;})(q);},()=> 'ping','全市场新增强平挂单 / 不计成交额');}
 async function mlParadex(g){const rec=mlNote('Paradex','发现合约中','REST 轮询主页币种+BTC/ETH/SOL/HYPE，非全市场');const alive=()=>ML.active&&ML.gen===g;try{const q=await mlFetch('https://api.prod.paradex.trade/v1/markets',g);const wanted=new Set([...assets.filter(a=>a.type==='perp').map(a=>mlBase(a.binance)),'BTC','ETH','SOL','HYPE']);const ids=(q.results||[]).map(a=>a.symbol).filter(s=>typeof s==='string'&&s.endsWith('-USD-PERP')&&wanted.has(mlBase(s)));if(!ids.length)throw Error();rec.desc=ids.length+' 市场 / REST 20秒分批，非实时全量';let i=0;const since=new Map();async function tick(){if(!alive())return;const s=ids[i++%ids.length];try{const start=since.get(s)||Math.max(ML.start,Date.now()-60000),end=Date.now();let cursor='',complete=false;for(let j=0;j<3;j++){const u=new URL('https://api.prod.paradex.trade/v1/trades');if(cursor)u.searchParams.set('cursor',cursor);else{u.searchParams.set('market',s);u.searchParams.set('start_at',String(start));u.searchParams.set('end_at',String(end));u.searchParams.set('page_size','1000');}const a=await mlFetch(u,g);if(!alive())return;for(const t of a.results||[])if(t.trade_type==='LIQUIDATION')mlFill('Paradex',t,t.market,mlSide(t.side),t.created_at,t.price,t.size,+t.price*+t.size,t.id,{delayed:true});cursor=a.next;if(!cursor){complete=true;break;}}since.set(s,end-1000);rec.state=complete?'已连接':'轮询分页上限 / 可能漏报';}catch{rec.state='轮询失败';}if(alive())mlTimer(tick,Math.max(1500,20000/ids.length));}tick();}catch{rec.state='合约发现失败';}}
-function mlExtraStart(g){mlIronStart(g);mlBitfinex();mlHTX();mlBitMEX();mlParadex(g);}
+function mlExtraStart(g){mlIronStart(g);mlBitfinex();mlHTX();mlParadex(g);}
 const ML_CASCADE={threshold:1000000,events:new Map(),last:new Map()};
 function mlCascade(x){if(!x.amount||x.delayed||x.orderOnly||Date.now()-x.t>15000||x.t>Date.now()+3000)return;const key=x.base+'|'+x.side,now=Date.now();let a=ML_CASCADE.events.get(key)||[];a=a.filter(v=>now-v.at<=10000);a.push({at:now,amount:x.amount,venue:x.venue});ML_CASCADE.events.set(key,a);if(ML_CASCADE.events.size>1000)ML_CASCADE.events.delete(ML_CASCADE.events.keys().next().value);const total=a.reduce((n,v)=>n+v.amount,0),venues=new Set(a.map(v=>v.venue));if(total>=ML_CASCADE.threshold&&venues.size>=2&&now-(ML_CASCADE.last.get(key)||0)>30000){ML_CASCADE.last.set(key,now);mlAlert(x.base,3,x.side,true);}}
 applySavedSymbols();arrangeSaved();
