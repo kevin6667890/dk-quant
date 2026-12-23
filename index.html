@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V53 · 全球行情终端</title>
+<title>V54 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1652,14 +1652,18 @@ const FLOW_VENUES=['Binance','OKX','Bybit','Bitget'];
 function flowMessage(q){
  const c=liveChart;if(!c||q.s!==c.sym||!c.tapeQueue)return;const now=Date.now();
  if(q.k==='b'){
-  c.srvMiss=0;if(c.direct){flowDirectStop(c);flowSwitch(c);}
+  // A server that is cut off from Binance, or whose fills arrive seconds late, counts as missing. Coming back takes
+  // about 10 s of good frames, so a flaky link doesn't flip back and forth.
+  const lags=c.srvLags||(c.srvLags=[]),late=lags.length>=5&&Math.min(...lags)>2500,good=String(q.v).split('|').includes('Binance')&&!late;
+  c.srvGood=good?(c.srvGood||0)+1:0;if(good)c.srvMiss=0;
+  if(c.direct){if(c.srvGood<100)return;flowDirectStop(c);flowSwitch(c);}
   if(c.srvSources!==q.v){c.srvSources=q.v;c.bookMarkPrev=null;}
   c.srvBook={rows:q,bestBid:q.bb,bestAsk:q.ba,at:now,ratio:q.r,partial:!!q.h};c.pollOK=now;
   const seen=c.tapeSourceLast=Object.create(null);for(const v of q.l||[])seen[v]=now;
   if(!document.hidden)paintDerivatives(c);return;
  }
- if(c.direct&&q.k==='t')return; // the switch happens on the next book frame
- if(c.direct){flowDirectStop(c);flowSwitch(c);}
+ if(q.k==='t'&&q.x?.length){const l=c.srvLags||(c.srvLags=[]);l.push(now-Math.max(...q.x.map(x=>x[3])));if(l.length>10)l.shift();}
+ if(c.direct)return; // the switch back happens on a book frame
  const batch=[];let oldest=Infinity;
  for(const [v,p,z,t,buy] of q.x)if(p>0&&z>0&&t>0){batch.push({p,v:z,t,buy:!!buy,src:FLOW_VENUES[v]||'Binance'});if(t<oldest)oldest=t;}
  if(!batch.length)return;
@@ -2232,7 +2236,12 @@ function mlServer(){
  try{ws=SV.ws=new WebSocket(ML_SERVER);}catch{gone();return;}
  ws.onmessage=e=>{
   if(SV.ws!==ws)return;SV.last=Date.now();let q;try{q=JSON.parse(e.data);}catch{return;}
-  if(q.k==='snap'){if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct)mlDirectStop();if(liveChart)flowAsk();}
+  if(q.k==='snap'){if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct&&!(SV.bad>0))mlDirectStop();if(liveChart)flowAsk();}
+  else if(q.k==='h'){
+   // Late heartbeats, or a server that lost its main venues: also listen directly. Events seen twice count once.
+   const bad=Date.now()-q.t>6000||q.bad;SV.bad=bad?Math.max(1,(SV.bad||0)+1):Math.min(-1,(SV.bad||0)-1);
+   if(SV.ready&&SV.bad>=2)mlDirect();else if(SV.ready&&SV.bad<=-3&&ML.direct)mlDirectStop();
+  }
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
  };
