@@ -1,11 +1,12 @@
 'use strict';
 // DK Quant liquidation collector. Listens to every venue's public feed around the clock, keeps the last 4 h by minute,
 // today's hourly totals (Toronto day) and the last 30 min of events, and streams them to the page over one WebSocket.
+// The order book, trade tape and taker ratio for open charts are in flow.cjs and use the same connection to the page.
 // Read-only: public market data only, no keys, no orders. Needs Node 18+ and the "ws" package (Ubuntu: nodejs, node-ws).
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 2;
+const VERSION = 3;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -43,17 +44,16 @@ function snapshot(now, seenToo) {
   const b = []; for (const v of S.buckets.values()) if (v.minute >= first) b.push([v.minute, 'all', v.venue, v.side, v.n, cents(v.amount), v.unknown]);
   const r = []; for (const x of S.rows) { if (x.t > cut) r.push([x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]); if (r.length >= 500) break; }
   const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
-  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
+  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) }, ...(seenToo ? { flow: flow.state() } : {}) };
 }
-let savedVersion = -1;
 function save() {
-  if (savedVersion === S.version) return;
-  try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); savedVersion = S.version; }
+  try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); }
   catch (e) { log('save failed', e.message); }
 }
+let keptFlow = null;
 function restore() {
   let d; try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return; }
-  const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
+  keptFlow = d.flow; const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
   if (d.day?.start === today.start) today.h.forEach((h, i) => { for (const k of [0, 1]) if (d.day.h[i]?.[k] > 0) h[k] = d.day.h[i][k]; });
   for (const [minute, , venue, side, n, amount, unknown] of d.b || []) if (minute >= first) S.buckets.set([minute, venue, side].join('|'), { minute, venue, side, n, amount, unknown });
   for (const [venue, symbol, base, side, t, price, amount, f] of d.r || []) if (t > now - KEEP_MS) S.rows.push({ venue, symbol, base, side, t, price, amount, orderOnly: !!(f & 1), delayed: !!(f & 2), estimated: !!(f & 4) });
@@ -97,7 +97,8 @@ async function getJSON(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'dk-quant' } });
   if (!r.ok) throw Error('HTTP ' + r.status); return r.json();
 }
-// o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat. Reconnects forever.
+// o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw,
+// stale: reconnect after this many ms without data. Reconnects forever.
 function connect(key, venue, o, attempt = 0) {
   const old = links.get(key); if (old) drop(old);
   const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
@@ -106,14 +107,16 @@ function connect(key, venue, o, attempt = 0) {
   const beat = setInterval(() => {
     if (ws.readyState !== 1) return;
     if (Date.now() - rec.last > 75000) { rec.issue = '超过 75 秒没有回应'; ws.terminate(); return; }
+    if (o.stale && Date.now() - rec.data > o.stale) { rec.issue = '长时间没有数据'; ws.terminate(); return; }
     ws.ping(); if (o.ping) ws.send(o.ping());
   }, 20000);
-  ws.on('open', () => { opened = rec.last = Date.now(); rec.state = '已连接'; for (const m of o.subs ? o.subs() : []) ws.send(m); });
+  ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); for (const m of o.subs ? o.subs() : []) ws.send(m); });
   ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
   ws.on('message', (data, binary) => {
     if (rec.dead) return; rec.last = Date.now();
-    let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : data); } catch { return; }
+    let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : o.text ? o.text(String(data)) : data); } catch { return; }
     if (q.error || q.event === 'error' || q.success === false) { rec.issue = String(q.error?.message || q.error || q.msg || q.message || q.ret_msg || '订阅被拒绝').slice(0, 160); return; }
+    if (q.op !== 'pong' && q.ret_msg !== 'pong') rec.data = rec.last;
     try { o.handle(q, ws); } catch (e) { rec.issue = 'parse: ' + e.message; }
   });
   ws.on('error', e => { rec.issue = String(e.message).slice(0, 160); });
@@ -203,6 +206,8 @@ function htx(a) {
   setTimeout(() => { n.sent = true; const x = n.a; fill('HTX', x.contract_code, x.direction, x.created_at, x.price, x.amount, x.trade_turnover, null, { estimated: true }); }, 400);
   setTimeout(() => { if (htxHeld.get(key) === n) htxHeld.delete(key); }, 3000);
 }
+
+const flow = require('./flow.cjs')({ connect, drop, links, okx, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 
 function startSimple() {
   connect('Binance', 'Binance', { url: 'wss://fstream.binance.com/market/ws/!forceOrder@arr', handle: forceOrders('Binance') });
@@ -296,11 +301,12 @@ async function keepList(venue, load, basics) {
 function status() {
   const now = Date.now(), venues = {};
   for (const r of links.values()) {
+    if (r.key.startsWith('f:')) continue;
     const v = venues[r.venue] || (venues[r.venue] = { up: 0, links: 0, events: S.count[r.venue]?.n || 0, lastEventSec: S.count[r.venue] ? Math.round((now - S.count[r.venue].last) / 1000) : null, drops: 0 });
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status() };
 }
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
@@ -312,6 +318,8 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (q?.op !== 'flow') return; ws.want = q.s; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ws.want); }, 30); });
+  ws.on('close', () => flow.watch(ws, null));
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
 });
@@ -325,12 +333,12 @@ function stop() { save(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const mtime = fs.statSync(__filename).mtimeMs;
-setInterval(() => { try { if (fs.statSync(__filename).mtimeMs !== mtime) { log('new version, restarting'); stop(); } } catch { } }, 5000);
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs')].map(f => fs.statSync(f).mtimeMs).join(), mtime = stamp();
+setInterval(() => { try { if (stamp() !== mtime) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
 restore(); day();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startIron(); startParadex();
-keepList('OKX', okxSpecs);
+keepList('OKX', okxSpecs); flow.start(keptFlow);
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
 keepList('Gate', gateSpecs); startGate();
