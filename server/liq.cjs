@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 5;
+const VERSION = 6;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -97,11 +97,11 @@ async function getJSON(url) {
   if (!r.ok) throw Error('HTTP ' + r.status); return r.json();
 }
 // o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw,
-// stale: reconnect after this many ms without data. Reconnects forever.
+// stale: reconnect after this many ms without data, pace: ms between subscribe messages, deflate: offer compression. Reconnects forever.
 function connect(key, venue, o, attempt = 0) {
   const old = links.get(key); if (old) drop(old);
   const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
-  const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: false });
+  const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate });
   let opened = 0;
   const beat = setInterval(() => {
     if (ws.readyState !== 1) return;
@@ -109,7 +109,7 @@ function connect(key, venue, o, attempt = 0) {
     if (o.stale && Date.now() - rec.data > o.stale) { rec.issue = '长时间没有数据'; ws.terminate(); return; }
     ws.ping(); if (o.ping) ws.send(o.ping());
   }, 20000);
-  ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); for (const m of o.subs ? o.subs() : []) ws.send(m); });
+  ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); (o.subs ? o.subs() : []).forEach((m, i) => { if (!o.pace) ws.send(m); else setTimeout(() => { if (ws.readyState === 1) ws.send(m); }, i * o.pace); }); });
   ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
   ws.on('message', (data, binary) => {
     if (rec.dead) return; rec.last = Date.now();
@@ -287,6 +287,39 @@ async function startParadex() {
   }
 }
 
+// Venues without a liquidation feed: read every public trade and keep those marked as liquidations. Their first message
+// also holds old trades; event() drops anything from before this run or older than ten minutes.
+const krakenFeed = part => ({
+  url: 'wss://futures.kraken.com/ws/v1', subs: () => [J({ event: 'subscribe', feed: 'trade', product_ids: part }), J({ event: 'subscribe', feed: 'heartbeat' })],
+  handle(q) { for (const t of q.trades || (q.feed === 'trade' ? [q] : [])) if (/liquidation/i.test(t.type)) { const inverse = t.product_id?.startsWith('PI_'); fill('Kraken', t.product_id, t.side, t.time, t.price, t.qty, inverse ? t.qty : t.qty * t.price, t.uid, { estimated: false }); } },
+});
+async function krakenList() { resubscribe('Kraken', ((await getJSON('https://futures.kraken.com/derivatives/api/v3/instruments')).instruments || []).filter(i => i.tradeable && /^P[FI]_/.test(i.symbol)).map(i => i.symbol), 400, krakenFeed); }
+const dydxFeed = part => ({
+  url: 'wss://indexer.dydx.trade/v4/ws', deflate: true, pace: 100, subs: () => part.map(id => J({ type: 'subscribe', channel: 'v4_trades', id, batched: true })),
+  handle(q) { if (q.type === 'error') throw Error(q.message); for (const c of [q.contents].flat()) for (const t of c?.trades || []) if (t.type === 'LIQUIDATED') fill('dYdX', q.id, t.side, t.createdAt, t.price, t.size, t.price * t.size, t.id, { estimated: false }); },
+});
+async function dydxList() { resubscribe('dYdX', Object.values((await getJSON('https://indexer.dydx.trade/v4/perpetualMarkets')).markets || {}).filter(m => m.status === 'ACTIVE').sort((a, b) => b.volume24H - a.volume24H).slice(0, 60).map(m => m.ticker), 30, dydxFeed); }
+// readonly: Lighter's documented public-data access. The taker is always the liquidated side.
+const lighterFeed = part => ({
+  url: 'wss://mainnet.zklighter.elliot.ai/stream?readonly=true', pace: 60, ping: () => J({ type: 'ping' }), subs: () => part.map(id => J({ type: 'subscribe', channel: 'trade/' + id })),
+  handle(q, ws) { if (q.type === 'ping') ws.send(J({ type: 'pong' })); for (const t of q.liquidation_trades || []) if (t.type === 'liquidation' && t.market_kind !== 'spot') fill('Lighter', t.market_symbol, t.is_maker_ask ? 'BUY' : 'SELL', t.timestamp, t.price, t.size, t.usd_amount, t.trade_id_str, { estimated: false }); },
+});
+async function lighterList() { resubscribe('Lighter', ((await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details || []).filter(m => m.status === 'active').map(m => String(m.market_id)), 80, lighterFeed); }
+function startDeribit() {
+  connect('Deribit', 'Deribit', {
+    url: 'wss://www.deribit.com/ws/api/v2', subs: () => [J({ jsonrpc: '2.0', id: 1, method: 'public/subscribe', params: { channels: ['trades.future.any.100ms'] } }), J({ jsonrpc: '2.0', id: 2, method: 'public/set_heartbeat', params: { interval: 30 } })],
+    handle(q, ws) {
+      if (q.params?.type === 'test_request') ws.send(J({ jsonrpc: '2.0', id: 3, method: 'public/test' }));
+      if (q.method !== 'subscription') return;
+      // liquidation: which side of the trade was liquidated, taker (T), maker (M) or both (MT).
+      for (const t of q.params.data || []) for (const who of t.liquidation || '') {
+        const side = who === 'T' ? t.direction : t.direction === 'buy' ? 'sell' : 'buy', linear = /_USD[CTE]-/.test(t.instrument_name);
+        fill('Deribit', t.instrument_name, side, t.timestamp, t.price, t.amount, linear ? t.amount * t.price : t.amount, t.trade_id + who, { base: t.instrument_name.split(/[-_]/)[0], estimated: false });
+      }
+    },
+  });
+}
+
 // Contract lists: hourly; retried every 30 s after a failure. Until a first list arrives, only the main coins.
 async function keepList(venue, load, basics) {
   for (let fails = 0; ;) {
@@ -343,7 +376,8 @@ setInterval(() => { try { if (stamp() !== code) { log('new version, restarting')
 
 restore(); day();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
-startSimple(); startOKX(); startIron(); startParadex();
+startSimple(); startOKX(); startDeribit(); startIron(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
 keepList('Gate', gateSpecs); startGate();
+keepList('Kraken', krakenList); keepList('dYdX', dydxList); keepList('Lighter', lighterList);
