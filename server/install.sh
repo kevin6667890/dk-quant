@@ -1,7 +1,7 @@
 #!/bin/bash
 # DK Quant server install (Ubuntu 24.04). Safe to run again. Usage: sudo bash install.sh
 set -euo pipefail
-IP=${DK_IP:-47.79.34.3}
+IP=${DK_IP:-52.196.236.117}
 HOST=${DK_HOST:-${IP//./-}.sslip.io}
 REPO=https://github.com/kevin6667890/dk-quant.git
 [ "$(id -u)" = 0 ] || { echo "请在命令前面加 sudo"; exit 1; }
