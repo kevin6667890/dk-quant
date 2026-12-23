@@ -7,7 +7,7 @@ const TEST = process.env.PUSH_TEST_HOST || '';
 const WINDOW = 300000, HOLD = 30 * 60000, MAX_SUBS = 20, SITE = 'https://kevin6667890.github.io/dk-quant/';
 // Thresholds from 28 days of candles (Nov 25 - Dec 23, 2026): gold hardly moves, Zhipu and SanDisk move most.
 const SCALE = { XAUUSDT: 1 / 3, ZHIPUUSDT: 4 / 3, SNDKUSDT: 4 / 3 };
-const DEFAULTS = { move: 1, main: 2, other: 3, one: 1, oneM: 1, burst: 1, burstM: 20, quiet: 0, from: 1, to: 9, tz: 'America/Toronto', syms: [], levels: [] };
+const DEFAULTS = { move: 1, main: 2, other: 3, one: 1, oneM: 1, burst: 1, burstM: 20, quiet: 0, from: 1, to: 9, tz: 'America/Toronto', own: 0, syms: [], levels: [] };
 const b64 = b => Buffer.from(b).toString('base64url'), un = s => Buffer.from(String(s), 'base64url'), hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
 const isSym = s => typeof s === 'string' && /^[A-Z0-9]{2,20}USDT$/.test(s);
 const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? v : d; };
@@ -53,17 +53,30 @@ module.exports = function createPush(api) {
   let watched = new Set(), levels = new Map();
   function index() {
     watched = new Set(); levels = new Map();
-    for (const u of S.subs) { if (u.set.move) for (const s of u.set.syms) watched.add(s); for (const l of u.set.levels) { watched.add(l.s); if (!levels.has(l.s)) levels.set(l.s, []); levels.get(l.s).push([u, l]); } }
+    for (const u of S.subs) { if (u.set.move) for (const s of u.set.syms) watched.add(s); for (const l of u.set.levels) if (!l.hit) { watched.add(l.s); if (!levels.has(l.s)) levels.set(l.s, []); levels.get(l.s).push([u, l]); } }
   }
   const px = new Map(); let liqs = [];
   function trade(s, p) {
     if (!watched.has(s)) return; const sec = Math.floor(Date.now() / 1000); let a = px.get(s); if (!a) px.set(s, a = { b: [], last: p });
     a.last = p; const t = a.b.at(-1); if (t?.sec === sec) { if (p > t.hi) t.hi = p; if (p < t.lo) t.lo = p; } else a.b.push({ sec, hi: p, lo: p });
-    for (const [u, l] of levels.get(s) || []) if (!l.done && (l.up ? p >= l.p : p <= l.p)) {
-      l.done = true; u.set.levels = u.set.levels.filter(x => x !== l); setImmediate(() => { index(); save(); });
-      send(u, { title: `${nameOf(s)} 到价 ${price(l.p)}`, body: `${l.up ? '涨到' : '跌到'}你设的价位，现价 ${price(p)}`, tag: 'lv' + s + l.p, c: s }, 43200);
+    for (const [u, l] of levels.get(s) || []) if (!l.hit && (l.up ? p >= l.p : p <= l.p)) {
+      l.hit = { t: Date.now(), p, n: 0, next: 0 }; setImmediate(() => { index(); save(); deliver(); });
     }
   }
+  // A price level that was reached stays on file until the phone's push service has taken it: again after 20 s, 40 s ... 5 min, for six hours.
+  let delivering = false;
+  async function deliver() {
+    if (delivering) return; delivering = true;
+    try {
+      for (const u of [...S.subs]) for (const l of [...u.set.levels]) {
+        const h = l.hit; if (!h || h.next > Date.now()) continue; const age = Date.now() - h.t;
+        const ok = age > 21600000 || await send(u, { title: `${nameOf(l.s)} 到价 ${price(l.p)}`, body: `${l.up ? '涨到' : '跌到'}你设的价位，` + (age > 60000 ? `${Math.round(age / 60000)} 分钟前到的，当时 ${price(h.p)}` : `现价 ${price(h.p)}`), tag: 'lv' + l.s + l.p, c: l.s }, 43200);
+        if (ok) u.set.levels = u.set.levels.filter(x => x !== l); else h.next = Date.now() + Math.min(300000, 20000 * 2 ** h.n++); save();
+      }
+    } catch (e) { log('push levels', e.message); }
+    delivering = false;
+  }
+  setInterval(deliver, 10000);
   const since = (now, base) => { let long = 0, all = 0; for (const x of liqs) if (now - x.t < WINDOW && (!base || x.base === base)) { all += x.v; if (x.long) long += x.v; } return [all, long]; };
   setInterval(() => {
     const now = Date.now(), cut = Math.floor((now - WINDOW) / 1000);
@@ -94,24 +107,27 @@ module.exports = function createPush(api) {
 
   // ---- Settings from the phone ----
   function clean(q, old) {
-    const o = { ...DEFAULTS, syms: [], levels: [] }; for (const k of ['move', 'one', 'burst', 'quiet']) o[k] = q[k] ? 1 : 0;
+    const o = { ...DEFAULTS, syms: [], levels: [] }; for (const k of ['move', 'one', 'burst', 'quiet', 'own']) o[k] = q[k] ? 1 : 0;
     o.main = num(q.main, .2, 50, 2); o.other = num(q.other, .2, 50, 3); o.oneM = num(q.oneM, .05, 1000, 1); o.burstM = num(q.burstM, .5, 5000, 20); o.from = Math.floor(num(q.from, 0, 23, 1)); o.to = Math.floor(num(q.to, 0, 23, 9));
     try { new Intl.DateTimeFormat('en-US', { timeZone: String(q.tz) }); o.tz = String(q.tz); } catch { }
     o.syms = [...new Set((Array.isArray(q.syms) ? q.syms : []).filter(isSym))].slice(0, 16);
-    for (const l of (Array.isArray(q.levels) ? q.levels : []).slice(0, 20)) if (isSym(l?.s) && num(l.p, 1e-9, 1e9, 0) && !o.levels.some(x => x.s === l.s && x.p === +l.p)) o.levels.push(old?.levels.find(x => x.s === l.s && x.p === +l.p) || { s: l.s, p: +l.p, up: !!l.up });
+    for (const l of (Array.isArray(q.levels) ? q.levels : []).slice(0, 20)) if (isSym(l?.s) && num(l.p, 1e-9, 1e9, 0) && !o.levels.some(x => x.s === l.s && x.p === +l.p)) o.levels.push(old?.levels.find(x => !x.hit && x.s === l.s && x.p === +l.p) || { s: l.s, p: +l.p, up: !!l.up });
+    if (old) o.levels.push(...old.levels.filter(l => l.hit)); // still to be delivered
     return o;
   }
-  const find = ep => S.subs.find(x => x.ep === ep), tell = (ws, u, more) => api.sendTo(ws, JSON.stringify({ k: 'p', key: pub, on: !!u, set: u ? { ...u.set, levels: u.set.levels.map(({ s, p, up }) => ({ s, p, up })) } : null, ...more }));
+  const find = ep => S.subs.find(x => x.ep === ep), tell = (ws, u, more) => api.sendTo(ws, JSON.stringify({ k: 'p', key: pub, on: !!u, set: u ? { ...u.set, levels: u.set.levels.filter(l => !l.hit).map(({ s, p, up }) => ({ s, p, up })) } : null, ...more }));
   async function message(ws, q) {
     if (Date.now() - (ws.pushAt || 0) < 100) await new Promise(r => setTimeout(r, 100)); ws.pushAt = Date.now();
     if (q.a === 'key') return tell(ws, find(q.ep));
     if (q.a === 'off') { S.subs = S.subs.filter(x => x.ep !== q.ep); index(); save(); return tell(ws, null); }
-    if (q.a === 'test') { const u = find(q.ep); if (!u || Date.now() - (u.testAt || 0) < 3000) return; u.testAt = Date.now(); const ok = await send(u, { title: 'DK Quant 推送正常', body: '以后异动、大额爆仓和到价提醒都会这样弹出来', tag: 'test' }, 60); return tell(ws, find(q.ep), { test: ok, why: ok ? '' : stat.issue }); }
+    if (q.a === 'test') { const u = find(q.ep); if (!u || Date.now() - (u.testAt || 0) < 3000) return; u.testAt = Date.now(); const ok = await send(u, { title: 'DK Quant 推送正常', body: '以后异动、大额爆仓和到价提醒都会这样弹出来', tag: 'test' }, 60); save(); return tell(ws, find(q.ep), { test: ok, why: ok ? '' : stat.issue }); }
     if (q.a !== 'set') return; let u = find(q.ep);
     if (!u) {
       let h; try { const x = new URL(q.ep); if (x.protocol === 'https:' && !x.port && !x.username) h = x.hostname; else if (TEST && x.host === TEST) h = 'ok'; } catch { }
       if (!h || h !== 'ok' && !HOSTS.some(r => r.test(h)) || String(q.ep).length > 1000 || un(q.p).length !== 65 || un(q.au).length !== 16) return tell(ws, null, { err: '这个浏览器的推送地址不支持' });
-      if (S.subs.length >= MAX_SUBS) S.subs.sort((a, b) => (a.ok || a.at) - (b.ok || b.at)).shift();
+      // A working phone is never pushed out by a newcomer; only registrations that never took a message within a day make room.
+      if (S.subs.length >= MAX_SUBS) S.subs = S.subs.filter(x => x.ok || Date.now() - x.at < 86400000);
+      if (S.subs.length >= MAX_SUBS || (ws.pushNew = (ws.pushNew || 0) + 1) > 5) return tell(ws, null, { err: '登记的设备太多了，明天再试' });
       S.subs.push(u = { ep: q.ep, p: q.p, a: q.au, at: Date.now(), sent: {}, set: clean(q.set || {}) });
     } else u.set = clean(q.set || {}, u.set);
     index(); save(); tell(ws, u);

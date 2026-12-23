@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 15;
+const VERSION = 16;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -44,7 +44,7 @@ function snapshot(now, seenToo) {
   const b = []; for (const v of S.buckets.values()) if (v.minute >= first) b.push([v.minute, 'all', v.venue, v.side, v.n, cents(v.amount), v.unknown]);
   const r = []; for (const x of S.rows) { if (x.t > cut) r.push([x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]); if (r.length >= 500) break; }
   const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
-  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
+  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -40000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
 }
 function save() {
   try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); }
@@ -74,7 +74,9 @@ function event(x) {
   x.amount = Number.isFinite(x.amount) && x.amount > 0 ? x.amount : null;
   const key = x.id ? [x.venue, x.symbol, x.side, x.id].join('|') : [x.venue, x.symbol, x.side, x.t, x.price, x.amount, x.qty].join('|');
   if (S.seen.has(key)) return;
-  S.seen.set(key, x.t); if (S.seen.size > 20000) S.seen.delete(S.seen.keys().next().value);
+  S.seen.set(key, x.t);
+  // Venues are re-read up to ten minutes back, so a key is forgotten by age; the count only guards the memory.
+  if (S.seen.size > 20000) for (const [k, t] of S.seen) { if (t > now - 900000 && S.seen.size < 300000) break; S.seen.delete(k); }
   S.rows.unshift(x); if (S.rows.length > MAX_ROWS) S.rows.length = MAX_ROWS;
   S.version++; const c = S.count[x.venue] || (S.count[x.venue] = { n: 0, last: 0 }); c.n++; c.last = now;
   if (!x.orderOnly) {
