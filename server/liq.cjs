@@ -1,12 +1,12 @@
 'use strict';
 // DK Quant liquidation collector. Listens to every venue's public feed around the clock, keeps the last 4 h by minute,
 // today's hourly totals (Toronto day) and the last 30 min of events, and streams them to the page over one WebSocket.
-// The order book, trade tape and taker ratio for open charts are in flow.cjs and use the same connection to the page.
+// The order book and trade tape for open charts are in flow.cjs and use the same connection to the page.
 // Read-only: public market data only, no keys, no orders. Needs Node 18+ and the "ws" package (Ubuntu: nodejs, node-ws).
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 4;
+const VERSION = 5;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -44,16 +44,15 @@ function snapshot(now, seenToo) {
   const b = []; for (const v of S.buckets.values()) if (v.minute >= first) b.push([v.minute, 'all', v.venue, v.side, v.n, cents(v.amount), v.unknown]);
   const r = []; for (const x of S.rows) { if (x.t > cut) r.push([x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]); if (r.length >= 500) break; }
   const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
-  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) }, ...(seenToo ? { flow: flow.state() } : {}) };
+  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -10000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
 }
 function save() {
   try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); }
   catch (e) { log('save failed', e.message); }
 }
-let keptFlow = null;
 function restore() {
   let d; try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return; }
-  keptFlow = d.flow; const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
+  const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
   if (d.day?.start === today.start) today.h.forEach((h, i) => { for (const k of [0, 1]) if (d.day.h[i]?.[k] > 0) h[k] = d.day.h[i][k]; });
   for (const [minute, , venue, side, n, amount, unknown] of d.b || []) if (minute >= first) S.buckets.set([minute, venue, side].join('|'), { minute, venue, side, n, amount, unknown });
   for (const [venue, symbol, base, side, t, price, amount, f] of d.r || []) if (t > now - KEEP_MS) S.rows.push({ venue, symbol, base, side, t, price, amount, orderOnly: !!(f & 1), delayed: !!(f & 2), estimated: !!(f & 4) });
@@ -318,7 +317,7 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
-  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (q?.op !== 'flow') return; ws.want = q.s; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ws.want); }, 30); });
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (q?.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
   ws.on('close', () => flow.watch(ws, null));
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
@@ -345,6 +344,6 @@ setInterval(() => { try { if (stamp() !== code) { log('new version, restarting')
 restore(); day();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startIron(); startParadex();
-keepList('OKX', okxSpecs); flow.start(keptFlow);
+keepList('OKX', okxSpecs); flow.start();
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
 keepList('Gate', gateSpecs); startGate();
