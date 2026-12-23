@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V66 · 全球行情终端</title>
+<title>V67 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -614,6 +614,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-mini.pm-float.pm-narrow .pm-window{grid-column:2;grid-row:3}
 #pnl-mini.pm-float.pm-narrow .pm-value,#pnl-mini.pm-float.pm-narrow #pm-pct{font-size:clamp(18px,5.8cqw,24px)}
 /* V65: OKX account (read-only) */
+#pnl-dialog .p-hold>div{min-width:0}
 #pnl-mini .pm-label em,#pnl-dialog .p-label em{font-style:normal;margin-left:7px;font-weight:600;color:#cfc8b8}
 #pnl-mini .pm-label em.warn,#pnl-dialog em.warn,#pnl-loan .warn{color:#e9a23b}#pnl-mini .pm-label em.bad,#pnl-dialog em.bad,#pnl-loan .bad{color:#f0485a}#pnl-mini .pm-label em.old,#pnl-dialog em.old{color:#77736a}
 #pnl-loan .ln-bar{position:relative;height:8px;border-radius:4px;background:#2b2820;margin:20px 0 7px}
@@ -672,7 +673,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值<em id="pm-ltv"></em></span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
@@ -2477,7 +2478,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  let cfg={rows:[],debt:0,fx:7,ccy:'USD',since:0,archive:{}};
  try{const saved=JSON.parse(safeStorage.get(key)||'null');if(saved&&Array.isArray(saved.rows))cfg={...cfg,...saved};}catch{}
  const finite=v=>Number.isFinite(Number(v))?Number(v):0;
- cfg.rows=cfg.rows.filter(r=>r&&/^[A-Z0-9]{2,20}$/.test(r.s)&&Number(r.q)>0).map(r=>({s:r.s,q:Math.max(0,finite(r.q)),c:Math.max(0,finite(r.c))}));
+ // A row with perp is a contract: q is signed (short < 0) and only its unrealised profit, q × (price − ref), belongs to the account.
+ cfg.rows=cfg.rows.filter(r=>r&&/^[A-Z0-9]{2,20}$/.test(r.s)&&(r.perp?Number(r.q)&&Number.isFinite(Number(r.ref)):Number(r.q)>0)).map(r=>r.perp?{s:r.s,q:finite(r.q),c:Math.max(0,finite(r.c)),perp:1,ref:finite(r.ref),lev:finite(r.lev),liq:finite(r.liq)}:{s:r.s,q:Math.max(0,finite(r.q)),c:Math.max(0,finite(r.c))});
+ const val=(r,p)=>r.perp?r.q*(p-r.ref):r.q*p;
  cfg.debt=Math.max(0,finite(cfg.debt));cfg.fx=finite(cfg.fx)>0?finite(cfg.fx):7;cfg.ccy=cfg.ccy==='CNY'?'CNY':'USD';
  cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
@@ -2496,14 +2499,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function persist(){const keys=Object.keys(cfg.archive).sort().slice(0,-400);for(const k of keys)delete cfg.archive[k];return safeStorage.set(key,JSON.stringify(cfg))}
  const extraPx=new Map(); // coins held on OKX that have no tile on the home page
  function price(s){if(stable(s))return {p:1,stale:false};const a=assets.find(a=>a.type==='perp'&&a.binance===s+'USDT');if(!a){const x=extraPx.get(s);return x?{p:x.p,stale:Date.now()-x.t>90000}:{p:null,stale:true};}const st=state[a.id];return {p:Number.isFinite(st.price)&&st.price>0?st.price:null,stale:!st.readAt||Date.now()-st.readAt>15000||!!st.error};}
- function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=r.q*v.p;if(r.c>0)profit+=r.q*(v.p-r.c);else if(r.q*v.p>50)costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
- function buildRows(){rowEls=[];const host=el('pnl-holdings');host.replaceChildren();for(const r of cfg.rows){const e=document.createElement('div');e.className='p-hold';e.innerHTML='<div><b></b><small></small></div><div><b></b></div><div><b></b><small></small></div><div><b></b><small></small></div>';const n=[...e.querySelectorAll('b,small')];n[0].textContent=r.s;n[1].textContent=holdText(r);host.append(e);rowEls.push(n);}if(!rowEls.length){const e=document.createElement('p');e.className='p-muted';e.textContent='尚未录入持仓';host.append(e);}}
- const costOld=r=>{const c=cfg.auto&&cfg.cost?.[r.s];return !!c&&c.c>0&&c.q>0&&Math.abs(r.q/c.q-1)>.01;},holdText=r=>+r.q.toFixed(8)+(costOld(r)?' · 成本待更新':'');
- function buildEditor(){const f=el('pnl-fields');f.replaceChildren();for(const s of [...new Set([...symbols(),...cfg.rows.map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s);if(!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
+ function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=val(r,v.p);if(r.c>0)profit+=r.q*(v.p-r.c);else if(r.perp||r.q*v.p>50)costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
+ function buildRows(){rowEls=[];const host=el('pnl-holdings');host.replaceChildren();for(const r of cfg.rows){const e=document.createElement('div');e.className='p-hold';e.innerHTML='<div><b></b><small></small></div><div><b></b></div><div><b></b><small></small></div><div><b></b><small></small></div>';const n=[...e.querySelectorAll('b,small')];n[0].textContent=r.perp?r.s+(r.q>0?' 永续多':' 永续空'):r.s;n[1].textContent=holdText(r);host.append(e);rowEls.push(n);}if(!rowEls.length){const e=document.createElement('p');e.className='p-muted';e.textContent='尚未录入持仓';host.append(e);}}
+ const costOld=r=>{const c=cfg.auto&&cfg.cost?.[r.s];return !!c&&c.c>0&&c.q>0&&Math.abs(r.q/c.q-1)>.01;},holdText=r=>r.perp?'Bybit '+Math.abs(+r.q.toFixed(8))+(r.lev?' · '+r.lev+'x':'')+(r.liq?' · 强平 '+r.liq.toLocaleString('en-US',{maximumFractionDigits:r.liq>100?0:4}):''):+r.q.toFixed(8)+(costOld(r)?' · 成本待更新':'');
+ function buildEditor(){const f=el('pnl-fields');f.replaceChildren();for(const s of [...new Set([...symbols(),...cfg.rows.filter(r=>!r.perp).map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s&&!x.perp);if(!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
   dialog.querySelector('#pnl-editor .p-inputrow.p-muted span:nth-child(2)').textContent=cfg.auto?'其他平台数量':'数量';dialog.querySelector('label[for=pnl-debt-input]').textContent=cfg.auto?'其他负债 USD':'负债 USD';function addField(s,r){const d=document.createElement('div');d.className='p-inputrow';d.dataset.pnlSymbol=s;const label=document.createElement('b');label.textContent=s;const q=document.createElement('input'),c=document.createElement('input');for(const n of [q,c]){n.type='number';n.min='0';n.step='any';}q.setAttribute('aria-label',s+' 数量');c.setAttribute('aria-label',s+' 均价 USD');q.value=cfg.auto?cfg.extra?.[s]||'':r?r.q:'';q.placeholder='0';c.value=r?r.c||'':stable(s)?'1':'';c.placeholder='选填';d.append(label,q,c);f.insertBefore(d,f.querySelector('select'));}}
  function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=day-i*DAY,e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
  async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
- function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=r.q*p;}return v}
+ function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=val(r,p);}return v}
  async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00 UTC':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length){historyStatus='录入持仓后显示';historyLoading=false;return;}
  const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
@@ -2606,7 +2609,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(covered)lastLiveFrame=t;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();if(!calendar.hidden){const d=new Date(day);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);buildCalendar();}}const a=actual();
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
- cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
+ cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs((target-prev)*r.q)<.005?target:prev+(target-prev)*.42;gross+=val(r,shown[i]);if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(r.perp||shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':(r.perp?'名义 ':'')+money(Math.abs(p*r.q)));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100*(r.q<0?-1:1)):'—');}});
  const entered=cfg.since>0,eq=complete&&entered?gross-cfg.debt:null,dayPL=eq!==null&&opening!==null?eq-opening:null,other=cfg.ccy==='USD'?'CNY':'USD';
  if(covered){rollingEq=eq;}else if(mode==='mini'){paint(el('pm-eq'),money(eq));paint(el('pm-alt'),eq===null?'—':money(eq,2,other));paint(el('pm-daily'),signed(dayPL),dayPL);paint(el('pm-daily-alt'),dayPL===null?'—':signed(dayPL,2,other),dayPL);paint(el('pm-pct'),dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);}else{paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered?money(cfg.debt):'—');
  paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':a.stale?'报价较旧':'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · 手动');
@@ -2638,7 +2641,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  window.addEventListener('resize',()=>{if(floating&&mode==='mini')fitFloat();lastDraw=0;});
  el('pnl-edit').onclick=()=>{const ed=el('pnl-editor');if(ed.hidden)buildEditor();ed.hidden=!ed.hidden;};
  el('pnl-save').onclick=()=>{const list=[];for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),qty=finite(q.value),cost=finite(c.value);if(qty>0)list.push({s:d.dataset.pnlSymbol,q:qty,c:Math.max(0,cost)});}const fx=Number(el('pnl-fx-input').value),debt=Number(el('pnl-debt-input').value);if(!Number.isFinite(fx)||fx<=0||fx>100||!Number.isFinite(debt)||debt<0){el('pnl-save-msg').textContent='请输入有效汇率和负债';return;}
-  if(cfg.auto){cfg.fx=fx;cfg.xdebt=debt;cfg.extra={};cfg.cost={};for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),x=d.dataset.pnlSymbol,n=Math.max(0,finite(q.value)),v=Math.max(0,finite(c.value));if(n)cfg.extra[x]=n;if(v)cfg.cost[x]={c:v,q:(cfg.okxQ?.[x]||0)+n};}
+  if(cfg.auto){cfg.fx=fx;cfg.xdebt=debt;cfg.extra={};cfg.cost={};for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),x=d.dataset.pnlSymbol,n=Math.max(0,finite(q.value)),v=Math.max(0,finite(c.value));if(n)cfg.extra[x]=n;if(v)cfg.cost[x]={c:v,q:(cfg.okxQ?.[x]||0)+(cfg.byQ?.[x]||0)+n};}
    merge(true);el('pnl-save-msg').textContent='已保存至本机';el('pnl-editor').hidden=true;return;}
   cfg.rows=list;cfg.fx=fx;cfg.debt=debt;resetRolling();cfg.since=Date.now();const ok=persist();el('pnl-save-msg').textContent=ok?'已保存至本机':'本机存储不可用，关闭页面会丢失';el('pnl-editor').hidden=ok;buildRows();shown=null;lastDraw=0;loadHistory();};
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(b=>b.onclick=()=>{cfg.ccy=b.dataset.pnlCcy;dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));persist();lastDraw=0;});
@@ -2653,24 +2656,26 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(v.mode==='mini'&&cfg.since)setTimeout(()=>{if(active())return;show('mini');if(v.floating&&!floating)el('pm-float').onclick();},300);
  }}catch{}
  setTimeout(()=>{setInterval(saveView,2000);addEventListener('pagehide',saveView);},1500);
- // V65: quantities and debt from the OKX account. Holdings elsewhere (cfg.extra) and cost prices stay typed in; the
+ // V65: quantities and debt from the OKX account; V67: and from Bybit (byQ, byDebt, byPos). Holdings elsewhere (cfg.extra) and cost prices stay typed in; the
  // figures from before the connection are kept in cfg.manual and come back when it is removed.
  let histBase=null;
  function merge(force){
-  const sum={...cfg.okxQ};for(const [k,v] of Object.entries(cfg.extra||{}))sum[k]=(sum[k]||0)+v;
-  const had=cfg.rows.map(r=>r.s),rows=Object.entries(sum).filter(([k,q])=>q>0&&price(k).p!==null).map(([k,q])=>({s:k,q,c:cfg.cost?.[k]?.c||(stable(k)?1:0)}));
-  const worth=r=>r.q*(price(r.s).p||0);rows.sort((a,b)=>{const i=had.indexOf(a.s),j=had.indexOf(b.s);return i>=0&&j>=0?i-j:i>=0?-1:j>=0?1:worth(b)-worth(a);});
-  const debt=(cfg.okxDebt||0)+(cfg.xdebt||0),total=rows.reduce((n,r)=>n+worth(r),0),b=histBase,limit=Math.max(1,total*.001);
+  const sum={...cfg.okxQ};for(const m of [cfg.byQ,cfg.extra])for(const [k,v] of Object.entries(m||{}))sum[k]=(sum[k]||0)+v;
+  const had=cfg.rows.filter(r=>!r.perp).map(r=>r.s),rows=Object.entries(sum).filter(([k,q])=>q>0&&price(k).p!==null).map(([k,q])=>({s:k,q,c:cfg.cost?.[k]?.c||(stable(k)?1:0)}));
+  const worth=r=>r.perp?0:r.q*(price(r.s).p||0);rows.sort((a,b)=>{const i=had.indexOf(a.s),j=had.indexOf(b.s);return i>=0&&j>=0?i-j:i>=0?-1:j>=0?1:worth(b)-worth(a);});
+  for(const r of cfg.byPos||[])if(price(r.s).p!==null)rows.push({...r});
+  const debt=(cfg.okxDebt||0)+(cfg.byDebt||0)+(cfg.xdebt||0),total=rows.reduce((n,r)=>n+worth(r),0),b=histBase,limit=Math.max(1,total*.001);
   // Interest changes the figures a little every hour; only a real change redraws the history.
-  const big=force||!b||b.rows.length!==rows.length||rows.some((r,i)=>b.rows[i].s!==r.s||Math.abs(b.rows[i].q-r.q)*(price(r.s).p||0)>limit)||Math.abs(b.debt-debt)>limit;
+  const big=force||!b||b.rows.length!==rows.length||rows.some((r,i)=>b.rows[i].s!==r.s||!b.rows[i].perp!==!r.perp||Math.abs(b.rows[i].q-r.q)*(price(r.s).p||0)>limit||r.perp&&Math.abs((b.rows[i].ref-r.ref)*r.q)>limit)||Math.abs(b.debt-debt)>limit;
   cfg.rows=rows;cfg.debt=debt;if(!cfg.since)cfg.since=Date.now();persist();
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
  window.dkPnl={active,stable,price:s=>price(s).p,quote:(s,p)=>extraPx.set(s,{p,t:Date.now()}),tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
-  sync(q,debt){if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}cfg.okxQ=q;cfg.okxDebt=debt;merge();},
-  stop(){if(!cfg.auto)return;const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','okxQ','okxDebt'])delete cfg[k];persist();redo();}};
+  others:()=>Object.keys(cfg.extra||{}),
+  sync(q,debt,by){if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}merge();},
+  stop(by){if(!cfg.auto)return;for(const k of by?['byQ','byDebt','byPos']:['okxQ','okxDebt'])delete cfg[k];if(cfg.okxQ||cfg.byQ){merge(true);return;}const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost'])delete cfg[k];persist();redo();}};
  document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
 })();
 </script>
@@ -2781,6 +2786,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    SV.ws.send(JSON.stringify({op:'okx',i,p,key:a.key,pass:a.pass,ts,sign:btoa(String.fromCharCode(...new Uint8Array(sig)))}));});
   if(q.err)throw Error('OKX 没连上：'+q.err);if(q.d?.code!=='0'){const e=Error(ERR[q.d?.code]||'OKX 返回 '+q.d?.code+' '+(q.d?.msg||''));e.code=String(q.d?.code);throw e;}return q.d.data||[];
  }
+ const relay=o=>new Promise((ok,no)=>{if(!homeLinked())return no(Error('还没连上服务器'));const i=++id,t=setTimeout(()=>{jobs.delete(i);no(Error('服务器没有回应'));},12000);jobs.set(i,x=>{clearTimeout(t);jobs.delete(i);ok(x);});SV.ws.send(JSON.stringify({...o,i}));});
+ window.dkAccounts={store,relay};
  // ---- reading ----
  async function read(all){
   if(!acc||busy||document.hidden||!homeLinked())return;busy=true;const a=acc;
@@ -2856,6 +2863,68 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  setInterval(()=>{if(acc){round++;read(round%4===0||!summary);paintLoan();}},15000);
  $('settings-open').addEventListener('click',()=>{note='';if(!busy||acc)render();});
  store('readonly',s=>s.get('a')).then(a=>{if(a?.sign){acc=a;const go=(k=0)=>{if(homeLinked()&&HOME.last)read(true);else if(k<30)setTimeout(go,500,k+1);};go();}}).catch(()=>{});
+})();
+</script>
+<script>
+/* V67: Bybit account, read-only, the same way as OKX. The account's equity (cash plus unrealised profit) is what counts:
+   each contract is a row whose value is its unrealised profit, the rest of the equity is cash or coins. */
+(()=>{
+ const box=$('bybit-box'),IP='52.196.236.117',WINDOW='10000',QUERY={info:'',wallet:'accountType=UNIFIED',fund:'accountType=FUND',usdt:'category=linear&settleCoin=USDT&limit=200',usdc:'category=linear&settleCoin=USDC&limit=200'};
+ const NAMES={wallet:'统一账户',fund:'资金账户',usdt:'USDT 合约',usdc:'USDC 合约'},ERR={10002:'设备时间不准，打开自动校时再试',10003:'API Key 不对，或者已经删了',10004:'Secret 不对',10005:'这一项没有读取权限',10010:'IP 没对上，Bybit 里要填 '+IP,33004:'密钥过期了，重建一个并绑定 IP'};
+ let acc=null,note='',busy=false,round=0,got={},bad={},sum=null;const {store,relay}=dkAccounts,n=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
+ async function ask(a,p){
+  // Bybit refuses a time even slightly ahead of its own, so the clock is taken from the server's last messages.
+  const ts=String(Math.round(Date.now()-(HOME.lates.length?Math.min(...HOME.lates):1000))),sig=await crypto.subtle.sign('HMAC',a.sign,new TextEncoder().encode(ts+a.key+WINDOW+QUERY[p]));
+  const q=await relay({op:'bybit',p,key:a.key,ts,sign:[...new Uint8Array(sig)].map(x=>x.toString(16).padStart(2,'0')).join('')});
+  if(q.err)throw Error('Bybit 没连上：'+q.err);if(q.d?.retCode!==0){const e=Error(ERR[q.d?.retCode]||'Bybit 返回 '+q.d?.retCode+' '+(q.d?.retMsg||''));e.code=q.d?.retCode;throw e;}return q.d.result||{};
+ }
+ async function read(all){
+  if(!acc||busy||document.hidden||!homeLinked())return;busy=true;const a=acc;
+  try{for(const p of all?['wallet','usdc','usdt','fund']:['wallet','usdc','usdt'])try{const d=await ask(a,p);if(acc!==a)return;got[p]=d;delete bad[p];}catch(e){if(acc!==a)return;bad[p]={text:e.message,denied:e.code===10005};if([10003,10004,10010,33004].includes(e.code)){note=e.message;break;}}
+   await build();
+  }finally{busy=false;if(acc===a&&$('settings').classList.contains('visible')&&!box.querySelector('input'))render();}
+ }
+ async function build(){
+  if(Object.keys(NAMES).some(p=>!got[p]&&!bad[p]?.denied))return;
+  const cash={},pos=[],base=s=>s.replace(/-.*$/,'').replace(/(USDT|USDC|PERP|USD)$/,'');for(const c of got.wallet?.list?.[0]?.coin||[])cash[c.coin]=(cash[c.coin]||0)+n(c.equity);
+  const list=[...(got.usdc?.list||[]).map(x=>[x,'USDC']),...(got.usdt?.list||[]).map(x=>[x,'USDT'])].filter(([x])=>n(x.size)>0&&n(x.markPrice)>0);
+  const fund={};for(const c of got.fund?.balance||[])if(n(c.walletBalance))fund[c.coin]=n(c.walletBalance);
+  const coins=[...new Set([...Object.keys(cash),...Object.keys(fund),...list.map(([x])=>base(x.symbol))])].filter(c=>/^[A-Z0-9]{2,20}$/.test(c)&&!dkPnl.stable(c)&&!dkPnl.tile(c));
+  for(const c of coins.slice(0,12))try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+c+'USDT',4000),p=n((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)dkPnl.quote(c,p);}catch{}
+  const px=c=>dkPnl.price(c)||0;if(list.some(([x])=>dkPnl.tile(base(x.symbol))&&!px(base(x.symbol))))return; // quotes not here yet
+  for(const [x,settle] of list){const s=base(x.symbol);if(!px(s))continue; // without a quote its profit stays in the cash figure
+   const q=(x.side==='Sell'?-1:1)*n(x.size),upl=n(x.unrealisedPnl);cash[settle]=(cash[settle]||0)-upl;pos.push({s,q,c:n(x.avgPrice),perp:1,ref:n(x.markPrice)-upl/q,lev:n(x.leverage),liq:n(x.liqPrice)});}
+  const q={};let debt=0;const skipped=[];for(const m of [cash,fund])for(const [c,v] of Object.entries(m)){if(!px(c)){if(Math.abs(v)>0)skipped.push(c);continue;}if(v<0)debt-=v*px(c);else q[c]=(q[c]||0)+v;}
+  for(const c of Object.keys(q))if(q[c]*px(c)<.5&&!dkPnl.stable(c))delete q[c];
+  const w=got.wallet?.list?.[0]||{};sum={equity:n(w.totalEquity)||(w.coin||[]).reduce((s,c)=>s+n(c.usdValue),0),fund:Object.entries(fund).reduce((s,[c,v])=>s+v*px(c),0),usdt:(got.usdt?.list||[]).filter(x=>n(x.size)>0).length,usdc:(got.usdc?.list||[]).filter(x=>n(x.size)>0).length,mm:w.accountMMRate,skipped:[...new Set(skipped)]};
+  dkPnl.sync(q,debt,pos);
+ }
+ function render(){
+  const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
+  if(!acc){
+   box.innerHTML=`<p class="push-msg">在 Bybit 建一个“系统生成”的 API：选<b>只读</b>，IP 填 <b>${IP}</b>，勾上持仓和资产的查看。两串都只存在这台设备。</p><form autocomplete="off"><input class="okx-in" data-k="key" placeholder="API Key" aria-label="Bybit API Key"><input class="okx-in" data-k="secret" placeholder="API Secret" aria-label="Bybit API Secret"><button class="action primary"${busy?' disabled':''}>${busy?'正在核对…':'连接'}</button></form><div data-msg>${msg}</div>`;
+   for(const i of box.querySelectorAll('input')){i.autocapitalize='off';i.spellcheck=false;i.setAttribute('autocorrect','off');i.autocomplete='off';}
+   box.querySelector('form').onsubmit=e=>{e.preventDefault();const v=k=>box.querySelector(`[data-k=${k}]`).value.trim();connect(v('key'),v('secret'));};return;
+  }
+  const f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:v<100?2:0}),s=sum,show={wallet:s&&f(s.equity)+' 权益，已含浮盈亏',fund:s&&f(s.fund),usdt:s&&s.usdt+' 个持仓',usdc:s&&s.usdc+' 个持仓'},x=dkPnl.others();
+  box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):show[p]||'读取中…'}</span>`).join('')}${s?.mm&&n(s.mm)>0?`<b>维持保证金率</b><span>${(n(s.mm)*100).toFixed(1)}%，到 100% 强平</span>`:''}</div>`
+   +(x.length?`<p class="push-msg">“其他平台数量”里还填着 ${x.map(esc).join('、')}。要是那就是 Bybit 的，去“编辑持仓”清掉，不然算两遍。</p>`:'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
+   +`<div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
+  box.querySelector('[data-now]').onclick=()=>{note='';read(true);};
+  box.querySelector('[data-del]').onclick=async()=>{acc=null;sum=null;got={};bad={};try{await store('readwrite',s=>s.delete('b'));note='已删除。Bybit 里的那个 API 也记得删掉。';}catch(e){note='本机删除失败：'+e.message;}dkPnl.stop(true);render();};
+ }
+ async function connect(key,secret){
+  const tell=t=>{busy=false;const b=box.querySelector('button'),m=box.querySelector('[data-msg]');if(b){b.disabled=false;b.textContent='连接';}if(m){m.innerHTML='';const x=document.createElement('p');x.className='push-msg';x.textContent=t;m.append(x);}};
+  if(busy)return;if(!key||!secret)return tell('两串都要填');busy=true;const b=box.querySelector('button');b.disabled=true;b.textContent='正在核对…';
+  try{
+   const a={key,sign:await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])},c=await ask(a,'info');
+   if(Number(c.readOnly)!==1)return tell('没有保存：这个密钥能读也能写。去 Bybit 删掉它，重建一个“只读”的。');
+   await store('readwrite',s=>s.put(a,'b'));acc=a;busy=false;note=(c.ips||[]).some(x=>String(x).includes(IP))?'连上了，只读，IP 也绑好了':'连上了，只读。但是没绑 IP'+(n(c.deadlineDay)>0?'，'+c.deadlineDay+' 天后会过期':'')+'，建议去 Bybit 加上 '+IP;render();read(true);
+  }catch(e){tell(e.message);}
+ }
+ setInterval(()=>{if(acc){round++;read(round%4===0||!sum);}},15000);
+ $('settings-open').addEventListener('click',()=>{note='';if(!busy||acc)render();});
+ store('readonly',s=>s.get('b')).then(a=>{if(a?.sign){acc=a;const go=(k=0)=>{if(homeLinked()&&HOME.last)read(true);else if(k<30)setTimeout(go,500,k+1);};go();}}).catch(()=>{});
 })();
 </script>
 <script>
