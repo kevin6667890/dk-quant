@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V63 · 全球行情终端</title>
+<title>V64 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -613,6 +613,40 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-mini.pm-float.pm-narrow .pm-return{display:block;grid-column:1;grid-row:3}
 #pnl-mini.pm-float.pm-narrow .pm-window{grid-column:2;grid-row:3}
 #pnl-mini.pm-float.pm-narrow .pm-value,#pnl-mini.pm-float.pm-narrow #pm-pct{font-size:clamp(18px,5.8cqw,24px)}
+/* ===== V64: phones only. Both the window and the device screen must be at most 600 px wide, so an iPad (also in split view) or a computer never matches. ===== */
+@media (max-width:600px) and (max-device-width:600px){
+ :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+ .app{padding-top:max(7px,var(--sat));padding-bottom:max(7px,var(--sab));gap:6px}
+ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);background:#000;z-index:90}
+ .market-layout.with-liq .ml-rows .liq-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 72px}
+ .market-layout.with-liq .ml-rows .liq-row>span:last-child{text-align:right}
+ .compact-toolbar{gap:6px 8px}
+ /* Home: quotes first, a short liquidation summary under them */
+ .market-layout.with-liq{gap:8px}
+ .market-layout.with-liq>.grid{gap:6px;grid-auto-rows:auto}
+ .market-layout.with-liq>.grid .tile{min-height:0;height:138px;padding:9px 10px}
+ .market-layout.with-liq>.grid .name{font-size:16px}
+ .market-layout.with-liq>.grid .price{height:42px}
+ .market-layout.with-liq>.grid .spark-svg{min-height:0}
+ .market-layout.with-liq>.market-liq{order:1;height:560px}
+ /* Chart: below the status bar, back button on the left */
+ .chart-dialog{border:0;border-radius:0;padding:var(--sat) 0 0}
+ #tv-chart-host .lc-work{padding:0 6px var(--sab);-webkit-overflow-scrolling:touch}
+ .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;gap:8px;margin:2px 0 6px}
+ .lc-main .lc-quotehead .lc-summary{flex:1;order:1;min-width:0}
+ .lc-main .lc-quotehead .lc-info,.lc-main .lc-mode,.lc-main .lc-version{display:none!important}
+ .lc-main .lc-quotehead .lc-controls{display:contents}
+ .lc-main .lc-controls>*{order:2}
+ .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:48px;height:42px!important;min-height:42px!important;padding:0;font-size:0;background:#1b1b1b}
+ .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.5px 0 0 2.5px;transform:translateX(3px) rotate(-45deg)}
+ .lc-main .lc-symbol,.lc-main .lc-controls .lc-interval,.lc-main .lc-controls .snd-btn{height:42px!important;min-height:42px!important;font-size:16px}
+ .lc-chartpair{height:calc(56dvh - var(--sat)*.5);min-height:340px}
+ .lc-chartpair.dual>.lc-main:not(.selected){display:none}
+ .lc-chartpair.dual>.lc-main{border:0;padding:0}
+ .lc-side{height:760px}
+ .settings-box{max-height:calc(100dvh - var(--sat) - var(--sab) - 16px)}
+ .alert-pop{top:calc(var(--sat) + 52px);bottom:auto}
+}
 </style>
 </head>
 <body>
