@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V68 · 全球行情终端</title>
+<title>V69 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -673,7 +673,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <section id="pnl-mini" hidden aria-label="迷你个人盈亏"><div class="pm-drag"><span class="pm-label">账户净值<em id="pm-ltv"></em></span><b class="pm-value pm-gold" id="pm-eq">—</b><span class="pm-alt" id="pm-alt">—</span></div><div class="pm-pnl"><span class="pm-label">今日 P&amp;L</span><b class="pm-value" id="pm-daily">—</b><span class="pm-alt" id="pm-daily-alt">—</span></div><div class="pm-window"><span class="pm-label" id="pm-window-label">近2分 P&amp;L</span><b class="pm-value" id="pm-window-pl">—</b></div><div class="pm-return"><span class="pm-label">今日收益率</span><b class="pm-value" id="pm-pct">—</b></div><canvas id="pm-canvas" role="img" aria-label="实时净值走势"></canvas><div class="pm-actions"><select class="pm-chart-mode" id="pm-chart-mode" aria-label="净值走势周期"><option value="120000">近2分</option><option value="3600000">近1小时</option><option value="14400000">近4小时</option><option value="0">历史走势</option></select><button id="pm-float" type="button">浮动</button><button id="pm-expand" type="button" aria-label="展开个人盈亏">⤢</button><button id="pm-close" type="button" aria-label="关闭个人盈亏">×</button></div><span class="pm-resize" data-edge="x" aria-hidden="true"></span><span class="pm-resize" data-edge="y" aria-hidden="true"></span><span class="pm-resize" data-edge="xy" aria-hidden="true"></span></section>
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 TradingView K线。价格精度自动匹配交易所最小报价单位。工具栏可开关数字滚动，高频报价自动直显。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
@@ -2497,7 +2497,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const pct=v=>Number.isFinite(v)?sign(v)+num(v)+'%':'—';
  function paint(n,text,value){if(n.textContent!==text)n.textContent=text;if(value!==undefined){n.classList.toggle('p-up',Number.isFinite(value)&&value>0);n.classList.toggle('p-down',Number.isFinite(value)&&value<0)}}
  function persist(){const keys=Object.keys(cfg.archive).sort().slice(0,-400);for(const k of keys)delete cfg.archive[k];return safeStorage.set(key,JSON.stringify(cfg))}
- const extraPx=new Map(); // coins held on OKX that have no tile on the home page
+ const noPx=new Map(),extraPx=new Map(); // coins held on OKX that have no tile on the home page
  function price(s){if(stable(s))return {p:1,stale:false};const a=assets.find(a=>a.type==='perp'&&a.binance===s+'USDT');if(!a){const x=extraPx.get(s);return x?{p:x.p,stale:Date.now()-x.t>90000}:{p:null,stale:true};}const st=state[a.id];return {p:Number.isFinite(st.price)&&st.price>0?st.price:null,stale:!st.readAt||Date.now()-st.readAt>15000||!!st.error};}
  function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=val(r,v.p);if(r.c>0)profit+=r.q*(v.p-r.c);else if(r.perp||r.q*v.p>50)costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
  function buildRows(){rowEls=[];const host=el('pnl-holdings');host.replaceChildren();for(const r of cfg.rows){const e=document.createElement('div');e.className='p-hold';e.innerHTML='<div><b></b><small></small></div><div><b></b></div><div><b></b><small></small></div><div><b></b><small></small></div>';const n=[...e.querySelectorAll('b,small')];n[0].textContent=r.perp?r.s+(r.q>0?' 永续多':' 永续空'):r.s;n[1].textContent=holdText(r);host.append(e);rowEls.push(n);}if(!rowEls.length){const e=document.createElement('p');e.className='p-muted';e.textContent='尚未录入持仓';host.append(e);}}
@@ -2671,7 +2671,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
- window.dkPnl={active,stable,auto:()=>!!cfg.auto,price:s=>price(s).p,quote:(s,p)=>extraPx.set(s,{p,t:Date.now()}),tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
+ window.dkPnl={active,stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
+   if(Date.now()-(noPx.get(s)||0)<21600000)return;
+   try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+s+'USDT',4000),p=Number((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)extraPx.set(s,{p,t:Date.now()});}catch(e){if(/HTTP 4(00|04)/.test(e.message)||e.status===400)noPx.set(s,Date.now());}},tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
   others:()=>Object.keys(cfg.extra||{}),
   // V68: average cost from OKX's own trade history. Only trades after the cost was last typed in count, each once.
@@ -2704,7 +2706,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  window.dkSaveLive=saveLive;setInterval(saveLive,2000);
  // ---- diagnostics ----
  const start=Date.now();
- function viewName(){if(!livePanels.length)return '主页';return (livePanels.length>1?'双图 ':'单图 ')+livePanels.map(c=>c.sym.replace(/USDT$/,'')+' '+c.interval).join(' | ');}
+ function viewName(){if(window.dkTest)return window.dkTest;if(!livePanels.length)return '主页';return (livePanels.length>1?'双图 ':'单图 ')+livePanels.map(c=>c.sym.replace(/USDT$/,'')+' '+c.interval).join(' | ');}
  function counts(){const f=liveChart||{},bars=livePanels.reduce((n,c)=>n+(c.bars?.length||0),0);let book=0;const sz=x=>x instanceof Map?x.size:Array.isArray(x)?x.length:0;if(f.book)book+=sz(f.book.b)+sz(f.book.a);for(const [,b] of f.multiBooks||[])book+=sz(b.b)+sz(b.a);
   return {bars,tapeQ:f.tapeQueue?.length||0,tape:f.tape?.length||0,inbox:f.extraInbox?.length||0,book,mlRows:ML.rows?.length||0,mlSeen:ML.seen?.size||0,mlBuckets:ML.buckets?.size||0,mlBig:ML.big?.length||0,dom:document.getElementsByTagName('*').length,...(window.dkProbe?.snap()||{})};}
  let trend=[],lastTrend=0;
@@ -2759,9 +2761,11 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   write('dk_auto_update',{v,t:Date.now()});btn.classList.add('spin');go(v);}
  check(true);setInterval(check,300000);
  // iPadOS has ended long-running pages after 90 minutes or more. Reload first, at a quiet moment, only if the site answers.
- const REFRESH_MS=180*60000;let touched=Date.now();for(const t of ['pointerdown','pointermove','keydown'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
+ // V69: with a chart open they end after 110 minutes or so (Dec 23), on the home page not so far: charts get 75 minutes.
+ const REFRESH_MS=180*60000,CHART_MS=75*60000;let chartFor=0,chartAt=Date.now();setInterval(()=>{const now=Date.now();if(livePanels.length&&!document.hidden)chartFor+=Math.min(30000,now-chartAt);chartAt=now;},10000);
+ let touched=Date.now();for(const t of ['pointerdown','pointermove','keydown'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
  const isIPad=navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);
- async function periodic(){const now=Date.now();if(!isIPad||now-start<REFRESH_MS||document.hidden||now-touched<20000||btn.classList.contains('spin')||$('settings').classList.contains('visible')||!$('pnl-modal').hidden)return;
+ async function periodic(){const now=Date.now();if(!isIPad||window.dkTest||now-start<REFRESH_MS&&chartFor<CHART_MS||document.hidden||now-touched<20000||btn.classList.contains('spin')||$('settings').classList.contains('visible')||!$('pnl-modal').hidden)return;
   const v=await latest();if(!v||document.hidden||Date.now()-touched<20000)return;btn.classList.add('spin');go(v,true);}
  setInterval(periodic,15000);
  const rl=read('dk_reload');
@@ -2839,7 +2843,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   for(const x of got.savings||[])add('savings',x.ccy,x.amt);
   for(const o of got.staking||[])for(const x of o.investData||[])add('staking',x.ccy,x.amt);
   const coins=[...new Set([...Object.values(part).flatMap(Object.keys),...Object.keys(owed)])].filter(c=>!dkPnl.stable(c)&&!dkPnl.tile(c));
-  for(const c of coins.slice(0,12))try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+c+'USDT',4000),p=n((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)dkPnl.quote(c,p);}catch{}
+  for(const c of coins.slice(0,12))await dkPnl.lookup(c);
   const px=c=>dkPnl.price(c)||0;if([...Object.keys(part.loan),...Object.keys(part.funding)].some(c=>dkPnl.tile(c)&&!px(c)))return; // quotes not here yet
   const q={},worth={},skipped=new Set();
   for(const [p,m] of Object.entries(part)){worth[p]=0;for(const [c,v] of Object.entries(m)){if(!px(c)){skipped.add(c);continue;}worth[p]+=v*px(c);q[c]=(q[c]||0)+v;}}
@@ -2921,7 +2925,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const list=[...(got.usdc?.list||[]).map(x=>[x,'USDC']),...(got.usdt?.list||[]).map(x=>[x,'USDT'])].filter(([x])=>n(x.size)>0&&n(x.markPrice)>0);
   const fund={};for(const c of got.fund?.balance||[])if(n(c.walletBalance))fund[c.coin]=n(c.walletBalance);
   const coins=[...new Set([...Object.keys(cash),...Object.keys(fund),...list.map(([x])=>base(x.symbol))])].filter(c=>/^[A-Z0-9]{2,20}$/.test(c)&&!dkPnl.stable(c)&&!dkPnl.tile(c));
-  for(const c of coins.slice(0,12))try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+c+'USDT',4000),p=n((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)dkPnl.quote(c,p);}catch{}
+  for(const c of coins.slice(0,12))await dkPnl.lookup(c);
   const px=c=>dkPnl.price(c)||0;if(list.some(([x])=>dkPnl.tile(base(x.symbol))&&!px(base(x.symbol))))return; // quotes not here yet
   const equity=n(got.wallet?.list?.[0]?.totalEquity); // the leverage set on Bybit says little when the whole account backs the contract
   for(const [x,settle] of list){const s=base(x.symbol);if(!px(s))continue; // without a quote its profit stays in the cash figure
@@ -3026,6 +3030,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const show=c=>{const a=assets.find(a=>a.binance===c);if(a&&!livePanels.some(p=>p.id===a.id)){$('settings').classList.remove('visible');openTileChart(a.id);}};
  if(can)navigator.serviceWorker.addEventListener('message',e=>{if(typeof e.data?.open==='string'&&e.data.open)show(e.data.open);});
  const h=/[#&]c=([A-Z0-9]+USDT)/.exec(location.hash);if(h){history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>show(h[1]),700);}
+})();
+</script>
+<script>
+/* V69: white-screen test (leaktest.js), loaded only while one is running. */
+(()=>{
+ $('diag-test').onclick=()=>{if(!confirm('会连续测 6 项，中间会白屏几次，白了会自己回来接着测。全程一到两个小时，这期间行情是假的，别看。现在开始？'))return;safeStorage.set('dk_lt',JSON.stringify({on:true,r:[]}));location.reload();};
+ let on=false;try{on=JSON.parse(safeStorage.get('dk_lt')||'null')?.on;}catch{}
+ if(on){window.dkTest='LT';const e=document.createElement('script');e.src='leaktest.js?'+Date.now();document.body.append(e);}
 })();
 </script>
 </body>

@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 12;
+const VERSION = 13;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -241,7 +241,7 @@ function startSimple() {
 }
 
 // Hyperliquid through Ironflow's public stream (about 60 s late without a key).
-let ironId = '';
+let ironId = '', ironRefused = 0; // refused for too many requests: wait 10, 20, 40, then 60 minutes
 async function startIron(attempt = 0) {
   const rec = { key: 'Hyperliquid', venue: 'Hyperliquid', state: '连接中', last: Date.now(), drops: links.get('Hyperliquid')?.drops || 0, issue: links.get('Hyperliquid')?.issue }; links.set('Hyperliquid', rec);
   const ctrl = new AbortController(), opened = Date.now(); let wait = 0;
@@ -249,8 +249,8 @@ async function startIron(attempt = 0) {
   try {
     const u = new URL('https://api.ironflow.sh/v1/liquidations/stream'); if (ironId) u.searchParams.set('last_event_id', ironId);
     const res = await fetch(u, { headers: { Accept: 'text/event-stream' }, signal: ctrl.signal });
-    if (!res.ok) { if ([401, 402, 403, 429].includes(res.status)) wait = 600000; throw Error('HTTP ' + res.status); }
-    rec.state = '已连接'; const dec = new TextDecoder(); let buf = '', ev = '', id = '', data = [];
+    if (!res.ok) { if ([401, 402, 403, 429].includes(res.status)) wait = Math.max(Math.min(86400, +res.headers.get('retry-after') || 0) * 1000, Math.min(3600000, 600000 * 2 ** Math.min(3, ironRefused++))); throw Error('HTTP ' + res.status); }
+    ironRefused = 0; rec.state = '已连接'; const dec = new TextDecoder(); let buf = '', ev = '', id = '', data = [];
     for await (const chunk of res.body) {
       rec.last = Date.now(); buf += dec.decode(chunk, { stream: true }); if (buf.length > 1e6) throw Error('frame too large');
       let i; while ((i = buf.indexOf('\n')) >= 0) {
