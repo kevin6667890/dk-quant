@@ -8,7 +8,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页就是一个 `index.html`
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 16 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 17 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -43,11 +43,12 @@
 | `flow.cjs` | 订单簿和逐笔（币安、OKX、Bybit、Bitget） |
 | `home.cjs` | 主页报价、K 线、代取币安历史、网页运行报告 |
 | `hist.cjs` | 爆仓逐笔永久保存，一天一个文件，次日压缩 |
+| `oi.cjs` | OI 永久保存，每 5 分钟一次，每个币一个 csv（币安只留 30 天） |
 | `push.cjs` | 手机推送：异动、大额爆仓、连环爆仓、到价 |
 | `okx.cjs` | 转发 OKX、Bybit 只读查询，只认固定地址，不保存 |
 | `install.sh` `update.sh` `check.py` | 安装、自动更新、体检 |
 
-状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
+状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`oi/`（OI 历史，格式见 `oi.cjs` 开头）、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
 
 **`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max；手机不用 black-translucent，否则 iOS 26 会把顶部糊掉） · `const REFRESH_MS` 自动刷新
 

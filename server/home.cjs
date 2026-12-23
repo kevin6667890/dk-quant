@@ -127,6 +127,7 @@ module.exports = function createHome(api) {
       return false;
     },
     closed, save,
+    read: url => load(url, 0), coins: () => [...coins.keys()],
     pages: key => crypto.createHash('sha256').update(String(key)).digest('hex') === KEY_HASH ? pages : null,
     status() {
       const g = [...lags].sort((a, b) => a - b), l = [...links.values()].filter(r => /^[qk]:/.test(r.key));
