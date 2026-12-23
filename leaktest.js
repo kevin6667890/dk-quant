@@ -18,10 +18,10 @@
  const list=()=>s.r.map(r=>`<div>${STEPS.find(x=>x[0]===r.n)[1]}：${r.died?`<b style="color:#f0485a">${r.min} 分钟后白屏</b>`:`<b style="color:#1fb26f">${r.min} 分钟没事</b>`}</div>`).join('');
  const stop=()=>{s.on=false;s.start=0;save(s);location.reload();};
  const show=(top,btn)=>{box.innerHTML=`<div>${top}</div>${list()}<button type="button" class="action" style="margin-top:6px">${btn}</button>`;box.querySelector('button').onclick=stop;};
- const ctrl=s.r.find(r=>r.n==='all'),next=STEPS.find(x=>!s.r.some(r=>r.n===x[0]));
- if(!next||ctrl&&!ctrl.died){window.dkTest='LT end '+s.r.map(r=>r.n+(r.died?' x':' ok')+r.min).join(' ');save(s);show(ctrl&&!ctrl.died?'<b>测完了：加速也没能弄出白屏</b>':'<b>测完了，截图给 Claude</b>','关掉，回到正常');return;}
+ const ctrl=s.r.find(r=>r.n==='all'),next=STEPS.find(x=>(!s.only||x[0]===s.only)&&!s.r.some(r=>r.n===x[0]));
+ if(!next||ctrl&&!ctrl.died){window.dkTest='LT end '+s.r.map(r=>r.n+(r.died?' x':' ok')+r.min).join(' ');save(s);show(s.only?(s.r[0].died?'<b>还是白了，截图给 Claude</b>':'<b>通过：订单簿这次没白屏</b>'):ctrl&&!ctrl.died?'<b>测完了：加速也没能弄出白屏</b>':'<b>测完了，截图给 Claude</b>','关掉，回到正常');return;}
  // A step that is the cause should end the page about as fast as everything together did.
- const limit=ctrl?Math.max(12,Math.min(45,ctrl.min*2)):40,name=next[0],on=n=>name==='all'||name===n;s.n=name;window.dkTest='LT '+name;save(s);
+ const limit=s.only?25:ctrl?Math.max(12,Math.min(45,ctrl.min*2)):40,name=next[0],on=n=>name==='all'||name===n;s.n=name;window.dkTest='LT '+name;save(s);
  if(document.hidden)leave();
  show((again?'刚才切走过，这一项作废重测。<br>':'')+'正在准备：'+next[1],'停止测试');
  const nothing=()=>{};
@@ -51,7 +51,7 @@
   freeze();await new Promise(r=>setTimeout(r,1000));if(away)return;s.start=s.last=Date.now();save(s);requestAnimationFrame(step);
   let f0=0;setInterval(()=>{
    if(away||document.hidden)return;s.last=Date.now();const m=min(s.last-s.start);save(s);
-   show(`第 ${STEPS.indexOf(next)+1}/${STEPS.length} 项：<b>${next[1]}</b> · ${m} 分钟，最多 ${Math.round(limit)} 分钟${again?'（切走过，重测）':''} · 每秒 ${Math.round((frames-f0)/5)} 次`,'停止测试');f0=frames;
+   show(`${s.only?'重测':`第 ${STEPS.indexOf(next)+1}/${STEPS.length} 项`}：<b>${next[1]}</b> · ${m} 分钟，最多 ${Math.round(limit)} 分钟${again?'（切走过，重测）':''} · 每秒 ${Math.round((frames-f0)/5)} 次`,'停止测试');f0=frames;
    if(m>=limit){s.done=true;s.bye=true;save(s);location.reload();}
   },5000);
  }

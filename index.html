@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V76 · 全球行情终端</title>
+<title>V77 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -186,9 +186,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookscroll{flex:1;min-height:0;overflow:auto}
 .lc-bookrow{position:relative;isolation:isolate;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:1px 3px;line-height:19px}
 .lc-bookrow span:last-child{text-align:right}
-.lc-bookrow i{position:absolute;right:0;top:0;bottom:0;z-index:-1;opacity:.12;transition:width .4s ease-out}
-.lc-bookrow span.flash{animation:bookFlash .6s ease-out}
-@keyframes bookFlash{from{background:color-mix(in srgb,currentColor 35%,transparent)}to{background:transparent}}
 @media(max-width:760px){
  .chart-modal{padding:0}
  .chart-dialog{height:100dvh}
@@ -314,8 +311,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 @media(prefers-reduced-motion:reduce){
  .tile{transition:none}
  .ml-rows .liq-row.enter{animation:none}
- .lc-taperow.huge,.lc-bookrow span.flash{animation:none}
- .lc-bookrow i{transition:none}
+ .lc-taperow.huge{animation:none}
 }
 
 /* Homepage only */
@@ -355,7 +351,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookrow,.lc-taperow{font-size:clamp(15px,5.1cqw,18px);line-height:1.55}
 .lc-bookrow{grid-template-columns:1fr 1fr 1fr;padding:0}
 .lc-bookrow span:nth-of-type(n+2){text-align:right}
-.lc-bookrow i{transition:transform .13s linear;transform-origin:right;width:100%}
 .lc-taperow{grid-template-columns:4.4em minmax(0,1.25fr) minmax(0,1fr)}
 .lc-tapehead,.lc-bookrow.lc-note,.lc-side h4 span{font-size:13px}
 @container(max-width:285px){.lc-side>section{padding:5px}.lc-bookrow.lc-note,.lc-tapehead{font-size:12px}}
@@ -523,9 +518,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-bookstatus{display:none}
 .lc-side .lc-bookscroll{transition:opacity .18s}
 .lc-side .lc-bookscroll.book-stale{opacity:.66}
-.lc-side [data-asks]::after,.lc-side [data-bids]::after{content:"";position:absolute;left:41%;width:25%;height:2px;top:1.25em;opacity:var(--book-mark-visible,0);border-radius:2px;background:var(--book-mark-color);transform:translateY(calc(var(--book-mark-row,0) * 1.4em));transition:transform .14s ease-out,opacity .18s;pointer-events:none}
-.lc-side .book-stale [data-asks]::after,.lc-side .book-stale [data-bids]::after{opacity:0}
-@media(prefers-reduced-motion:reduce){.lc-side [data-asks]::after,.lc-side [data-bids]::after{transition:none}}
+
 
 /* Horizontal five-band book; red increase / green decrease flashes use only fixed DOM and CSS. */
 .lc-main .lc-quotehead{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
@@ -571,10 +564,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookratio .lc-bookstep{position:relative;flex:none;box-sizing:border-box;height:1.45em;min-height:0;margin:-.15em 0;padding:0 8px;border:0;border-radius:4px;background:#232323;color:#e2e2e2;font:inherit;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lc-bookstep::before{content:"";position:absolute;inset:-9px -14px}.lc-bookstep::after{content:"";display:inline-block;margin-left:5px;border:3.5px solid transparent;border-top-color:#8f8f8f;transform:translateY(2px)}.lc-bookstep[aria-expanded=true]{background:#2a2110;color:#f4c465}
 .lc-stepmenu{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:98px;padding:3px;border:1px solid #3d3d3d;border-radius:9px;background:#171717;box-shadow:0 10px 28px #000c}.lc-stepmenu button{display:block;width:100%;height:34px;min-height:0;border:0;border-radius:6px;background:none;color:#dcdcdc;font-size:15px;font-weight:600;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.lc-stepmenu button[aria-checked=true]{background:#2a2110;color:#f4c465}
-.lc-bookpanel .lc-bookrow{transition:opacity .2s}.lc-bookpanel .lc-bookrow.far{opacity:.48}.lc-bookpanel .lc-bookrow.far::after{display:none}
+.lc-bookpanel .lc-bookrow.far{opacity:.48}
 .lc-bookgrip{position:relative;flex:none;height:9px;margin:1px 0 -5px;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}.lc-bookgrip::before{content:"";position:absolute;inset:-9px 0 -12px;z-index:3}.lc-bookgrip::after{content:"";position:absolute;left:50%;top:3px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:#4b4b4b}.lc-bookgrip.on::after{background:#f4c465}
 .lc-bookratio-track{position:relative;height:5px;border-radius:3px;background:var(--down);overflow:hidden;margin-bottom:8px}
-.lc-bookratio-track i{display:block;width:100%;height:100%;transform:scaleX(.5);transform-origin:left;background:var(--up);transition:transform .14s linear}
 .lc-bookpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .lc-bookhalf{min-width:0;--book-side:var(--up)}
 .lc-bookhalf:last-child{--book-side:var(--down)}
@@ -586,17 +578,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(4.8cqw,var(--book-qty-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(3.6cqw,var(--book-cash-fit,3.6cqw)),13px)}
-.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.13;z-index:-1;transition:transform .13s linear;transform-origin:right}
-.lc-bookpanel [data-asks] .lc-bookrow i{transform-origin:left}
-.lc-bookpanel .lc-bookrow::after{content:"";position:absolute;inset:1px 0 1px 50%;background:var(--book-flash,transparent);opacity:0;pointer-events:none;z-index:0}
-.lc-bookpanel .lc-bookrow[data-flash^=up]{--book-flash:var(--up)}
-.lc-bookpanel .lc-bookrow[data-flash^=down]{--book-flash:var(--down)}
-.lc-bookpanel .lc-bookrow[data-flash$=a]::after{animation:lcBookFlashA .42s ease-out}
-.lc-bookpanel .lc-bookrow[data-flash$=b]::after{animation:lcBookFlashB .42s ease-out}
-@keyframes lcBookFlashA{from{opacity:.2}to{opacity:0}}
-@keyframes lcBookFlashB{from{opacity:.2}to{opacity:0}}
-.lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{left:0;right:0;width:auto;top:calc(var(--book-row-h) - 2px);height:2px;z-index:2;transform:translateY(calc(var(--book-mark-row,0) * var(--book-row-h)));transition:transform .11s ease-out,opacity .18s}
-@media(prefers-reduced-motion:reduce){.lc-bookpanel .lc-bookrow::after{animation:none!important}.lc-bookpanel .lc-bookrow i,.lc-bookratio-track i,.lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{transition:none}}
+.lc-bookfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Floating equity: larger numbers, selected window P&L and flexible chart height. */
 #pnl-mini .pm-window{display:none}
@@ -797,7 +779,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside></div>
 </div>
 <nav class="phone-nav" id="phone-nav" aria-label="页面"><button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>行情</button><button type="button" data-tab="liq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>爆仓</button><button type="button" data-tab="pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/></svg>P&amp;L</button><button type="button" data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>设置</button></nav>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
@@ -1794,9 +1776,9 @@ function mergedVenueBook(c,now){
 
 
 function initDerivatives(c){c.tape=[];c.tapeVersion=0;c.extraSockets=[];c.extraTimers=[];c.book=null;
- const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><button type="button" class="lc-bookstep" data-book-step aria-haspopup="menu" aria-expanded="false" aria-label="每档价格宽度">—</button><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"><i data-book-ratio></i></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div><div class="lc-bookgrip" data-book-grip aria-label="拖动调整档数"></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
- c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),ratio:side.querySelector('[data-book-ratio]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
- c.extraCleanup=[];bookControls(c,side);c.multiBooks=new Map();c.extraInbox=[];c.direct=false;c.directRun=0;c.directStops=[];c.srvBook=null;c.srvMiss=0;
+ const side=c.host.querySelector('.lc-side');side.innerHTML='<section class="lc-bookpanel"><div class="lc-bookquote"><div class="lc-price">—</div><span class="lc-daypct" title="今日涨跌 · 多伦多时间 00:00">—</span></div><div class="lc-bookscroll"><div class="lc-bookratio"><span data-book-buy>买盘 —</span><button type="button" class="lc-bookstep" data-book-step aria-haspopup="menu" aria-expanded="false" aria-label="每档价格宽度">—</button><span data-book-sell>卖盘 —</span></div><div class="lc-bookratio-track"></div><div class="lc-bookpair"><div class="lc-bookhalf"><div class="lc-bookhead"><span>买盘</span><small>数量 / 金额</small></div><div data-bids></div></div><div class="lc-bookhalf"><div class="lc-bookhead"><span>卖盘</span><small>数量 / 金额</small></div><div data-asks></div></div></div></div><div class="lc-bookgrip" data-book-grip aria-label="拖动调整档数"></div></section><section><h4>逐笔成交 <span class="lc-note" data-taperate>约1秒延迟</span><span data-tapesources title="最近30秒收到有效逐笔成交的数据源">● 0/4</span></h4><div class="lc-tape"><div class="lc-tapelist" data-tape>等待实时成交…</div></div></section>';
+ c.bookUI={scroll:side.querySelector('.lc-bookscroll'),buy:side.querySelector('[data-book-buy]'),sell:side.querySelector('[data-book-sell]'),bids:side.querySelector('[data-bids]'),asks:side.querySelector('[data-asks]')};c.priceEl=side.querySelector('.lc-price');c.dayPctEl=side.querySelector('.lc-daypct');
+ c.extraCleanup=[];bookControls(c,side);c.bookUI.fx=bookFx(c,side);c.multiBooks=new Map();c.extraInbox=[];c.direct=false;c.directRun=0;c.directStops=[];c.srvBook=null;c.srvMiss=0;
  startTape(c);c.extraCleanup.push(()=>flowDirectStop(c));flowAsk();
  // The server failed within the last two minutes: don't wait for it, start with the venues (it takes over once steady).
  if(SV.trouble&&Date.now()-SV.trouble<120000)flowDirect(c);
@@ -1841,6 +1823,45 @@ function bookReach(c,now){
  if(c.reachAt&&now-c.reachAt<2000)return c.reach;c.reachAt=now;let lo=-Infinity,hi=Infinity;
  for(const b of [c.book,...(c.multiBooks?.values()||[])]){if(!(b?.b instanceof Map))continue;let l=Infinity,h=-Infinity;for(const p of b.b.keys())if(p<l)l=p;for(const p of b.a.keys())if(p>h)h=p;lo=Math.max(lo,l);hi=Math.min(hi,h);}
  return c.reach=[lo,hi];
+}
+// V77: the moving parts of the book (size bars, change flashes, the marker line, the share bar) are drawn on canvases
+// behind the numbers. As CSS transitions and animations they made iPadOS end the page: the white-screen test died after
+// 9 minutes on the book alone, while redrawing the whole candle canvas and swapping text both ran to the end.
+function bookFx(c,side){
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,css=getComputedStyle(document.documentElement),col={up:css.getPropertyValue('--up').trim(),down:css.getPropertyValue('--down').trim()};
+ const easeOut=x=>{let lo=0,hi=1;for(let i=0;i<12;i++){const s=(lo+hi)/2;if(1.74*s*s*(1-s)+s*s*s<x)lo=s;else hi=s;}const s=(lo+hi)/2;return 3*s*s-2*s*s*s;}; // CSS ease-out
+ let frame=0,until=0;
+ const slide=(ms,ease)=>{const v={a:null,b:null,t:0,at:n=>{const x=(n-v.t)/ms;return x>=1?v.b:v.a+(v.b-v.a)*(ease?easeOut(Math.max(0,x)):Math.max(0,x));},
+  to:x=>{if(x===v.b)return;const n=performance.now();v.a=v.b==null||calm?x:v.at(n);v.b=x;v.t=n;until=Math.max(until,n+ms);kick();}};return v;};
+ const layer=box=>{const cv=document.createElement('canvas');cv.className='lc-bookfx';box.prepend(cv);return {cv,w:0,h:0};};
+ const half=(box,main,left)=>({...layer(box),main:col[main],left,bars:[],mark:slide(110,true),show:slide(180,true)});
+ const L={a:half(c.bookUI.asks,'down',true),b:half(c.bookUI.bids,'up',false),r:{...layer(side.querySelector('.lc-bookratio-track')),share:slide(140)}},all=[L.a,L.b,L.r];
+ function draw(){
+  const now=performance.now(),dpr=Math.min(devicePixelRatio||1,3),px=v=>Math.round(v*dpr)/dpr;
+  for(const l of all){
+   if(l.w<1||l.h<1)continue;const g=l.cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,l.w,l.h);
+   if(l.share){if(l.share.b!=null){g.fillStyle=col.up;g.fillRect(0,0,l.w*l.share.at(now),l.h);}continue;}
+   const H=l.h/bookRows;
+   l.bars.forEach((r,i)=>{
+    if(i>=l.count)return;const y=px(i*H),h=px((i+1)*H)-y,w=l.w*r.size.at(now);
+    g.globalAlpha=r.far?.0624:.13;g.fillStyle=l.main;g.fillRect(l.left?0:l.w-w,y,w,h);
+    const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=col[r.dir];const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
+   });
+   const o=l.show.b==null?0:l.show.at(now);
+   if(o>.005&&l.mark.b!=null){g.globalAlpha=o;g.fillStyle=l.left?col.down:col.up;g.beginPath();g.roundRect(0,l.mark.at(now)*H+H-2,l.w,2,1);g.fill();}
+   g.globalAlpha=1;
+  }
+ }
+ const tick=()=>{frame=0;draw();if(performance.now()<until)kick();},kick=()=>{if(!frame)frame=requestAnimationFrame(tick);};
+ const ro=new ResizeObserver(()=>{const dpr=Math.min(devicePixelRatio||1,3);for(const l of all){l.w=l.cv.clientWidth;l.h=l.cv.clientHeight;const w=Math.round(l.w*dpr),h=Math.round(l.h*dpr);if(l.cv.width!==w||l.cv.height!==h){l.cv.width=w;l.cv.height=h;}}draw();});
+ for(const l of all)ro.observe(l.cv);
+ c.extraCleanup.push(()=>{ro.disconnect();cancelAnimationFrame(frame);frame=-1;for(const l of all)l.cv.width=l.cv.height=0;});
+ return {
+  share:x=>L.r.share.to(x),count(k,n){L[k].count=n;kick();},
+  bar(k,i,size,far){const r=L[k].bars[i]||(L[k].bars[i]={size:slide(130),far:false,dir:'',flash:0});r.size.to(size);if(r.far!==far){r.far=far;r.dir='';kick();}},
+  flash(k,i,dir){const r=L[k].bars[i];r.dir=calm?'':dir;if(r.dir){r.flash=performance.now();until=Math.max(until,r.flash+420);kick();}},
+  mark(k,i){const l=L[k];if(i>=0)l.mark.to(i);l.show.to(i>=0?.85:0);},
+ };
 }
 function flowAsk(){if(SV.ready&&SV.ws?.readyState===1)try{SV.ws.send(JSON.stringify({op:'flow',s:liveChart?.sym||null,n:bookRows,o:bookOff}));}catch{}}
 function flowSwitch(c){c.bookMarkPrev=c.lastBook=null;c.tapeFloor=c.tape.reduce((m,x)=>Math.max(m,x.t),0);c.tapeQueue=[];c.extraInbox=[];c.tapeLag=null;c.tapeLags=[];c.tapeLastId=null;}
@@ -2006,7 +2027,7 @@ function stopDerivatives(c){clearTimeout(c.pollTimer);if(c.audio)c.audio.close()
 function paintDerivatives(c){
  if(liveChart!==c||!c.bookUI)return;
  const ui=c.bookUI,now=Date.now(),book=mergedVenueBook(c,now);
- if(!book||now-book.at>6000){ui.scroll.classList.add('book-stale');c.bookMarkPrev=null;return;}
+ if(!book||now-book.at>6000){ui.scroll.classList.add('book-stale');ui.fx.mark('a',-1);ui.fx.mark('b',-1);c.bookMarkPrev=null;return;}
  ui.scroll.classList.toggle('book-stale',!!book.backup);if(c.lastBook===book)return;c.lastBook=book;
  const ref=book.bestBid??(book.b instanceof Map?bookBest(book.b,true):+book.b[0]?.[0]);if(!(ref>0))return;
  c.bookBase=book.rows?.sb||bookBase(ref,c.bookBase);const step=book.rows?.st||bookStepAt(c.bookBase,bookOff),dec=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
@@ -2020,31 +2041,31 @@ function paintDerivatives(c){
  const ratio=total>0?bsum/total:.5,percent=Math.round(ratio*1000)/10;
  put(ui.buy,total>0?'买盘 '+percent.toFixed(1)+'%':'买盘 —');
  put(ui.sell,total>0?'卖盘 '+(100-percent).toFixed(1)+'%':'卖盘 —');
- const transform='scaleX('+ratio+')';if(ui.ratio.style.transform!==transform)ui.ratio.style.transform=transform;
+ ui.fx.share(ratio);
  const prev=c.bookMarkPrev||{},next={};
- for(const [k,box,list,col,full] of [['a',ui.asks,asks,'var(--down)',fullA],['b',ui.bids,bids,'var(--up)',fullB]]){
+ for(const [k,box,list,full] of [['a',ui.asks,asks,fullA],['b',ui.bids,bids,fullB]]){
   const before=book.backup?null:prev[k],values=new Map();let idx=-1,change=0;
-  while(box.children.length>list.length)box.lastElementChild.remove();
-  while(box.children.length<list.length){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<i></i><span></span><span></span><span></span>';box.append(r);}
+  while(box.children.length>list.length+1)box.lastElementChild.remove(); // the first child is the canvas
+  ui.fx.count(k,list.length);
+  while(box.children.length<list.length+1){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<span></span><span></span><span></span>';box.append(r);}
   list.forEach(([p,q,notional],i)=>{
-   const r=box.children[i],[bar,ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?usdFormat.format(notional):'—';
-   const width='scaleX('+Math.min(1,q/max)+')';if(bar.style.transform!==width)bar.style.transform=width;
-   if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(4.8,37/pt.length)+'cqw');delete r.dataset.flash;}
+   const r=box.children[i+1],[ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?usdFormat.format(notional):'—';
+   const far=i>=Math.max(1,full);ui.fx.bar(k,i,Math.min(1,q/max),far);
+   if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(4.8,37/pt.length)+'cqw');ui.fx.flash(k,i,'');}
    if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(4.8,36/qt.length)+'cqw');}
    if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(3.6,36/cash.length)+'cqw');}
-   const far=i>=Math.max(1,full);if(r.classList.contains('far')!==far){r.classList.toggle('far',far);delete r.dataset.flash;}
+   if(r.classList.contains('far')!==far)r.classList.toggle('far',far);
    values.set(p,q);
    if(!far&&before?.values.has(p)){
     const diff=q-before.values.get(p),magnitude=Math.abs(diff);
     if(magnitude>0){
-     r.dataset.flash=(diff>0?'up':'down')+'-'+(r.dataset.flash?.endsWith('a')?'b':'a');
+     ui.fx.flash(k,i,diff>0?'up':'down');
      if(magnitude>change){idx=i;change=magnitude;}
     }
    }
   });
   if(idx<0&&before?.price!=null)idx=list.findIndex(([p])=>p===before.price);
-  box.style.setProperty('--book-mark-color',col);box.style.setProperty('--book-mark-visible',idx>=0?'.85':'0');
-  if(idx>=0)box.style.setProperty('--book-mark-row',idx);
+  ui.fx.mark(k,book.backup?-1:idx);
   next[k]={values,price:idx>=0?list[idx][0]:null};
  }
  c.bookMarkPrev=book.backup?null:next;
@@ -3235,6 +3256,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V69: white-screen test (leaktest.js), loaded only while one is running. */
 (()=>{
  $('diag-test').onclick=()=>{if(!confirm('会连续测 6 项，中间会白屏几次，白了会自己回来接着测。全程一到两个小时，这期间行情是假的，别看。现在开始？'))return;safeStorage.set('dk_lt',JSON.stringify({on:true,r:[]}));location.reload();};
+ $('diag-retest').onclick=()=>{if(!confirm('只测订单簿，测 25 分钟。上次它 9 分钟就白了，这次撑过去就算修好。这期间行情是假的，别锁屏、别切走。现在开始？'))return;safeStorage.set('dk_lt',JSON.stringify({on:true,only:'book',r:[]}));location.reload();};
  let on=false;try{on=JSON.parse(safeStorage.get('dk_lt')||'null')?.on;}catch{}
  if(on){window.dkTest='LT';const e=document.createElement('script');e.src='leaktest.js?'+Date.now();document.body.append(e);}
 })();
