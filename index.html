@@ -6,14 +6,15 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- V76: since iOS 26 a page that runs under the status bar (black-translucent) has its top blurred by the system. iPhones get the default black bar, read when the icon is added to the Home Screen; iPads keep the old setting. -->
+<script>if(Math.min(screen.width,screen.height)>600){const m=document.createElement('meta');m.name='apple-mobile-web-app-status-bar-style';m.content='black-translucent';document.head.append(m);}</script>
 <meta name="apple-mobile-web-app-title" content="DK Quant">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V75 · 全球行情终端</title>
+<title>V76 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -629,10 +630,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .okx-st{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px;margin:8px 0;color:#ccc}.okx-st b{font-weight:500;color:#999}.okx-st .no{color:#e9a23b}
 /* ===== V75: phones only. Both the window and the device screen must be at most 600 px wide, so an iPad (also in split view) or a computer never matches.
    Four pages with a bar at the bottom: body[data-tab] = home / liq / pnl / set. The page's own elements are only laid out differently. ===== */
-.phone-nav,.ph-seg,.ph-tf,.ph-tabs,.ph-hint{display:none}
+.phone-nav,.ph-seg,.ph-tf,.ph-tabs,.ph-hint,.ph-top{display:none}
 @media (max-width:600px) and (max-device-width:600px){
  :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--nav:calc(54px + max(4px,var(--sab) - 8px));--gold:#f3d08a}
  body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);background:#000;z-index:90}
+ /* WebKit leaves the blur out where a fixed, opaque box over 10 px high spans the top edge. It reads the colour from the style; clipped to (no) text, the box itself paints nothing. */
+ .ph-top{display:block;position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:#000;-webkit-background-clip:text;background-clip:text}
  .app{height:100dvh;min-height:0;padding:var(--sat) 0 var(--nav);gap:0}
  .phone-nav{position:fixed;left:0;right:0;bottom:0;z-index:195;height:var(--nav);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;padding:4px 8px 0;background:#0c0c0c;border-top:1px solid #242424}
  .phone-nav button{height:50px;min-height:0;padding:0;border:0;background:none;color:#9a9a9a;display:grid;place-items:center;align-content:center;gap:3px;font-size:12px;font-weight:650;-webkit-tap-highlight-color:transparent}
@@ -745,7 +748,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  /* Chart */
  .chart-dialog{border:0;border-radius:0;padding:var(--sat) 0 0}
  #chart-modal.native-live .live-chart{padding:0;gap:0}
- .native-live .lc-work{gap:0;padding:0 0 var(--sab);overflow:hidden}
+ .native-live .lc-work{gap:0;padding:0;overflow:hidden}
  .native-live .lc-chartpair{flex:1 1 0;height:auto;min-height:0;width:100%}
  .lc-chartpair.dual>.lc-main{border:0;padding:0}.lc-chartpair.dual>.lc-main:not(.selected){display:none}
  .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0;padding:4px 12px 4px 10px;height:58px;flex:none}
@@ -766,10 +769,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .ph-tabs{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px 10px;border-top:1px solid #1c1c1c}
  .ph-tabs button{height:42px;min-height:0;border:1px solid #2c2c2c;border-radius:10px;background:#141414;color:#c4c4c4;font-size:15px;font-weight:650}
  .ph-tabs button[aria-pressed=true]{border-color:#7a643f;background:#33291a;color:var(--gold)}
- .native-live .lc-side{display:block;width:100%;height:min(326px,42dvh);flex:none!important;padding:0;border:0;overflow:hidden}
+ .lc-work[data-ph=ind] .ph-tabs{padding-bottom:max(7px,var(--sab) - 14px);background:#0c0c0c;border-top-color:#242424}
+ .native-live .lc-side{display:block;width:100%;height:calc(min(326px,42dvh) + var(--sab));flex:none!important;padding:0;border:0;overflow:hidden}
  .native-live .lc-work[data-ph=ind] .lc-side,.lc-work[data-ph=book] .lc-side>section:last-child,.lc-work[data-ph=tape] .lc-side>section:first-child{display:none!important}
  .native-live .lc-side>section{height:100%;padding:0 10px;border:0;border-radius:0;background:#000}
- .lc-bookpanel .lc-bookscroll{--book-row-h:calc((min(326px,42dvh) - 62px)/var(--book-rows,7))}
+ .lc-bookpanel .lc-bookscroll{--book-row-h:calc((min(326px,42dvh) + max(0px,var(--sab) - 14px) - 62px)/var(--book-rows,7))}
  .lc-bookgrip{display:none}
  .lc-bookratio{font-size:15px}.lc-bookhead{font-size:13px}
  .lc-side .lc-taperow:not(.lc-tapegap){font-size:16px}
@@ -777,6 +781,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 </style>
 </head>
 <body>
+<div class="ph-top" aria-hidden="true"></div>
 <div class="app">
   <header class="compact-toolbar">
     <div class="brand" aria-label="DK Quant">DK <span>Quant</span></div>

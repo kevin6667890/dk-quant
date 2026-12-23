@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-23 上午，V75）
+# DK Quant 交接（2026-12-23 上午，V76）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -49,7 +49,7 @@
 
 状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
 
-**`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max） · `const REFRESH_MS` 自动刷新
+**`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max；手机不用 black-translucent，否则 iOS 26 会把顶部糊掉） · `const REFRESH_MS` 自动刷新
 
 ## 5. 账户与安全
 
