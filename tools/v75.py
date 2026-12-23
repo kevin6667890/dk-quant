@@ -4,14 +4,14 @@ os.environ['PLAYWRIGHT_BROWSERS_PATH']='/home/claude/work/pwwk'
 from playwright.sync_api import sync_playwright
 W='/home/claude/work/srv';R='/home/claude/dk-quant';T=tempfile.mkdtemp(prefix='st-',dir=W)
 t=open(R+'/index.html',encoding='utf-8').read().replace("wss://52-196-236-117.sslip.io/liq","ws://127.0.0.1:8791/liq")
-for n,top,bot in (('a',62,34),('b',59,34),('c',20,0)):open(f'{T}/{n}.html','w',encoding='utf-8').write(t.replace('env(safe-area-inset-top,0px)',f'{top}px').replace('env(safe-area-inset-bottom,0px)',f'{bot}px'))
+for n,top,bot in (('a',62,34),('b',59,34),('c',20,0),('d',0,34)):open(f'{T}/{n}.html','w',encoding='utf-8').write(t.replace('env(safe-area-inset-top,0px)',f'{top}px').replace('env(safe-area-inset-bottom,0px)',f'{bot}px'))
 P=subprocess.Popen(['node',W+'/px.cjs'],env=dict(os.environ,NODE_PATH=W+'/node_modules'));E=subprocess.Popen(['python3','-m','http.server','9175','--bind','127.0.0.1','-d',T],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL);time.sleep(1.5)
 ok=lambda n,c,x='':print('PASS' if c else 'FAIL',n,x,flush=True)
 C=json.dumps(dict(rows=[dict(s='BTC',q=.13,c=60000),dict(s='ETH',q=3,c=1420)],okxQ=dict(BTC=.13,ETH=3,NVDA=1.2),okxDebt=100,debt=100,fx=7,ccy='USD',since=1,archive={},auto=True,cost=dict(BTC=dict(c=60000,q=.13),ETH=dict(c=1420,q=3)),extra={},xdebt=0))
 try:
   with sync_playwright() as p:
     b=p.webkit.launch()
-    for name,page,vp in (('17 Pro Max','a',(440,956)),('17','b',(402,874)),('SE','c',(375,667))):
+    for name,page,vp in (('17 Pro Max','a',(440,956)),('17','b',(402,874)),('SE','c',(375,667)),('17 Pro Max black bar','d',(440,894))):
       cx=b.new_context(viewport=dict(width=vp[0],height=vp[1]),screen=dict(width=vp[0],height=vp[1]),device_scale_factor=2,has_touch=True,is_mobile=True,timezone_id='America/Toronto');cx.route('**/*',lambda r:r.continue_() if '127.0.0.1' in r.request.url or 'gtimg' in r.request.url else r.abort());pg=cx.new_page();er=[];pg.on('pageerror',lambda e:er.append(str(e)))
       k=name.replace(' ','');shot=lambda n:pg.screenshot(path=f'{W}/ph_{k}_{n}.png')
       pg.goto(f'http://127.0.0.1:9175/{page}.html');pg.wait_for_timeout(6500);shot('home')
