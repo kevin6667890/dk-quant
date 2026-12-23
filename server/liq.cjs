@@ -333,8 +333,8 @@ function stop() { save(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs')].map(f => fs.statSync(f).mtimeMs).join(), mtime = stamp();
-setInterval(() => { try { if (stamp() !== mtime) { log('new version, restarting'); stop(); } } catch { } }, 5000);
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
 restore(); day();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
