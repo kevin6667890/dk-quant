@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V57 · 全球行情终端</title>
+<title>V58 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -235,7 +235,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .market-liq h4{font-size:16px;margin:0}
 .market-liq .liq-stat{padding:9px 9px 0}
 @container(max-width:310px){
- .market-liq .ml-split .ml-v{display:block}
  .market-liq .ml-split .ml-short{text-align:right}
 }
 .market-liq .liq-stat b{font-size:clamp(26px,16cqw,38px);white-space:nowrap}
@@ -402,8 +401,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 /* V47: 1 h / 4 h liquidation window */
 .market-liq .liq-stat{position:relative;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .market-liq .liq-stat:active{background:#2a2a2a}
-.market-liq .ml-split{position:relative}
-.ml-window{position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;line-height:1.2;color:#b0b0b0;white-space:nowrap}
+.market-liq .ml-split{align-items:baseline;gap:6px;font-size:clamp(11px,5cqw,14px)}.market-liq .ml-split .ml-v{display:inline;margin-left:2px;font-size:clamp(13px,7.1cqw,22px)}
+.market-liq .liq-stat b.long{font-size:clamp(20px,13cqw,38px)}
+.ml-window{position:absolute;top:13px;right:10px;font-size:clamp(17px,8.4cqw,24px);font-weight:600;line-height:1.2;color:#b0b0b0;white-space:nowrap}
 </style>
 <style>
 /* Personal P&L — isolated, black/gold; no work while closed. */
@@ -571,15 +571,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(4.8cqw,var(--book-qty-fit,4.8cqw)),18px)}
 .lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(3.6cqw,var(--book-cash-fit,3.6cqw)),13px)}
-.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.08;z-index:-1;transition:transform .13s linear;transform-origin:right}
+.lc-bookpanel .lc-bookrow i{background:var(--book-side);opacity:.24;z-index:-1;transition:transform .13s linear;transform-origin:right}
 .lc-bookpanel [data-asks] .lc-bookrow i{transform-origin:left}
 .lc-bookpanel .lc-bookrow::after{content:"";position:absolute;inset:1px 0 1px 50%;background:var(--book-flash,transparent);opacity:0;pointer-events:none;z-index:0}
 .lc-bookpanel .lc-bookrow[data-flash^=up]{--book-flash:var(--up)}
 .lc-bookpanel .lc-bookrow[data-flash^=down]{--book-flash:var(--down)}
 .lc-bookpanel .lc-bookrow[data-flash$=a]::after{animation:lcBookFlashA .42s ease-out}
 .lc-bookpanel .lc-bookrow[data-flash$=b]::after{animation:lcBookFlashB .42s ease-out}
-@keyframes lcBookFlashA{from{opacity:.42}30%{opacity:.22}to{opacity:0}}
-@keyframes lcBookFlashB{from{opacity:.42}30%{opacity:.22}to{opacity:0}}
+@keyframes lcBookFlashA{from{opacity:.24}to{opacity:0}}
+@keyframes lcBookFlashB{from{opacity:.24}to{opacity:0}}
 .lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{left:0;right:0;width:auto;top:calc(var(--book-row-h) - 2px);height:2px;z-index:2;transform:translateY(calc(var(--book-mark-row,0) * var(--book-row-h)));transition:transform .11s ease-out,opacity .18s}
 @media(prefers-reduced-motion:reduce){.lc-bookpanel .lc-bookrow::after{animation:none!important}.lc-bookpanel .lc-bookrow i,.lc-bookratio-track i,.lc-bookpanel [data-bids]::after,.lc-bookpanel [data-asks]::after{transition:none}}
 
@@ -2085,7 +2085,7 @@ const mlMoneyShort=n=>!Number.isFinite(n)?'—':n<1000?'$'+(n<100?n.toFixed(2):n
 function mlCount(el,v){if(!el)return;const from=el.mlV??0;if(el.mlTarget===v)return;el.mlTarget=v;cancelAnimationFrame(el.mlRaf);
  if(v<=from||reducedMotion.matches||document.hidden){el.mlV=v;const t=mlMoney(v);if(el.textContent!==t)el.textContent=t;return;}
  const t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/500),e=1-Math.pow(1-k,3);el.mlV=from+(v-from)*e;const t=mlMoney(el.mlV);if(el.textContent!==t)el.textContent=t;if(k<1)el.mlRaf=requestAnimationFrame(step);};el.mlRaf=requestAnimationFrame(step);}
-function mlPanel(isGlobal){return `<div class="liq-stat" role="button" tabindex="0" aria-label="切换强平统计时间：1 小时 / 4 小时 / 今日"><div><b data-ml-total>$0</b><div class="ml-split"><span class="ml-window" data-ml-window></span><span class="ml-long">多 <span class="ml-v" data-ml-long>$0</span></span><span class="ml-short">空 <span class="ml-v" data-ml-short>$0</span></span></div><div class="ml-ratio"><i data-ml-ratio></i></div></div><canvas data-ml-chart></canvas></div><div class="lc-liquid ml-rows" data-ml-rows>等待强平推送…</div>`;}
+function mlPanel(isGlobal){return `<div class="liq-stat" role="button" tabindex="0" aria-label="切换强平统计时间：1 小时 / 4 小时 / 今日"><div><span class="ml-window" data-ml-window></span><b data-ml-total>$0</b><div class="ml-split"><span class="ml-long">多 <span class="ml-v" data-ml-long>$0</span></span><span class="ml-short">空 <span class="ml-v" data-ml-short>$0</span></span></div><div class="ml-ratio"><i data-ml-ratio></i></div></div><canvas data-ml-chart></canvas></div><div class="lc-liquid ml-rows" data-ml-rows>等待强平推送…</div>`;}
 function mlBind(root,base){root.mlBase=base;root.mlPaused=false;root.mlDirty=true;mlHoldList(root);
  const stat=root.querySelector('.liq-stat'),flip=()=>{mlWindow=mlWindow===60?240:mlWindow===240?'day':60;safeStorage.set('dk_liq_window',String(mlWindow));cancelAnimationFrame(root.mlBarRaf);root.mlBarPx=null;mlPaint(root,Date.now());};
  stat.onclick=flip;stat.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}};}
@@ -2236,7 +2236,7 @@ function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-
  const buckets=Array.from({length:bars},(_,i)=>isDay?{long:day.h[i][0],short:day.h[i][1]}:{long:0,short:0});let long=0,short=0;
  if(isDay)for(const b of buckets){long+=b.long;short+=b.short;}
  else for(const v of ML.buckets.values()){if(v.minute<oldest||v.minute>minute)continue;const isLong=v.side==='SELL';if(isLong)long+=v.amount;else short+=v.amount;const b=buckets[Math.floor(v.minute/span)-slot+ML_BARS-1];if(b)b[isLong?'long':'short']+=v.amount;}
- const total=long+short;mlCount(q('[data-ml-total]'),total);{const lg=long,r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));}}mlCount(q('[data-ml-long]'),long);mlCount(q('[data-ml-short]'),short);
+ const total=long+short;{const el=q('[data-ml-total]');el.classList.toggle('long',mlMoney(total).length>6);mlCount(el,total);}{const lg=long,r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));}}mlCount(q('[data-ml-long]'),long);mlCount(q('[data-ml-short]'),short);
  // One bar per 2 or 8 minutes, or all hours of today. Until the window is filled, only the collected part is drawn (at least 10 slots),
  // so early bars aren't squeezed into the right edge.
  const cv=q('[data-ml-chart]'),chartKey=ML.version+'|'+slot+'|'+oldest+'|'+span+'|'+cv?.clientWidth;if(cv&&root.mlChartKey!==chartKey){root.mlChartKey=chartKey;const dpr=Math.min(2,devicePixelRatio||1),cw=Math.max(60,cv.clientWidth),ch=Math.max(20,cv.clientHeight);if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
