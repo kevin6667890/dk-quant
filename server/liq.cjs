@@ -299,12 +299,13 @@ const dydxFeed = part => ({
   handle(q) { if (q.type === 'error') throw Error(q.message); for (const c of [q.contents].flat()) for (const t of c?.trades || []) if (t.type === 'LIQUIDATED') fill('dYdX', q.id, t.side, t.createdAt, t.price, t.size, t.price * t.size, t.id, { estimated: false }); },
 });
 async function dydxList() { resubscribe('dYdX', Object.values((await getJSON('https://indexer.dydx.trade/v4/perpetualMarkets')).markets || {}).filter(m => m.status === 'ACTIVE').sort((a, b) => b.volume24H - a.volume24H).slice(0, 60).map(m => m.ticker), 30, dydxFeed); }
+// Lighter limits messages per minute, so its markets are added one per second and connection, busiest first.
 // readonly: Lighter's documented public-data access. The taker is always the liquidated side.
 const lighterFeed = part => ({
-  url: 'wss://mainnet.zklighter.elliot.ai/stream?readonly=true', pace: 60, ping: () => J({ type: 'ping' }), subs: () => part.map(id => J({ type: 'subscribe', channel: 'trade/' + id })),
+  url: 'wss://mainnet.zklighter.elliot.ai/stream?readonly=true', pace: 1000, ping: () => J({ type: 'ping' }), subs: () => part.map(id => J({ type: 'subscribe', channel: 'trade/' + id })),
   handle(q, ws) { if (q.type === 'ping') ws.send(J({ type: 'pong' })); for (const t of q.liquidation_trades || []) if (t.type === 'liquidation' && t.market_kind !== 'spot') fill('Lighter', t.market_symbol, t.is_maker_ask ? 'BUY' : 'SELL', t.timestamp, t.price, t.size, t.usd_amount, t.trade_id_str, { estimated: false }); },
 });
-async function lighterList() { resubscribe('Lighter', ((await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details || []).filter(m => m.status === 'active').map(m => String(m.market_id)), 80, lighterFeed); }
+async function lighterList() { resubscribe('Lighter', ((await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details || []).filter(m => m.status === 'active').sort((a, b) => b.daily_quote_token_volume - a.daily_quote_token_volume).map(m => String(m.market_id)), 80, lighterFeed); }
 function startDeribit() {
   connect('Deribit', 'Deribit', {
     url: 'wss://www.deribit.com/ws/api/v2', subs: () => [J({ jsonrpc: '2.0', id: 1, method: 'public/subscribe', params: { channels: ['trades.future.any.100ms'] } }), J({ jsonrpc: '2.0', id: 2, method: 'public/set_heartbeat', params: { interval: 30 } })],
