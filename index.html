@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V59 · 全球行情终端</title>
+<title>V60 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1802,7 +1802,7 @@ function paintDerivatives(c){
  const transform='scaleX('+ratio+')';if(ui.ratio.style.transform!==transform)ui.ratio.style.transform=transform;
  const prev=c.bookMarkPrev||{},next={};
  for(const [k,box,list,col,full] of [['a',ui.asks,asks,'var(--down)',fullA],['b',ui.bids,bids,'var(--up)',fullB]]){
-  const before=book.backup?null:prev[k],values=new Map();let idx=-1,change=0;
+  const before=book.backup?null:prev[k],values=new Map(),sums=new Map(),fade=before?Math.exp(-(now-before.at)/1000):0;let idx=-1,change=0;
   while(box.children.length>list.length)box.lastElementChild.remove();
   while(box.children.length<list.length){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<i></i><span></span><span></span><span></span>';box.append(r);}
   list.forEach(([p,q,notional],i)=>{
@@ -1813,18 +1813,23 @@ function paintDerivatives(c){
    if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(3.6,36/cash.length)+'cqw');}
    const far=i>=Math.max(1,full);if(r.classList.contains('far')!==far){r.classList.toggle('far',far);delete r.dataset.flash;}
    values.set(p,q);
+   // The line marks the row whose size changed most over about the last second; changes under 5% of the row don't count.
+   const sum=!far&&before?.values.has(p)?(before.sums.get(p)||0)*fade+q-before.values.get(p):0;sums.set(p,sum);
+   if(Math.abs(sum)>change&&Math.abs(sum)>=.05*Math.max(q,q-sum)){idx=i;change=Math.abs(sum);}
    if(!far&&before?.values.has(p)){
     const diff=q-before.values.get(p),magnitude=Math.abs(diff);
     if(magnitude>0){
      r.dataset.flash=(diff>0?'up':'down')+'-'+(r.dataset.flash?.endsWith('a')?'b':'a');
-     if(magnitude>change){idx=i;change=magnitude;}
+     
     }
    }
   });
-  if(idx<0&&before?.price!=null)idx=list.findIndex(([p])=>p===before.price);
+  // It stays at least 0.8 s, then moves only to a clearly larger change.
+  const held=before?.price!=null?list.findIndex(([p])=>p===before.price):-1;let moved=now;
+  if(held>=0&&(idx<0||idx===held||now-before.moved<800||change<1.25*Math.abs(sums.get(before.price)||0))){idx=held;moved=before.moved;}
   box.style.setProperty('--book-mark-color',col);box.style.setProperty('--book-mark-visible',idx>=0?'.85':'0');
   if(idx>=0)box.style.setProperty('--book-mark-row',idx);
-  next[k]={values,price:idx>=0?list[idx][0]:null};
+  next[k]={values,sums,at:now,moved,price:idx>=0?list[idx][0]:null};
  }
  c.bookMarkPrev=book.backup?null:next;
 }
