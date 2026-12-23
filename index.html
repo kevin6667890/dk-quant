@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V71 · 全球行情终端</title>
+<title>V72 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1901,7 +1901,7 @@ function paintDerivatives(c){
  const transform='scaleX('+ratio+')';if(ui.ratio.style.transform!==transform)ui.ratio.style.transform=transform;
  const prev=c.bookMarkPrev||{},next={};
  for(const [k,box,list,col,full] of [['a',ui.asks,asks,'var(--down)',fullA],['b',ui.bids,bids,'var(--up)',fullB]]){
-  const before=book.backup?null:prev[k],values=new Map();let idx=-1,change=0,moved=now;
+  const before=book.backup?null:prev[k],values=new Map();let idx=-1,change=0;
   while(box.children.length>list.length)box.lastElementChild.remove();
   while(box.children.length<list.length){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<i></i><span></span><span></span><span></span>';box.append(r);}
   list.forEach(([p,q,notional],i)=>{
@@ -1920,12 +1920,10 @@ function paintDerivatives(c){
     }
    }
   });
-  // The line stays at least 220 ms on a row before it moves to the next largest change.
-  const held=before?.price!=null?list.findIndex(([p])=>p===before.price):-1;
-  if(held>=0&&(idx<0||idx===held||now-before.moved<220)){idx=held;moved=before.moved;}
+  if(idx<0&&before?.price!=null)idx=list.findIndex(([p])=>p===before.price);
   box.style.setProperty('--book-mark-color',col);box.style.setProperty('--book-mark-visible',idx>=0?'.85':'0');
   if(idx>=0)box.style.setProperty('--book-mark-row',idx);
-  next[k]={values,moved,price:idx>=0?list[idx][0]:null};
+  next[k]={values,price:idx>=0?list[idx][0]:null};
  }
  c.bookMarkPrev=book.backup?null:next;
 }
