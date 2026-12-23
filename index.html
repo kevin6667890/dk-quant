@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V65 · 全球行情终端</title>
+<title>V66 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2472,7 +2472,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    No private API, no extra WebSocket, zero animation work while closed. */
 (()=>{
  const el=id=>document.getElementById(id),modal=el('pnl-modal'),dialog=el('pnl-dialog'),key='dk_quant_personal_pnl_v1',DAY=86400000;
- const base=['BTC','ETH','NVDA','SOL','USDT','USDC'],stable=s=>s==='USDT'||s==='USDC';
+ const base=['BTC','ETH','NVDA','SOL','USDT','USDC'],stable=s=>['USDT','USDC','RLUSD','USDG','PYUSD','FDUSD','DAI'].includes(s);
  const symbols=()=>[...new Set([...base,...assets.filter(a=>a.type==='perp').map(a=>a.binance.replace(/USDT$/,''))])];
  let cfg={rows:[],debt:0,fx:7,ccy:'USD',since:0,archive:{}};
  try{const saved=JSON.parse(safeStorage.get(key)||'null');if(saved&&Array.isArray(saved.rows))cfg={...cfg,...saved};}catch{}
@@ -2496,7 +2496,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function persist(){const keys=Object.keys(cfg.archive).sort().slice(0,-400);for(const k of keys)delete cfg.archive[k];return safeStorage.set(key,JSON.stringify(cfg))}
  const extraPx=new Map(); // coins held on OKX that have no tile on the home page
  function price(s){if(stable(s))return {p:1,stale:false};const a=assets.find(a=>a.type==='perp'&&a.binance===s+'USDT');if(!a){const x=extraPx.get(s);return x?{p:x.p,stale:Date.now()-x.t>90000}:{p:null,stale:true};}const st=state[a.id];return {p:Number.isFinite(st.price)&&st.price>0?st.price:null,stale:!st.readAt||Date.now()-st.readAt>15000||!!st.error};}
- function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=r.q*v.p;if(r.c>0)profit+=r.q*(v.p-r.c);else costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
+ function actual(){const quotes=cfg.rows.map(r=>price(r.s));let gross=0,profit=0,complete=true,costOK=true,stale=false;cfg.rows.forEach((r,i)=>{const v=quotes[i];if(v.p===null)complete=false;else{gross+=r.q*v.p;if(r.c>0)profit+=r.q*(v.p-r.c);else if(r.q*v.p>50)costOK=false;}stale||=v.stale;});return {quotes,gross:complete?gross:null,eq:complete?gross-cfg.debt:null,profit:complete&&costOK?profit:null,complete,stale};}
  function buildRows(){rowEls=[];const host=el('pnl-holdings');host.replaceChildren();for(const r of cfg.rows){const e=document.createElement('div');e.className='p-hold';e.innerHTML='<div><b></b><small></small></div><div><b></b></div><div><b></b><small></small></div><div><b></b><small></small></div>';const n=[...e.querySelectorAll('b,small')];n[0].textContent=r.s;n[1].textContent=holdText(r);host.append(e);rowEls.push(n);}if(!rowEls.length){const e=document.createElement('p');e.className='p-muted';e.textContent='尚未录入持仓';host.append(e);}}
  const costOld=r=>{const c=cfg.auto&&cfg.cost?.[r.s];return !!c&&c.c>0&&c.q>0&&Math.abs(r.q/c.q-1)>.01;},holdText=r=>+r.q.toFixed(8)+(costOld(r)?' · 成本待更新':'');
  function buildEditor(){const f=el('pnl-fields');f.replaceChildren();for(const s of [...new Set([...symbols(),...cfg.rows.map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s);if(!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
@@ -2606,7 +2606,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(covered)lastLiveFrame=t;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();if(!calendar.hidden){const d=new Date(day);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);buildCalendar();}}const a=actual();
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
- cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
+ cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs(target-prev)*r.q<.005?target:prev+(target-prev)*.42;gross+=shown[i]*r.q;if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':money(p*r.q));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100):'—');}});
  const entered=cfg.since>0,eq=complete&&entered?gross-cfg.debt:null,dayPL=eq!==null&&opening!==null?eq-opening:null,other=cfg.ccy==='USD'?'CNY':'USD';
  if(covered){rollingEq=eq;}else if(mode==='mini'){paint(el('pm-eq'),money(eq));paint(el('pm-alt'),eq===null?'—':money(eq,2,other));paint(el('pm-daily'),signed(dayPL),dayPL);paint(el('pm-daily-alt'),dayPL===null?'—':signed(dayPL,2,other),dayPL);paint(el('pm-pct'),dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);}else{paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered?money(cfg.debt):'—');
  paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':a.stale?'报价较旧':'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · 手动');
@@ -2667,7 +2667,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
- window.dkPnl={active,price:s=>price(s).p,quote:(s,p)=>extraPx.set(s,{p,t:Date.now()}),tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
+ window.dkPnl={active,stable,price:s=>price(s).p,quote:(s,p)=>extraPx.set(s,{p,t:Date.now()}),tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
   sync(q,debt){if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}cfg.okxQ=q;cfg.okxDebt=debt;merge();},
   stop(){if(!cfg.auto)return;const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','okxQ','okxDebt'])delete cfg[k];persist();redo();}};
@@ -2766,7 +2766,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V65: OKX account, read-only. The secret is turned into a signing key that the browser can use but not show again, and
    stays in this device's IndexedDB. Each query is signed here; the server (server/okx.cjs) only passes it on. */
 (()=>{
- const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',value:'/api/v5/asset/asset-valuation'};
+ const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',worth:'/api/v5/asset/asset-valuation?ccy=USDT'};
  const NAMES={loan:'借贷池',funding:'资金账户',trading:'交易账户',savings:'活期赚币',staking:'链上赚币'},ERR={50110:'IP 没对上，OKX 里要填 '+IP,50111:'API Key 不对',50119:'API Key 不对，或者已经删了',50113:'Secret Key 不对',50105:'Passphrase 不对',50102:'设备时间不准，打开自动校时再试',50120:'只读权限不够看这一项',50030:'只读权限不够看这一项',50114:'只读权限不够看这一项',50101:'这是模拟盘的密钥'};
  const DENIED=['50120','50030','50114'];
  let acc=null,note='',busy=false,id=0,round=0;const jobs=new Map(),got={},bad={};let summary=null;
@@ -2785,7 +2785,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  async function read(all){
   if(!acc||busy||document.hidden||!homeLinked())return;busy=true;const a=acc;
   try{
-   for(const p of all?['loan','funding','trading','savings','staking','value','interest']:['loan']){
+   for(const p of all?['loan','funding','trading','savings','staking','worth','interest']:['loan']){
     try{const d=await ask(a,p);if(acc!==a)return;got[p]=d;delete bad[p];if(p==='loan')got.at=Date.now();}
     catch(e){if(acc!==a)return;bad[p]={text:e.message,denied:DENIED.includes(e.code)};if(['50110','50111','50119','50113','50105'].includes(e.code)){note=e.message;break;}}
    }
@@ -2795,13 +2795,13 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  async function build(){
   // Every part must have been read once (or be refused for good); a part that fails later keeps its last figures.
   if(Object.keys(NAMES).some(p=>!got[p]&&!bad[p]?.denied))return;
-  const part={loan:{},funding:{},trading:{},savings:{},staking:{}},add=(p,c,q)=>{c=String(c||'').toUpperCase().replace(/^BETH$/,'ETH');q=n(q);if(q&&/^[A-Z0-9]{2,20}$/.test(c))part[p][c]=(part[p][c]||0)+q;},owed={};
+  const part={loan:{},funding:{},trading:{},savings:{},staking:{}},add=(p,c,q)=>{c=String(c||'').toUpperCase().replace(/^BETH$/,'ETH').replace(/^X(NVDA|MU|QQQ|SPY|TSLA|AAPL|GOOGL|META|MSFT|AMZN|SNDK|COIN|MSTR|CRCL|HOOD)$/,'$1');q=n(q);if(q&&/^[A-Z0-9]{2,20}$/.test(c))part[p][c]=(part[p][c]||0)+q;},owed={};
   for(const o of got.loan||[]){for(const x of o.collateralData||[])add('loan',x.ccy,x.amt);for(const x of o.loanData||[])owed[x.ccy]=(owed[x.ccy]||0)+n(x.amt);}
   for(const x of got.funding||[])add('funding',x.ccy,x.bal);
   for(const x of got.trading?.[0]?.details||[]){if(n(x.eq)<0)owed[x.ccy]=(owed[x.ccy]||0)-n(x.eq);else add('trading',x.ccy,x.eq);}
   for(const x of got.savings||[])add('savings',x.ccy,x.amt);
   for(const o of got.staking||[])for(const x of o.investData||[])add('staking',x.ccy,x.amt);
-  const coins=[...new Set([...Object.values(part).flatMap(Object.keys),...Object.keys(owed)])].filter(c=>c!=='USDT'&&c!=='USDC'&&!dkPnl.tile(c));
+  const coins=[...new Set([...Object.values(part).flatMap(Object.keys),...Object.keys(owed)])].filter(c=>!dkPnl.stable(c)&&!dkPnl.tile(c));
   for(const c of coins.slice(0,12))try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+c+'USDT',4000),p=n((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)dkPnl.quote(c,p);}catch{}
   const px=c=>dkPnl.price(c)||0;if([...Object.keys(part.loan),...Object.keys(part.funding)].some(c=>dkPnl.tile(c)&&!px(c)))return; // quotes not here yet
   const q={},worth={},skipped=new Set();
@@ -2812,7 +2812,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const o=[...(got.loan||[])].filter(o=>n(o.curLTV)>0).sort((a,b)=>n(b.curLTV)/(n(b.marginCallLTV)||1)-n(a.curLTV)/(n(a.marginCallLTV)||1))[0];let loan=null;
   if(o){const C=n(o.collateralNotionalUsd),L=n(o.loanNotionalUsd),safe=(o.collateralData||[]).reduce((s,x)=>s+(x.ccy==='USDT'||x.ccy==='USDC'?n(x.amt):0),0),fall=m=>m>0&&C>safe?(C-L/m)/(C-safe):null;
    loan={ltv:n(o.curLTV),mc:n(o.marginCallLTV),liq:n(o.liqLTV),toMc:fall(n(o.marginCallLTV)),toLiq:fall(n(o.liqLTV)),coins:(o.collateralData||[]).filter(x=>n(x.amt)*px(x.ccy)>1&&x.ccy!=='USDT'&&x.ccy!=='USDC').map(x=>x.ccy)};}
-  const day=(got.interest||[]).filter(x=>n(x.ts)>Date.now()-86400000),v=got.value?.[0],T=n(v?.totalBal);
+  const day=(got.interest||[]).filter(x=>n(x.ts)>Date.now()-86400000),v=got.worth?.[0],T=n(v?.totalBal);
   summary={worth,debt,gross,loan,skipped:[...skipped],okx:T,okxBy:v?.details,interest:day.length?day.reduce((s,x)=>s+n(x.interest)*px(x.ccy),0):null,rate:n(day[0]?.interestRate)||null,
    agree:!T||[gross,gross-debt,gross-worth.loan].some(x=>Math.abs(x-T)<Math.max(5,T*.02))};
   dkPnl.sync(q,debt);
@@ -2837,7 +2837,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    box.querySelector('form').onsubmit=e=>{e.preventDefault();const v=k=>box.querySelector(`[data-k=${k}]`).value.trim();connect(v('key'),v('secret'),v('pass'));};return;
   }
   const f=v=>'$'+Math.round(v).toLocaleString('en-US'),s=summary;
-  box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):s?f(s.worth[p]):got[p]?'已读到':'读取中…'}</span>`).join('')}${s?`<b>负债</b><span>${f(s.debt)}</span>`:''}${s?.okx?`<b>OKX 自己的估值</b><span${s.agree?'':' class="no"'}>${f(s.okx)}</span>`:''}</div>`
+  box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):s?f(s.worth[p]):got[p]?'已读到':'读取中…'}</span>`).join('')}${s?`<b>负债</b><span>${f(s.debt)}</span>`:''}${s?.okx?`<b>OKX 自己的估值</b><span${s.agree?'':' class="no"'}>${f(s.okx)}${s.okxBy?` <small style="color:#999">资金 ${f(n(s.okxBy.funding))} · 交易 ${f(n(s.okxBy.trading))} · 赚币 ${f(n(s.okxBy.earn))}</small>`:''}</span>`:''}</div>`
    +(s&&!s.agree?'<p class="push-msg">和上面加起来对不上，可能有一份被算了两次，或者有东西没读到。把这一页截图给 Claude。</p>':'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
    +`<p class="push-msg">数量和负债自动更新。成本价和别的平台的币，在 P&amp;L 的“编辑持仓”里填。</p><div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
   box.querySelector('[data-now]').onclick=()=>{note='';read(true);};
