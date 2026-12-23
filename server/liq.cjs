@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 13;
+const VERSION = 14;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -83,7 +83,7 @@ function event(x) {
     v.n++; v.amount += x.amount || 0; v.unknown += x.amount === null ? 1 : 0;
     const d = day(now), h = d.h[Math.floor((x.t - d.start) / 3600000)]; if (h) h[x.side === 'SELL' ? 0 : 1] += x.amount || 0;
   }
-  push.liq(x); queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
+  hist.add(x); push.liq(x); queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
 }
 function flush() { flushTimer = 0; const e = queue; queue = []; send(JSON.stringify({ k: 'e', e })); }
 const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
@@ -208,6 +208,10 @@ function htx(a) {
 
 const flow = require('./flow.cjs')({ connect, drop, links, okx, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 
+const hist = require('./hist.cjs')({
+  log, version: VERSION, dir: path.join(path.dirname(FILE), 'liq'),
+  down: () => { const up = {}; for (const r of links.values()) if (!/^[fqk]:/.test(r.key)) up[r.venue] = up[r.venue] || r.state === '已连接'; return Object.keys(up).filter(v => !up[v]); },
+});
 const push = require('./push.cjs')({ log, file: path.join(path.dirname(FILE), 'push.json'), sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
 const okxAccount = require('./okx.cjs')({ sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
 const home = require('./home.cjs')({ onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
@@ -343,7 +347,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status() };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status() };
 }
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
@@ -374,14 +378,14 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop() { save(); home.save(); process.exit(0); }
+function stop() { save(); hist.flush(); home.save(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
-restore(); day();
+restore(); day(); hist.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startDeribit(); startIron(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
