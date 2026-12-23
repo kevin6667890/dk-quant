@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 14;
+const VERSION = 15;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -136,20 +136,48 @@ const forceOrders = venue => q => {
 
 const okx = new Map();
 async function okxSpecs() { for (const a of (await getJSON('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data || []) if (+a.ctVal > 0) okx.set(a.instId, a); if (!okx.size) throw Error('empty list'); }
+function okxOrder(instId, d) {
+  const spec = okx.get(instId), base = baseOf(instId);
+  const side = d.posSide === 'long' ? 'SELL' : d.posSide === 'short' ? 'BUY' : String(d.side).toUpperCase(), p = +d.bkPx, qty = +d.sz; let amount = null;
+  if (spec && qty > 0) { const m = +spec.ctVal * (+spec.ctMult || 1); if (spec.ctValCcy === base && stable(instId)) amount = qty * m * p; else if (['USD', 'USDT', 'USDC'].includes(spec.ctValCcy)) amount = qty * m; }
+  event({ venue: 'OKX', symbol: instId, side, t: +d.ts, price: p, qty, amount, estimated: true });
+}
+// OKX pushes only about a third of its liquidations; its history has all of them, but answers for one contract family at
+// a time. A push means more happened in that family, so it is read 1.5 s and 6 s later; the main coins every 15 s, and
+// the rest one after another, about every three minutes. event() drops what has already been counted.
+const okxFill = { due: new Map(), top: new Map(), asked: 0, failed: 0, issue: '' };
+const familyOf = id => okx.get(id)?.instFamily || String(id).replace(/-SWAP$/, '');
+function okxSoon(family, ms) { const at = Date.now() + ms, l = okxFill.due.get(family) || []; if (l.length < 2 && !l.some(t => Math.abs(t - at) < 1000)) l.push(at); okxFill.due.set(family, l); }
+async function okxRead(family) {
+  const top = okxFill.top.get(family) || 0; let after = '', high = top;
+  for (let i = 0; i < 5; i++) { // 100 a page; more pages only while everything on this one is new
+    okxFill.asked++; const q = await getJSON('https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&state=filled&instFamily=' + encodeURIComponent(family) + after);
+    if (q.code !== '0') throw Error('code ' + q.code);
+    const rows = q.data.flatMap(a => a.details.map(d => [a.instId, d])); if (!rows.length) break;
+    for (const [id, d] of [...rows].reverse()) okxOrder(id, d);
+    const times = rows.map(r => +r[1].ts), low = Math.min(...times); high = Math.max(high, ...times);
+    if (rows.length < 100 || low <= Math.max(top, started - 120000, Date.now() - 600000)) break; after = '&after=' + low;
+  }
+  okxFill.top.set(family, high);
+}
+async function startOkxFill() {
+  let sweep = [], mainAt = 0, sweepAt = 0;
+  for (; ;) {
+    const now = Date.now(); let family = null, wait = 125; // at most 8 a second; OKX allows 20
+    if (now - mainAt >= 15000) { mainAt = now; for (const b of BASICS) okxSoon(b + '-USDT', 0); }
+    for (const [f, l] of okxFill.due) { const i = l.findIndex(t => t <= now); if (i < 0) continue; l.splice(i, 1); okxFill.due.delete(f); if (l.length) okxFill.due.set(f, l); family = f; break; }
+    if (!family && now - sweepAt >= 300 && okx.size) { sweepAt = now; if (!sweep.length) sweep = [...new Set([...okx.values()].map(a => a.instFamily).filter(Boolean))]; family = sweep.shift(); }
+    if (family && okx.size) try { await okxRead(family); } catch (e) { okxFill.failed++; okxFill.issue = String(e.message).slice(0, 80); if (/429/.test(e.message)) wait = 10000; }
+    await new Promise(r => setTimeout(r, wait));
+  }
+}
 function startOKX() {
   connect('OKX', 'OKX', {
     url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping',
     subs: () => [J({ op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] })],
     handle(q) {
       if (q.arg?.channel !== 'liquidation-orders') return;
-      for (const a of q.data || []) {
-        const spec = okx.get(a.instId), base = baseOf(a.instId);
-        for (const d of a.details || []) {
-          const side = d.posSide === 'long' ? 'SELL' : d.posSide === 'short' ? 'BUY' : String(d.side).toUpperCase(), p = +d.bkPx, qty = +d.sz; let amount = null;
-          if (spec && qty > 0) { const m = +spec.ctVal * (+spec.ctMult || 1); if (spec.ctValCcy === base && stable(a.instId)) amount = qty * m * p; else if (['USD', 'USDT', 'USDC'].includes(spec.ctValCcy)) amount = qty * m; }
-          event({ venue: 'OKX', symbol: a.instId, side, t: +d.ts, price: p, qty, amount, estimated: true });
-        }
-      }
+      for (const a of q.data || []) { for (const d of a.details || []) okxOrder(a.instId, d); const f = familyOf(a.instId); okxSoon(f, 1500); okxSoon(f, 6000); }
     },
   });
 }
@@ -347,7 +375,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status() };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
@@ -387,7 +415,7 @@ setInterval(() => { try { if (stamp() !== code) { log('new version, restarting')
 
 restore(); day(); hist.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
-startSimple(); startOKX(); startDeribit(); startIron(); startParadex();
+startSimple(); startOKX(); startOkxFill(); startDeribit(); startIron(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
 keepList('Gate', gateSpecs); startGate();
