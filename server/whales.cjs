@@ -103,14 +103,16 @@ module.exports = function createWhales(api) {
   async function pack() { try { const now = path.basename(dayFile()); for (const f of await fs.promises.readdir(dir)) if (/^\d{4}-\d\d-\d\d\.jsonl$/.test(f) && f < now) { const a = path.join(dir, f); await pipeline(fs.createReadStream(a), zlib.createGzip(), fs.createWriteStream(a + '.gz.new')); await fs.promises.rename(a + '.gz.new', a + '.gz'); await fs.promises.unlink(a); } } catch (e) { stat.issue = 'pack ' + e.message; } }
   // --- answers ---
   function cover(c) { let l = 0, s = 0, n = 0; for (const [, a] of accounts) { const p = a.p?.[c]; if (!p) continue; n++; if (p[0] > 0) l += p[0]; else s -= p[0]; } const o = oi[c]; return { n, long: o ? +(100 * l / o).toFixed(1) : null, short: o ? +(100 * s / o).toFixed(1) : null }; }
-  function levels(c) { // sums per quarter percent of price within 25%; no addresses leave the server
-    const px = mids[c]; if (!px) return null; const now = Date.now(), liq = {}, st = {}, top = [], put = (m, price, i, v) => { const k = Math.round((price / px - 1) * 400); if (Math.abs(k) > 100) return; (m[k] || (m[k] = [0, 0]))[i] += v; };
+  // [step, long, short] and [step, orders]: thousands of dollars per step of 0.05% of price, price = exp(step / 2000). The steps
+  // are fixed, so a level stays where it is when the price moves. Within 25% of the price; no addresses leave the server.
+  function levels(c) {
+    const px = mids[c]; if (!px) return null; const at = Math.log(px) * 2000, liq = new Map(), st = new Map(), put = (m, price, i, v) => { const k = Math.round(Math.log(price) * 2000); if (Math.abs(k - at) > 500) return; let r = m.get(k); if (!r) m.set(k, r = [0, 0]); r[i] += v / 1000; };
     for (const [, a] of accounts) {
-      const p = a.p?.[c]; if (p && p[2] > 0) { const v = Math.abs(p[0]) * p[2], ok = p[0] > 0 ? p[2] < px : p[2] > px; if (ok) { put(liq, p[2], p[0] > 0 ? 0 : 1, v); if (Math.abs(p[2] / px - 1) <= .25) top.push([p[2], Math.round(v), p[0] > 0 ? 1 : 0, Math.round((now - a.at) / 1000)]); } }
-      for (const o of a.o || []) if (o[0] === c) put(st, o[2], o[4] === 'sl' ? 0 : 1, o[2] * o[3]);
+      const p = a.p?.[c]; if (p && p[2] > 0 && (p[0] > 0 ? p[2] < px : p[2] > px)) put(liq, p[2], p[0] > 0 ? 0 : 1, Math.abs(p[0]) * p[2]);
+      for (const o of a.o || []) if (o[0] === c) put(st, o[2], 0, o[2] * o[3]);
     }
-    const out = m => Object.keys(m).map(Number).sort((x, y) => x - y).map(k => [+(px * (1 + k / 400)).toPrecision(8), ...m[k].map(Math.round)]);
-    return { px, cover: cover(c), liq: out(liq), stops: out(st), top: top.sort((x, y) => y[1] - x[1]).slice(0, 25) };
+    const out = (m, n) => [...m].filter(([, r]) => r[0] + r[1] >= 1).sort((x, y) => x[0] - y[0]).map(([k, r]) => [k, ...r.slice(0, n).map(Math.round)]);
+    return { px, cover: cover(c), liq: out(liq, 2), stops: out(st, 1) };
   }
   const cache = new Map();
   return {
