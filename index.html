@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V90 · 全球行情终端</title>
+<title>V91 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -576,6 +576,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-mk.none{opacity:.4}
 .lc-chartpair.dual .lc-mk{height:28px;padding:0 5px;font-size:12px}
 @container(max-width:330px){.lc-chartpair.dual .lc-version{display:none}.lc-chartpair.dual .lc-mk{padding:0 2px;font-size:11px}.lc-chartpair.dual .lc-main .lc-quotehead .lc-symbol{font-size:11px;padding-left:4px;padding-right:15px}}
+.ses{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:middle;line-height:1}
+.ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
+.idx .ses{order:0;margin:0;align-self:center}.idx .ses svg{width:13px;height:13px}
+@container(max-width:290px){.name .ses u{display:none}}@container(max-width:205px){.name:has(.ses) small{display:none}.name .ses{margin-left:4px}.name .ses svg{width:14px;height:14px}}
 .mk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:264px;box-sizing:border-box;padding:5px;background:#161616;border:1px solid #484848;border-radius:9px;box-shadow:0 8px 24px #000}
 .mk-menu[hidden]{display:none}
 .mk-menu button{display:grid;grid-template-columns:20px auto minmax(0,1fr);align-items:center;gap:8px;width:100%;height:44px;padding:0 9px;background:none;border:0;border-radius:6px;color:#ddd;text-align:left;font:600 14px system-ui}
@@ -692,6 +697,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .market-layout.with-liq>.grid .top-pct.positive{background:#c93545;color:#fff}.market-layout.with-liq>.grid .top-pct.negative{background:#137a4c;color:#fff}
  .market-layout.with-liq>.grid>.tile.shut .top-pct{background:#222;color:#b5b5b5}.tile.shut .name::after{color:#8c8c8c}
  .tile[data-feed-state=warning] .price{opacity:.55}
+ .market-layout.with-liq>.grid .name{display:flex;align-items:center;gap:4px}.market-layout.with-liq>.grid .name>.ses{display:inline-flex;order:2;margin:0}.name .ses u,.idx .ses{display:none}.name .ses svg{width:13px;height:13px}
  /* Liquidations */
  .market-layout.with-liq>.market-liq{order:0;flex:1 1 0;width:100%;height:auto;min-height:0;gap:0;padding:0;border:0;border-radius:0;background:#000}
  .market-liq .liq-stat{margin:0;padding:2px 16px 12px;border:0;border-bottom:1px solid #1f1f1f;border-radius:0;background:none}.market-liq .liq-stat:active{background:none}
@@ -757,7 +763,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .diag-h:has(+#sync-box),#sync-box{order:1}.diag-h:has(+#push-box),#push-box{order:1}.diag-h:has(+#okx-box),#okx-box{order:2}.diag-h:has(+#bybit-box),#bybit-box{order:3}
  #symbol-settings{order:4;margin-top:22px}.settings-box>p:has(#move-threshold){order:5;font-size:14px}#settings-save{order:6}
  .diag-h:has(+#diag-box),#diag-box{order:7}.settings-box>.diag-actions{order:8}
- .settings-box :is(input,select,button){font-size:16px}.settings-box .action{min-height:44px}.settings-grid input{min-height:42px}
+ .settings-box :is(input,select,button){font-size:16px}.settings-box .action{min-height:44px}.settings-grid input{min-height:42px}#symbol-settings{grid-template-columns:auto minmax(0,1fr) auto}.mv{display:flex;gap:6px}.mv button{min-height:42px;padding:0 11px;border:1px solid #3a3a3a;border-radius:8px;background:#1c1c1c;color:#e4e4e4;font:600 15px system-ui}
  .push-row{font-size:15px}.push-row small{font-size:12.5px}
  /* Chart */
  .chart-dialog{border:0;border-radius:0;padding:var(--sat) 0 0}
@@ -1280,7 +1286,7 @@ async function fillLive(c){
  }catch{}finally{c.filling=false;}
 }
 async function binanceDirect(path,timeout=4500){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch('https://fapi.binance.com'+path,{signal:ctrl.signal,cache:'no-store'});if(!r.ok){const e=Error('HTTP '+r.status);e.status=r.status;const h=r.headers.get('Retry-After');if(h)e.retryAfter=/^\d+(?:\.\d+)?$/.test(h)?Number(h)*1000:Math.max(0,Date.parse(h)-Date.now());throw e;}return await r.json();}finally{clearTimeout(timer);}}
-async function loadExchangeInfo(){if(infoBusy)return;infoBusy=true;try{const data=await binanceFetch('/fapi/v1/exchangeInfo',6500);if(!Array.isArray(data.symbols))throw Error('合约列表不可用');validContracts.clear();tickDecimals.clear();for(const q of data.symbols){if(!['PERPETUAL','TRADIFI_PERPETUAL'].includes(q.contractType)||q.quoteAsset!=='USDT')continue;validContracts.set(q.symbol,q.status);const tick=q.filters?.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;if(tick&&Number(tick)>0)tickDecimals.set(q.symbol,decimalPlaces(tick));}for(const a of assets.filter(a=>a.type==='perp')){if(!validContracts.has(a.binance))setError(a.id,'币安无此USDT永续');else if(validContracts.get(a.binance)!=='TRADING')setError(a.id,'合约状态 '+validContracts.get(a.binance));else if(state[a.id].price!==null){state[a.id].fitNeeded=true;schedulePaint(a.id);}}}catch(e){/* quotes can use source precision without metadata */}finally{infoBusy=false;}}
+async function loadExchangeInfo(){if(infoBusy)return;infoBusy=true;try{const data=await binanceFetch('/fapi/v1/exchangeInfo',6500);if(!Array.isArray(data.symbols))throw Error('合约列表不可用');validContracts.clear();tickDecimals.clear();for(const q of data.symbols){if(!['PERPETUAL','TRADIFI_PERPETUAL'].includes(q.contractType)||q.quoteAsset!=='USDT')continue;validContracts.set(q.symbol,q.status);if(q.contractType==='TRADIFI_PERPETUAL')tradfi.add(q.symbol);const tick=q.filters?.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;if(tick&&Number(tick)>0)tickDecimals.set(q.symbol,decimalPlaces(tick));}for(const a of assets.filter(a=>a.type==='perp')){if(!validContracts.has(a.binance))setError(a.id,'币安无此USDT永续');else if(validContracts.get(a.binance)!=='TRADING')setError(a.id,'合约状态 '+validContracts.get(a.binance));else if(state[a.id].price!==null){state[a.id].fitNeeded=true;schedulePaint(a.id);}}}catch(e){/* quotes can use source precision without metadata */}finally{infoBusy=false;}}
 // Toronto calendar-day baseline, shared by cards, live book and perpetual index quotes.
 const marketDayClock=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 let marketDayBounds=null;
@@ -2116,6 +2122,47 @@ function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?
 // 0:42 · 12:05 · 3:12:05 · 5天 03:12 until the running candle closes
 function barLeft(c){const step=chartIntervals[c.interval],b=c.bars.at(-1);if(!step||!b)return '';const s=Math.max(0,Math.ceil((b.t+step-Date.now())/1000)),two=v=>String(v).padStart(2,'0'),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=two(Math.floor(s%3600/60));return d?d+'天 '+two(h)+':'+m:step>3600000||h?h+':'+m+':'+two(s%60):m+':'+two(s%60);}
 setInterval(()=>{if(!document.hidden)for(const c of livePanels)if(chartAlive(c))c.paintCount?.();},200);
+// V91: trading sessions. US hours in New York time, with the overnight session that started on Dec 6, 2026 (9 pm - 4 am, not before a
+// holiday); Hong Kong with its lunch break. Holidays: NYSE and HKEX calendars, to the end of 2028 (US) and 2027 (Hong Kong).
+const SES_ICON={pre:'<path d="M12 6.5v-3M5.5 9.5 3.6 7.6M18.5 9.5l1.9-1.9M2.5 16.5H4M20 16.5h1.5M2 20.5h20"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0z" fill="currentColor"/>',day:'<circle cx="12" cy="12" r="4.6" fill="currentColor"/><path d="M12 4V1.8M12 22.2V20M4 12H1.8M22.2 12H20M6.3 6.3 4.8 4.8M19.2 19.2l-1.5-1.5M6.3 17.7l-1.5 1.5M19.2 4.8l-1.5 1.5"/>',post:'<path d="M20 14.6A8.6 8.6 0 0 1 9.4 4a8.6 8.6 0 1 0 10.6 10.6z" fill="currentColor"/>',night:'<path d="M17.5 16.4A8 8 0 0 1 7.6 6.5a8 8 0 1 0 9.9 9.9z" fill="currentColor"/><path d="m17 2 1.2 3.3L21.5 6.5l-3.3 1.2L17 11l-1.2-3.3-3.3-1.2 3.3-1.2z" fill="currentColor" stroke="none"/>',lunch:'<path d="M8 5v14M16 5v14" stroke-width="3.4"/>',shut:'<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12h9"/>'};
+const SES={pre:['盘前','#f0a94a'],day:['盘中','#ffd24a'],post:['盘后','#b7c3e0'],night:['夜盘','#7f9bff'],lunch:['午休','#a9a9a9'],shut:['休市','#7c7c7c']};
+const HK_CODES=/^(ZHIPU|MINIMAX|TENCENT|XIAOMI|POPMART|KUAISHOU|MEITUAN|HK\d+)$/;
+// Contracts that are neither US nor Hong Kong stocks: metals, energy, currencies, unlisted companies, Korea, Taiwan, mainland China.
+const NOT_US=new Set('XAU XAG XPT XPD COPPER CL BZ NATGAS USDBRL USDEX OPENAI ANTHROPIC MOONSHOT CXMT UNITREE SKHYNIX SAMSUNG HYUNDAI SAMSUNGEM HANMI LGELECTRONICS NAVER KODEX200 CSOPSKHYNIX2L CSOPSAMSUNG2L MEDIATEK FOXCONN ASE TSMC ZHONGJI GIGADEV BYD BNC ANT'.split(' '));
+const tradfi=new Set('NVDA MU SNDK TSLA AAPL AMZN GOOGL MSFT META QQQ SPY INTC AMD TSM COIN HOOD MSTR PLTR CRCL ZHIPU'.split(' ').map(s=>s+'USDT'));
+const sesMarket=sym=>{const b=sym.replace(/USDT$/,'');return !tradfi.has(sym)?null:HK_CODES.test(b)?'hk':NOT_US.has(b)?null:'us';};
+const US_SHUT=new Set('2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' ')),US_HALF=new Set('2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24'.split(' '));
+const HK_SHUT=new Set('2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-26 2027-03-29 2027-04-05 2027-05-13 2027-06-09 2027-07-01 2027-09-16 2027-10-01 2027-10-08 2027-12-27'.split(' ')),HK_HALF=new Set('2026-12-24 2026-12-31 2027-02-05 2027-12-24 2027-12-31'.split(' '));
+const nyParts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),sesSeen=new Map();
+function session(market,t){
+ t=Math.floor(t/300000)*300000;const key=market+t;let s=sesSeen.get(key);if(s)return s;
+ const off=(d,l)=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6||l.has(d);};
+ if(market==='hk'){const d=new Date(t+8*3600000).toISOString(),day=d.slice(0,10),m=+d.slice(11,13)*60+ +d.slice(14,16);s=off(day,HK_SHUT)||m<540||m>=960?'shut':m<570?'pre':m<720?'day':HK_HALF.has(day)?'shut':m<780?'lunch':'day';}
+ else{const p=Object.fromEntries(nyParts.formatToParts(t).map(x=>[x.type,x.value])),day=p.year+'-'+p.month+'-'+p.day,m=+p.hour*60+ +p.minute,half=US_HALF.has(day);
+  if(m>=1260){const next=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);s=off(next,US_SHUT)||next<'2026-12-07'?'shut':'night';}
+  else s=off(day,US_SHUT)?'shut':m<240?(day<'2026-12-07'?'shut':'night'):m<570?'pre':m<(half?780:960)?'day':m<(half?1020:1200)?'post':'shut';}
+ if(sesSeen.size>6000)sesSeen.clear();sesSeen.set(key,s);return s;
+}
+function sesHTML(s,word=true){return `<svg viewBox="0 0 24 24" aria-hidden="true">${SES_ICON[s]}</svg>${word&&s!=='day'?`<u>${SES[s][0]}</u>`:''}`;}
+function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove();return;}if(!e){e=document.createElement('span');host.append(e);}if(e.dataset.s===s)return;e.dataset.s=s;e.className='ses';e.style.color=SES[s][1];e.title=SES[s][0];e.setAttribute('aria-label',SES[s][0]);e.innerHTML=sesHTML(s,word);}
+// 上证 / 日经 / KOSPI: marketShut also knows a holiday by the date of the last quote.
+function sesIndex(k,at){if(!marketShut(k,at))return 'day';const [zone,a,b]=HOURS[k],d=new Date(Date.now()+zone*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();return b&&m>=a[1]&&m<b[0]&&d.getUTCDay()%6&&!(at>0&&new Date(at+zone*3600000).toISOString().slice(0,10)!==d.toISOString().slice(0,10))?'lunch':'shut';}
+function sesPaint(){
+ const now=Date.now();for(const a of assets){const el=$('tile-'+a.id)?.querySelector('.name');if(!el)continue;const m=a.type==='perp'?sesMarket(a.binance):'sh';sesMark(el,m==='sh'?sesIndex('sh',state[a.id].quoteAt):m?session(m,now):null,true);}
+ for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(el)sesMark(el,x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),false);}
+}
+// Behind a stock's candles: black while the exchange is open, slightly grey before and after, slightly blue overnight. Other
+// charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours.
+function sesUnder(c,g,k){
+ const step=chartIntervals[c.interval],{pw,top,bottom,X,start,arr}=k;if(step>3600000||arr.length<2)return;const market=sesMarket(c.sym),w=X(start+1)-X(start),left=X(start)-w/2,t0=arr[0].t,at=t=>left+(t-t0)/step*w,HALF=1800000,end=arr.at(-1).t+step;
+ const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 13px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
+ g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();let from=Math.floor(t0/HALF)*HALF,s=session(market||'us',from);
+ for(let t=from+HALF;t<=end+HALF;t+=HALF){const n=t>=end?null:session(market||'us',t);if(n===s)continue;
+  if(market){const x0=Math.max(0,at(from)),x1=n?at(t):pw;if(FILL[s]){g.fillStyle=FILL[s];g.fillRect(x0,top,x1-x0,bottom-top);}if(x1-x0>40)say(SES[s][0],x0,s==='night'?'#8fa8ff':s==='day'?'#d0d0d0':'#9a9a9a');}
+  else if(n==='day'){const xx=Math.round(at(t))+.5;g.strokeStyle='rgba(255,255,255,.17)';g.lineWidth=1;g.beginPath();g.moveTo(xx,top);g.lineTo(xx,bottom);g.stroke();say('美股开盘',xx-2,'#8d8d8d');}
+  if(!n)break;from=t;s=n;}
+ g.restore();
+}
 // V89: what lies ahead on the price scale (iPad and computer only).
 // Liquidation prices and stop orders: Hyperliquid accounts collected by the server (whales.cjs), read every 15 s while a chart is
 // open. Structure: BOS/CHOCH, gaps (FVG), equal highs and lows, order blocks, Fibonacci; from closed candles, all off at first.
@@ -2133,7 +2180,7 @@ function markInit(c){
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
 function markAsk(){if(!MARKS.on.liq||phoneMQ.matches||document.hidden||!homeLinked())return;const now=Date.now();for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at?14500:3000))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s}));}catch{}}}
 setInterval(markAsk,1000);
-function markMessage(q){const sig=JSON.stringify([q.liq,q.stops]),old=MARKS.data.get(q.s);MARKS.data.set(q.s,{at:Date.now(),ask:old?.ask||Date.now(),none:!!q.none,liq:q.liq||[],stops:q.stops||[],sig});for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig)queueLive(c);}}
+function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);MARKS.data.set(q.s,{at:Date.now(),ask:old?.ask||Date.now(),none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig});for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig)queueLive(c);}}
 // A swing is a high (low) above (below) its three neighbours on both sides, so it is known three candles later and never moves.
 function markCalc(c){
  const B=c.bars,n=B.length-1,z=B[n],key=[c.gen,n,z?.t,z?.h,z?.l].join('|');if(c.mkKey===key)return c.mkVal;c.mkKey=key;const W=3,sw=[],ev=[],fvg=[],eq=[],ob=[];if(n<20)return c.mkVal={sw,ev,fvg,eq,ob};
@@ -2151,16 +2198,20 @@ function markCalc(c){
 // Zones and bars go under the candles; k carries the measures of drawLive.
 function markUnder(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=fill;g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=edge;g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
- k.amounts=[];k.boxes=[];const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
+ k.amounts=[];k.boxes=[];sesUnder(c,g,k);const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
  if(S&&on.ob)for(const o of S.ob)area(X(o.i),y(o.hi),y(o.lo),o.s>0?'rgba(240,72,90,.15)':'rgba(31,178,111,.15)',o.s>0?'rgba(240,72,90,.4)':'rgba(31,178,111,.4)');
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3))area(X(f.i),y(f.hi),y(f.lo),'rgba(120,160,255,.15)','rgba(140,175,255,.38)');
  const D=on.liq?MARKS.data.get(markCoin(c)):null;
  if(D?.liq&&Date.now()-D.at<120000){
-  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q=[0,0,0]);return q;};
-  for(const [i,l,s] of D.liq){const p=Math.exp(i/2000),gone=(l&&p>=price?l:0)+(s&&p<=price?s:0),q=row(i);q[0]+=l+s-gone;q[1]+=gone;}for(const [i,v] of D.stops)row(i)[2]+=v;
-  const seen=[...rows].map(([r,q])=>[Math.exp(r*m/2000),...q]).filter(q=>q[0]>lo&&q[0]<hi),max=Math.max(1000,...seen.map(q=>q[1])),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),big=seen.filter(q=>q[1]>=300).sort((a,b)=>b[1]-a[1]).slice(0,k.dual?4:6);
-  for(const q of seen){const yy=y(q[0]);if(q[1]>=10){const w=wd(q[1]);g.fillStyle=q[1]>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q[1],pw-w-5,yy]);}else if(q[2]>=10){const w=wd(q[2]);g.fillStyle='rgba(255,190,60,.1)';g.fillRect(pw-w,yy-bh/2,w,bh);} // just passed, being asked again
-   if(q[3]>=200){const w=wd(q[3])*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);}}
+  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0});return q;};
+  for(const [i,l,s] of D.liq){const p=Math.exp(i/2000),gone=(l&&p>=price?l:0)+(s&&p<=price?s:0),q=row(i),v=l+s-gone;q.v+=v;q.gone+=gone;q.at+=v*p;}for(const [i,a,b=0] of D.stops){const q=row(i);q.sl+=a;q.tp+=b;q.st+=(a+b)*Math.exp(i/2000);}
+  // A row is drawn at its middle and named by the average price of what is in it.
+  const seen=[...rows].map(([r,q])=>({...q,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>q.v)),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.dual?4:6),bigS=top5(q=>q.s,500,k.dual?3:5);
+  for(const q of seen){const yy=y(q.p);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q.v,pw-w-5,yy,'',q.at/q.v]);}else if(q.gone>=10){const w=wd(q.gone);g.fillStyle='rgba(255,190,60,.1)';g.fillRect(pw-w,yy-bh/2,w,bh);} // just passed, being asked again
+   if(q.s>=200){const w=wd(q.s)*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);if(bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.v>=10?wd(q.v):0)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s]);}}
+  // What was reached in the last ten minutes: a dashed line and what became of it.
+  const past=new Map();for(const [at,i,kind,v] of D.done)if(Date.now()-at<600000){const id=Math.round(i/m)+kind,q=past.get(id)||{i:0,v:0,kind,at:0};q.v+=v;q.i+=i*v;q.at=Math.max(q.at,at);past.set(id,q);}
+  for(const q of [...past.values()].filter(q=>q.v>=200).sort((a,b)=>b.v-a.v).slice(0,k.dual?3:5)){const p=Math.exp(q.i/q.v/2000);if(p<=lo||p>=hi)continue;const yy=y(p),w=wide*.6,col=q.kind==='l'?'#ff9d5c':'#8a9aa3';g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);k.amounts.push([q.v,pw-w-5,yy,{s:'止损已触发',p:'止盈已触发',l:'已爆仓'}[q.kind],p,col]);}
  }
  g.restore();
 }
@@ -2169,7 +2220,7 @@ function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
  const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.6,x0+w+2,yy+size*.6];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
  const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
- for(const [v,xx,yy] of k.amounts.sort((a,b)=>b[0]-a[0]))put(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万',14,'#ffd27a',[[xx,yy,'right']]);
+ for(const [v,xx,yy,word,p,col] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5);put(t,k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']]);}
  if(S&&on.fib){let a=0,b=0;arr.forEach((q,i)=>{if(q.h>arr[a].h)a=i;if(q.l<arr[b].l)b=i;});const [low,high]=seen,rise=b<a,x0=X(start+Math.min(a,b));if(high>low)for(const f of [.236,.382,.5,.618,.786]){const p=rise?high-(high-low)*f:low+(high-low)*f,yy=y(p);rule(x0,pw,yy,f===.618||f===.5?'rgba(214,190,140,.75)':'rgba(214,190,140,.4)',[],1);put((f*100).toFixed(1).replace('.0','')+'%',12,'#d6be8c',[[Math.max(0,x0)+4,yy-9,'left'],[Math.max(0,x0)+4,yy+9,'left'],[pw*.5,yy-9,'left']]);}}
  if(S&&on.eq)for(const e of S.eq.slice(0,k.dual?2:3)){if(e.p<lo||e.p>hi||e.b<start)continue;const x0=Math.max(0,X(e.a)),yy=y(e.p),d=e.s>0?-10:11;rule(x0,pw,yy,'#e8e8e8',[2,4]);put(e.s>0?'等高':'等低',12,'#fff',[[x0+8,yy+d,'left'],[x0-6,yy,'right'],[(x0+pw)/2,yy+d,'left'],[pw*.7,yy+d,'left']]);}
  if(S&&on.bos){for(const q of S.sw)if(q.i>=start){const yy=y(q.p)+(q.s>0?-4:4);g.fillStyle='#9a9a9a';g.beginPath();g.arc(X(q.i),yy,1.6,0,7);g.fill();}
@@ -2383,7 +2434,14 @@ function closeTradingChart(){
  document.body.classList.remove('modal-open');$('tv-chart-host').replaceChildren();for(const x of assets){schedulePaint(x.id);drawSpark(x.id)}
  window.dkSaveLive?.();
 }
-function populateSettings(){const root=$('symbol-settings');root.replaceChildren();for(const a of assets.filter(a=>a.type==='perp')){const lab=document.createElement('label');lab.textContent=a.name.replace(' · PERP','');const input=document.createElement('input');input.id='symbol-input-'+a.id;input.value=a.binance;input.setAttribute('list','symbol-suggestions');input.autocomplete='off';root.append(lab,input);}let list=document.getElementById('symbol-suggestions');if(!list){list=document.createElement('datalist');list.id='symbol-suggestions';document.body.append(list);}list.innerHTML=(validContracts.size?[...validContracts].filter(([sym,status])=>status==='TRADING').map(([sym])=>sym):curated).filter(s=>/^[A-Z0-9]{2,20}USDT$/.test(s)).map(s=>'<option value="'+s+'"></option>').join('');$('move-threshold').value=alertSettings.move;}
+// Phone: cards cannot be dragged comfortably in the list, so each coin has two buttons here. They act at once, on this phone only.
+function moveButtons(id){
+ const box=document.createElement('span');box.className='mv';box.innerHTML='<button type="button" aria-label="上移一位">↑</button><button type="button">置顶</button>';
+ const move=top=>{const g=$('grid'),tile=$('tile-'+id),to=top?g.firstElementChild:tile.previousElementSibling;if(!to||to===tile)return;to.before(tile);saveCardOrder();
+  const root=$('symbol-settings'),at=k=>root.querySelector('#symbol-input-'+k),row=[at(id).previousElementSibling,at(id),box],perps=assets.filter(a=>a.type==='perp'),next=perps[perps.findIndex(a=>a.id===id)+1];if(next)at(next.id).previousElementSibling.before(...row);};
+ const [a,b]=box.children;a.onclick=()=>move(false);b.onclick=()=>move(true);return box;
+}
+function populateSettings(){const root=$('symbol-settings');root.replaceChildren();for(const a of assets.filter(a=>a.type==='perp')){const lab=document.createElement('label');lab.textContent=a.name.replace(' · PERP','');const input=document.createElement('input');input.id='symbol-input-'+a.id;input.value=a.binance;input.setAttribute('list','symbol-suggestions');input.autocomplete='off';root.append(lab,input);if(phoneMQ.matches)root.append(moveButtons(a.id));}let list=document.getElementById('symbol-suggestions');if(!list){list=document.createElement('datalist');list.id='symbol-suggestions';document.body.append(list);}list.innerHTML=(validContracts.size?[...validContracts].filter(([sym,status])=>status==='TRADING').map(([sym])=>sym):curated).filter(s=>/^[A-Z0-9]{2,20}USDT$/.test(s)).map(s=>'<option value="'+s+'"></option>').join('');$('move-threshold').value=alertSettings.move;}
 function initSettings(){
  $('settings-open').onclick=()=>{populateSettings();$('settings').classList.add('visible');};
  $('settings-close').onclick=()=>$('settings').classList.remove('visible');
@@ -2423,7 +2481,8 @@ function idxRender(){const bar=$('idx-bar');if(!bar)return;if(!bar.children.leng
  for(const x of IDX){const st=idxState[x.k],el=bar.querySelector(`[data-idx="${x.k}"]`),[nb,pe,pi]=[el.children[0],el.children[1],el.children[2]];
   const name=st.useAlt?x.altName:x.name,price=st.p==null?'—':digits(st.p,st.p>=1000?0:2),pct=st.pct==null?'':(st.pct>0?'+':'')+st.pct.toFixed(2)+'%',cls=st.pct>0?'up':st.pct<0?'down':'';
   if(nb.textContent!==name)nb.textContent=name;if(pi.textContent!==price)pi.textContent=price;if(pe.textContent!==pct)pe.textContent=pct;if(pe.className!==cls)pe.className=cls;shutMark(el,!!HOURS[x.k]&&!st.useAlt&&marketShut(x.k,st.at));}
- for(const a of assets)if(a.type==='stock')shutMark($('tile-'+a.id),marketShut('sh',state[a.id].quoteAt));}
+ for(const a of assets)if(a.type==='stock')shutMark($('tile-'+a.id),marketShut('sh',state[a.id].quoteAt));sesPaint();}
+setInterval(()=>{if(!document.hidden)sesPaint();},5000);
 function idxSet(k,p,pct,sec){const st=idxState[k],at=Number(sec)*1000;st.at=at>1.6e12&&at<Date.now()+86400000?at:0;st.miss=0;if(st.useAlt){st.useAlt=false;}st.p=p;st.pct=Number.isFinite(pct)?pct:null;}
 async function idxPollEM(){if(document.hidden)return;const list=IDX.filter(x=>x.em);let got=new Set();
  try{const r=await jsonp('https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&secids='+list.map(x=>x.em).join(',')+'&fields=f2,f3,f12,f13,f124',5000);const diff=r?.data?.diff;
@@ -3399,7 +3458,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <script>
 /* V90: the same settings on every device (server/sync.cjs). Once a second the settings are compared with what the server has;
    a difference made here is sent, one made elsewhere is applied. Changes made without a connection wait in dk_sync.
-   Positions, cost prices, account keys and the window layout stay on this device. */
+   The order of the cards, positions, cost prices, account keys and the window layout stay on this device. */
 (()=>{
  const box=$('sync-box'),J=JSON.stringify;let S=null,on=false,note='',code=null,typing=false,busy=0,holding=0;
  try{const d=JSON.parse(safeStorage.get('dk_sync')||'null');if(d&&/^[\w-]{43}$/.test(d.key))S={key:d.key,known:d.known||{},n:d.n||1,make:!!d.make};}catch{}
@@ -3407,7 +3466,6 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const perps=()=>assets.filter(a=>a.type==='perp'),flags=['liq',...MARK_LIST.map(x=>x[0])];
  const FIELDS={ // read: the present value · write: checks and applies one from elsewhere
   symbols:[()=>Object.fromEntries(perps().map(a=>[a.id,a.binance]).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{const l=perps().map(a=>v[a.id]);if(l.some(s=>typeof s!=='string'||!/^[A-Z0-9]{2,20}USDT$/.test(s))||new Set(l).size!==l.length)return;changeSymbols(Object.fromEntries(perps().map(a=>[a.id,v[a.id]])));window.dkPushCoins?.();}],
-  order:[()=>[...$('grid').children].map(e=>e.dataset.id),v=>{const g=$('grid'),now=[...g.children].map(e=>e.dataset.id);if(!Array.isArray(v)||J([...v].sort())!==J([...now].sort()))return;for(const id of v)g.append($('tile-'+id));saveCardOrder();}],
   move:[()=>alertSettings.move,v=>{if(!(v>=.05&&v<=30))return;config.move=alertSettings.move=v;saveConfig();}],
   period:[()=>$('period').value,v=>{const p=$('period');if(![...p.options].some(o=>o.value===v))return;p.value=v;p.onchange();}],
   liqw:[()=>String(mlWindow),v=>{const w={'60':60,'240':240,day:'day'}[v];if(w)mlSetWindow($('market-liq'),w);}],
@@ -3441,8 +3499,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function join(){const v=box.querySelector('input').value.replace(/\D/g,'');if(v.length!==6){note='配对码是 6 位数字';return render(v);}note='正在配对…';post({a:'join',code:v});render(v);}
  function render(text=''){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
-  if(!S){box.innerHTML='<p class="push-msg">币种、排序、K 线周期这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
-  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
+  if(!S){box.innerHTML='<p class="push-msg">币种、K 线周期这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
   if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
  }
  box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=null;on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};
