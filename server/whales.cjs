@@ -69,12 +69,15 @@ module.exports = function createWhales(api) {
       if (!n) tell(c, level, 'g', lost); else { stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + sum); tell(c, level, 'l', sum); note({ t: Date.now(), u, c, liquidated: Math.round(sum), fills: n }); }
     } catch { stat.failed++; tell(c, level, 'g', lost); }
   }
+  const stale = o => o[7] > 0 && Date.now() - o[7] > 2 * MIN;
   const passed = (o, at) => { const r = since(o[0], at); return !!r && (o[5] > 0 ? r[1] >= o[2] : r[0] <= o[2]); };
   async function askOrders(u, a) {
     const old = a.o, was = a.ohit; a.oat = Date.now(); a.ohit = 0; try {
       const l = await post({ type: 'frontendOpenOrders', ...whose(u) }), o = [];
       // Only orders that close a position: others open one when the price gets there (6 of 34 in a sample). Size 0 is the whole position.
-      for (const x of l) if (x.isTrigger && +x.triggerPx > 0) { const held = a.p?.[x.coin]?.[0] || 0, side = x.side === 'B' ? 1 : -1; if (!x.reduceOnly && !(held * side < 0)) continue; const z = Math.min(+x.sz || Infinity, Math.abs(held) || +x.sz); if (z > 0 && z < Infinity) o.push([x.coin, side, +x.triggerPx, z, /^Take/.test(x.orderType) ? 'tp' : 'sl', /above/.test(x.triggerCondition) ? 1 : -1, x.oid]); }
+      for (const x of l) if (x.isTrigger && +x.triggerPx > 0) { const held = a.p?.[x.coin]?.[0] || 0, side = x.side === 'B' ? 1 : -1; if (!x.reduceOnly && !(held * side < 0)) continue; const z = Math.min(+x.sz || Infinity, Math.abs(held) || +x.sz); if (z > 0 && z < Infinity) o.push([x.coin, side, +x.triggerPx, z, /^Take/.test(x.orderType) ? 'tp' : 'sl', /above/.test(x.triggerCondition) ? 1 : -1, x.oid, 0]); }
+      // An order can stay listed although its condition is met: from 2 minutes after that was first seen it is neither shown nor asked about.
+      for (const x of o) if (passed(x, a.oat)) x[7] = old?.find(y => y[6] === x[6])?.[7] || a.oat;
       a.o = o.length ? o.slice(0, 200) : null;
       if (was && old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (was.has(x[6]) && !left.has(x[6])) { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], triggered: 1 }); } }
     } catch { stat.failed++; }
@@ -98,7 +101,7 @@ module.exports = function createWhales(api) {
     }
   }
   function reached() { // positions whose liquidation price has been passed are asked at once
-    const now = Date.now(); for (const [, a] of accounts) { if (a.o && !a.ohit && now - a.oat > (a.o.some(x => passed(x, a.oat)) ? a.odull || 0 : Infinity)) { a.ohit = new Set(a.o.filter(x => passed(x, a.oat)).map(x => x[6])); a.odull = Math.min(10 * MIN, (now - a.oat < 2 * MIN ? a.odull || 0 : 0) * 2 + 15000); }
+    const now = Date.now(); for (const [, a] of accounts) { if (a.o && !a.ohit && now - a.oat > (a.o.some(x => !stale(x) && passed(x, a.oat)) ? a.odull || 0 : Infinity)) { a.ohit = new Set(a.o.filter(x => passed(x, a.oat)).map(x => x[6])); a.odull = Math.min(10 * MIN, (now - a.oat < 2 * MIN ? a.odull || 0 : 0) * 2 + 15000); }
       if (!a.p || a.hit || now - a.at < 3000 || now < (a.quiet || 0)) continue; let v = 0; for (const c in a.p) if (crossed(c, a.p[c], a.at)) v = Math.max(v, usd(c, a.p[c])); if (v) { a.hit = v; a.due = Math.min(a.due, now); turnAt = 0; } }
   }
   // The leaderboard is a 30 MB file, so it is read in pieces and never held as a whole.
@@ -138,8 +141,8 @@ module.exports = function createWhales(api) {
   function levels(c) {
     const px = mids[c]; if (!px) return null; const at = Math.log(px) * 2000, liq = new Map(), st = new Map(), put = (m, price, i, v) => { const k = Math.round(Math.log(price) * 2000); if (Math.abs(k - at) > 500) return; let r = m.get(k); if (!r) m.set(k, r = [0, 0, 0]); r[i] += v / 1000; };
     for (const [, a] of accounts) {
-      const p = a.p?.[c]; if (p && p[2] > 0) put(liq, p[2], crossed(c, p, a.at) ? 2 : p[0] > 0 ? 0 : 1, Math.abs(p[0]) * p[2]);
-      for (const o of a.o || []) if (o[0] === c) put(st, o[2], passed(o, a.oat) ? 2 : o[4] === 'sl' ? 0 : 1, o[2] * o[3]);
+      const p = a.p?.[c]; const over = p && crossed(c, p, a.at); if (p && p[2] > 0 && !(over && a.dull > 2 * MIN)) put(liq, p[2], over ? 2 : p[0] > 0 ? 0 : 1, Math.abs(p[0]) * p[2]);
+      for (const o of a.o || []) if (o[0] === c && !stale(o)) put(st, o[2], passed(o, a.oat) ? 2 : o[4] === 'sl' ? 0 : 1, o[2] * o[3]);
     }
     const out = m => [...m].filter(([, r]) => r[0] + r[1] + r[2] >= 1).sort((x, y) => x[0] - y[0]).map(([k, r]) => [k, ...r.map(Math.round)]);
     return { px, cover: cover(c), liq: out(liq), stops: out(st), done: lately(c) };

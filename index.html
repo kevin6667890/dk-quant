@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V95 · 全球行情终端</title>
+<title>V96 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -420,6 +420,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #liq-board[hidden]{display:none}
 .lb-head{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}.lb-head strong{font-size:23px}.lb-head small{color:#8a8a8a;font-size:14px;flex:1;min-width:0}
 .lb-tabs{display:flex;border:1px solid #333;border-radius:7px;overflow:hidden}.lb-tabs button{border:0;background:none;color:#a0a0a0;font:inherit;font-size:16px;padding:0 17px;height:40px}.lb-tabs button[aria-pressed=true]{background:#2a2a2a;color:#fff}
+.lb-dl{border:1px solid #333;background:none;color:#ddd;border-radius:7px;height:42px;padding:0 15px;font:inherit;font-size:16px}.lb-dl[aria-expanded=true]{background:#2a2a2a}
+.lb-dlbox{margin-top:12px;padding:12px;border:1px solid #333;border-radius:9px;background:#141414}.lb-dlbox[hidden]{display:none}.lb-dlbox div{display:flex;flex-wrap:wrap;gap:8px}.lb-dlbox button{height:42px;padding:0 16px;border:1px solid #444;border-radius:7px;background:#222;color:#eee;font:inherit;font-size:16px}.lb-dlbox button.go{background:#33291a;border-color:#7a643f;color:#ffd27a}.lb-dlbox p{margin:9px 0 0;color:#999;font-size:14px}
 .lb-x{border:1px solid #333;background:none;color:#eee;border-radius:7px;width:44px;height:42px;font-size:22px}
 .lb-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.3fr);margin:15px 0 13px;border:1px solid #262626;border-radius:8px}.lb-sum div{padding:11px 14px;border-left:1px solid #262626;min-width:0;white-space:nowrap;overflow:hidden}.lb-sum div:first-child{border-left:0}.lb-sum small{display:block;color:#999;font-size:14px;margin-bottom:4px}.lb-sum small{overflow:hidden;text-overflow:ellipsis}.lb-sum b{display:block;font-size:clamp(17px,2.35cqw,27px);line-height:1.3}
 .lb-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 26px;align-items:start}.lb-cols h3{font-size:18px;margin:0 0 2px}.lb-cols h3 em{font-style:normal;font-weight:400;font-size:13px;color:#8a8a8a;margin-left:8px}.lb-top{margin-top:16px}
@@ -429,7 +431,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lb-row.t{grid-template-columns:22px 92px 92px minmax(0,1fr) auto;min-height:40px}.lb-row.t>span{text-align:left}.lb-row.t>.m.s{color:#f0485a}.lb-row.t>.m.l{color:#1fb26f}
 .lb-note{padding:60px 0;text-align:center;color:#999;font-size:17px}
 @container(max-width:820px){.lb-cols{grid-template-columns:minmax(0,1fr)}.lb-sum{grid-template-columns:repeat(6,minmax(0,1fr))}.lb-sum div{grid-column:span 2}.lb-sum div:nth-child(n+4){grid-column:span 3;border-top:1px solid #262626}.lb-sum div:nth-child(4){border-left:0}}
-@container(max-width:430px){.lb-head small{order:9;flex-basis:100%}.lb-head strong{flex:1}.lb-row{grid-template-columns:18px 70px minmax(0,1fr) 76px 44px}.lb-row:not(.t)>span:last-child{display:none}.lb-row.t{grid-template-columns:16px 58px 58px minmax(0,1fr) auto;font-size:15px}.lb-row.t>.m{font-size:15px}.lb-row.t>span:not(.m){font-size:13px;overflow:hidden;text-overflow:ellipsis}.lb-tabs button{padding:0 11px}}
+@container(max-width:430px){.lb-head small{order:9;flex-basis:100%}.lb-head strong{flex:1}.lb-row{grid-template-columns:18px 66px minmax(0,1fr) 74px 52px}.lb-row:not(.t)>span:last-child{display:none}.lb-row.t{grid-template-columns:16px 58px 58px minmax(0,1fr) auto;font-size:15px}.lb-row.t>.m{font-size:15px}.lb-row.t>span:not(.m){font-size:13px;overflow:hidden;text-overflow:ellipsis}.lb-tabs button{padding:0 11px}}
 /* Personal P&L — isolated, black/gold; no work while closed. */
 #pnl-open{color:#e9c883;border-color:#5b4930;background:#1b180f;font-weight:650}
 #pnl-modal[hidden],#pnl-editor[hidden]{display:none!important}
@@ -671,9 +673,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .brand{font-size:0;padding:0;margin:0}.brand::before,.brand span{display:none}
  .brand::after{content:"行情";font-size:25px;font-weight:750;letter-spacing:0;color:#f4f4f4}
  body[data-tab=liq] .brand::after{content:"爆仓"}
- #pnl-open,#board-open,#liq-board,#settings-open,body:not([data-tab=liq]) .compact-toolbar .snd-btn,body:not([data-tab=liq]) .ph-seg,body[data-tab=liq] :is(#period,#reload,.idx-bar){display:none}
+ #pnl-open,#settings-open,body:not([data-tab=liq]) #board-open,body:not([data-tab=liq]) .compact-toolbar .snd-btn,body:not([data-tab=liq]) .ph-seg,body[data-tab=liq] :is(#period,#reload,.idx-bar){display:none}
  .compact-toolbar :is(#period,#reload,.snd-btn){height:42px;min-width:44px;border-radius:10px;border-color:#3a3a3a;background-color:#171717;font-size:16px;font-weight:600}
  #period{-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;padding:0 12px}
+ body[data-tab=liq] .compact-toolbar{grid-template-columns:minmax(0,1fr) auto auto auto}#board-open{height:42px;min-width:44px;border-radius:10px;font-size:16px}
+ #liq-board{position:fixed;left:0!important;top:var(--sat)!important;width:100%!important;height:calc(100dvh - var(--sat) - var(--nav))!important;z-index:190;border:0;border-radius:0;padding:10px 14px 18px;background:#000}
  .ph-seg{grid-template-columns:repeat(3,minmax(54px,auto));gap:3px;padding:2px;border-radius:11px;background:#141414}
  .ph-seg button{height:40px;min-height:0;font-size:15px!important}
  .idx-bar{grid-row:2!important;grid-column:1/-1;display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;align-content:normal;gap:0 6px;height:auto;margin:2px 0 0;overflow:visible}
@@ -774,6 +778,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-chartpair.dual>.lc-main{border:0;padding:0}.lc-chartpair.dual>.lc-main:not(.selected){display:none}
  .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0;padding:4px 12px 4px 10px;height:58px;flex:none}
  .lc-main .lc-quotehead .lc-controls{display:contents}
+ .ph-mk{position:relative;height:0;z-index:3;flex:none}.ph-mk .lc-mk{position:absolute;left:8px;top:6px;height:28px;padding:0 8px;font-size:12px;opacity:.92}.ph-mk .lc-mk[data-mk=st]{left:54px}.ph-mk .mk-menu{right:auto;left:8px;top:40px}
  .lc-main .lc-quotehead :is(.lc-mk,.mk-menu,.lc-info,.lc-mode,.lc-version,.lc-snd,.lc-interval){display:none!important}
  .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;font-size:0!important;background:#171717!important;border-color:#3a3a3a!important;border-radius:10px!important}
  .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.3px 0 0 2.3px;transform:translateX(3px) rotate(-45deg)}
@@ -1671,9 +1676,8 @@ function indicatorsCached(c){
  if(n===1){const v=b[0];ind.cvd[0]=v.q>=v.bq&&v.bq>=0?2*v.bq-v.q:null;return ind}
  const last=b[i],prev=b[i-1],sameDay=Math.floor(prev.t/86400000)===Math.floor(last.t/86400000),base=sameDay&&ind.cvd[i-1]!=null?ind.cvd[i-1]:0;
  ind.cvd[i]=Number.isFinite(last.q)&&Number.isFinite(last.bq)&&last.q>=last.bq&&last.bq>=0?base+2*last.bq-last.q:null;return ind;}
-const compactFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
-const compactNum=n=>Number.isFinite(n)?compactFormat.format(n):'—';
-const usdFormat=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+// V96: 万 and 亿 everywhere, three figures: 189.95 · 3400 · 2.91万 · 36.1万 · 890万 · 3610万 · 1.05亿
+function compactNum(n){if(!Number.isFinite(n))return '—';const a=Math.abs(n),cut=v=>+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)),s=a>=99995000?cut(a/1e8)+'亿':a>=9999.5?cut(a/1e4)+'万':a>=1000?String(Math.round(a)):String(+a.toFixed(2));return (n<0&&s!=='0'?'-':'')+s;}
 function startBook21(c){
  const url='/fapi/v1/depth?symbol='+encodeURIComponent(c.sym)+'&limit=1000';
  let socket,gen=0,watch,retry,fallback,live=false,failures=0,closed=false;
@@ -2047,7 +2051,7 @@ function startTape(c){
 }
 // Size column is the fill's notional in USDT (price × qty); ≥ 10K is bold, ≥ 500K flashes once when it arrives.
 const tapeTier=u=>u>=5e5?' t4':u>=2.5e5?' t3':u>=1e5?' t2':u>=5e4?' t1':'';
-function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
+function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):compactNum(usd)}</span></div>`;}
 const TAPE_ROWS=36;
 function paintTape(c,added){
  if(liveChart!==c)return;const el=c.host.querySelector('[data-tape]');if(!el)return;
@@ -2064,7 +2068,7 @@ function paintTape(c,added){
   row.className='lc-taperow fresh'+(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);
   row.style.color=x.buy?'var(--up)':'var(--down)';
   const cells=row.children;
-  const time=nowTime(x.t),price=digits(x.p,precisionFor(c.id,String(x.p))),amount=usd<1000?String(Math.round(usd)):usdFormat.format(usd);
+  const time=nowTime(x.t),price=digits(x.p,precisionFor(c.id,String(x.p))),amount=usd<1000?String(Math.round(usd)):compactNum(usd);
   if(cells[0].firstChild.data!==time)cells[0].firstChild.data=time;
   if(cells[1].firstChild.data!==price)cells[1].firstChild.data=price;
   if(cells[2].firstChild.data!==amount)cells[2].firstChild.data=amount;
@@ -2097,7 +2101,7 @@ function paintDerivatives(c){
   ui.fx.count(k,list.length);
   while(box.children.length<list.length+1){const r=document.createElement('div');r.className='lc-bookrow';r.innerHTML='<span></span><span></span><span></span>';box.append(r);}
   list.forEach(([p,q,notional],i)=>{
-   const r=box.children[i+1],[ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?usdFormat.format(notional):'—';
+   const r=box.children[i+1],[ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?compactNum(notional):'—';
    const far=i>=Math.max(1,full);ui.fx.bar(k,i,Math.min(1,q/max),far);
    if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(9,37/pt.length)+'cqw');ui.fx.flash(k,i,'');}
    if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(9,36/qt.length)+'cqw');}
@@ -2158,7 +2162,7 @@ function sesPaint(){
 // charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours.
 function sesUnder(c,g,k){
  const step=chartIntervals[c.interval],{pw,top,bottom,X,start,arr}=k;if(step>3600000||arr.length<2)return;const market=sesMarket(c.sym),w=X(start+1)-X(start),left=X(start)-w/2,t0=arr[0].t,at=t=>left+(t-t0)/step*w,HALF=1800000,end=arr.at(-1).t+step;
- const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 13px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
+ const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 '+(k.phone?11:13)+'px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw||k.phone&&x0<96)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();let from=Math.floor(t0/HALF)*HALF,s=session(market||'us',from);
  for(let t=from+HALF;t<=end+HALF;t+=HALF){const n=t>=end?null:session(market||'us',t);if(n===s)continue;
   if(market){const x0=Math.max(0,at(from)),x1=n?at(t):pw;if(FILL[s]){g.fillStyle=FILL[s];g.fillRect(x0,top,x1-x0,bottom-top);}if(x1-x0>40)say(SES[s][0],x0,s==='night'?'#8fa8ff':s==='day'?'#d0d0d0':'#9a9a9a');}
@@ -2172,10 +2176,10 @@ function sesUnder(c,g,k){
 const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回补的空档'],['eq','等高 / 等低','外面容易堆止损'],['ob','Order Block','上下各最近一块'],['fib','斐波那契','屏幕里最高到最低']];
 // Liquidations of the last ten minutes that are worth a line on the chart: 500,000 dollars for BTC and ETH, 100,000 for others.
 let bigLiq=[];function noteBig(x){if(x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
-const MARKS={on:{liq:true},data:new Map()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get('dk_marks')||'{}'));}catch{}
+const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
 function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
-function markSet(k){MARKS.on[k]=!MARKS.on[k];safeStorage.set('dk_marks',JSON.stringify(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}
+function markSet(k){MARKS.on[k]=!MARKS.on[k];safeStorage.set(MARK_KEY,JSON.stringify(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}
 function markInit(c){
  const menu=c.host.querySelector('.mk-menu');menu.innerHTML=MARK_LIST.map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
@@ -2183,7 +2187,7 @@ function markInit(c){
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
-function markAsk(){if(!MARKS.on.liq||phoneMQ.matches||document.hidden||!homeLinked())return;const now=Date.now();for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s}));}catch{}}}
+function markAsk(){if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
 setInterval(markAsk,1000);
 // Every trade: a level that the price reaches is redrawn as passed at once, and the server is asked every 2.5 s for what became of it.
 function markTick(c,p){const d=MARKS.on.liq?MARKS.data.get(markCoin(c)):null;if(!d||d.none||!d.px)return;const was=[d.lo,d.hi];if(p<d.lo)d.lo=p;else if(p>d.hi)d.hi=p;else return;const hit=([i])=>{const v=Math.exp(i/2000);return v>was[1]&&v<=d.hi||v<was[0]&&v>=d.lo;};if(d.liq.some(hit)||d.stops.some(hit)){d.fast=Date.now()+20000;queueLive(c);}}
@@ -2214,7 +2218,7 @@ function markUnder(c,g,k){
   const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,3,4,5,6,8,10,15,20,30,40,60].find(v=>v*px>=13)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0,sw:0,swt:0});return q;};
   for(const [i,l,s,w=0] of D.liq){const p=Math.exp(i/2000),now=(l&&p>=price?l:0)+(s&&p<=price?s:0)||(markPassed(D,p)?l+s:0),gone=now+w,q=row(i),v=l+s-now;q.v+=v;q.gone+=gone;q.at+=v*p;}for(const [i,a,b=0,w=0] of D.stops){const q=row(i),p=Math.exp(i/2000),hit=markPassed(D,p);if(hit)q.sw+=a+b;else{q.sl+=a;q.tp+=b;q.st+=(a+b)*p;}q.sw+=w;q.swt+=(w+(hit?a+b:0))*p;}
   // A row is drawn at its middle and named by the average price of what is in it.
-  const seen=[...rows].map(([r,q])=>({...q,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>q.v)),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.dual?4:6),bigS=top5(q=>q.s,500,k.dual?3:5);
+  const seen=[...rows].map(([r,q])=>({...q,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>q.v)),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.phone?3:k.dual?4:6),bigS=top5(q=>q.s,500,k.phone?2:k.dual?3:5);
   // Passed: a faint bar with a dashed edge, whatever its size.
   const ghost=(yy,v)=>{const w=wd(v);g.fillStyle='rgba(255,190,60,.07)';g.fillRect(pw-w,yy-bh/2,w,bh);g.strokeStyle='rgba(255,190,60,.38)';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-w,yy-bh/2+.5,w+2,bh-1);g.setLineDash([]);k.tiny.push([v,pw-w-4,yy,'rgba(255,214,140,.5)']);};
   for(const q of seen){const yy=y(q.p);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q.v,pw-w-5,yy,'',q.at/q.v]);else k.tiny.push([q.v,pw-Math.max(w,q.s>=200?wd(q.s)*.6:0)-4,yy,'rgba(255,214,140,.8)']);}if(q.gone>=1)ghost(yy,q.gone); // just passed, being asked again
@@ -2226,7 +2230,7 @@ function markUnder(c,g,k){
   for(const [at,i,kind,v] of D.done||[])if(Date.now()-at<600000)add(i,kind,v,kind==='l'?'Hyperliquid':'');for(const x of bigLiq)if(x.base===mlBase(c.sym)&&Date.now()-x.t<600000)add(Math.log(x.price)*2000,'l',x.amount/1000,x.venue==='Binance'?'币安':x.venue);
   const least={l:100,g:300,s:200,p:200},shown=[];
   for(const q of past.values()){q.p=Math.exp(q.i/q.v/2000);if(q.p<=lo||q.p>=hi)continue;const yy=y(q.p);if(q.kind==='g'||q.kind==='l'&&q.v<100)ghost(yy,q.v);else if(q.v>=least[q.kind]){const w=wide*.6;g.strokeStyle=q.kind==='l'?'#ff9d5c':'#8a9aa3';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}if(q.v>=least[q.kind])shown.push(q);}
-  for(const q of shown.sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.dual?3:5))k.amounts.push([q.v,pw-(q.kind==='g'?wd(q.v):wide*.6)-5,y(q.p),{s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓'}[q.kind],q.p,q.kind==='l'?'#ff9d5c':q.kind==='g'?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):'']);
+  for(const q of shown.sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.phone?2:k.dual?3:5))k.amounts.push([q.v,pw-(q.kind==='g'?wd(q.v):wide*.6)-5,y(q.p),{s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓'}[q.kind],q.p,q.kind==='l'?'#ff9d5c':q.kind==='g'?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):'']);
  }
  g.restore();
 }
@@ -2235,10 +2239,10 @@ function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
  const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
  const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
- for(const [v,xx,yy,word,p,col,tail=''] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5)+tail;put(t,k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']]);}
+ for(const [v,xx,yy,word,p,col,tail=''] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5)+tail;put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']]);}
  k.late=()=>{ // Small amounts, without the price: only where neither words nor candles are in the way, so they appear when the chart is dragged left.
   const half=(X(start+1)-X(start))/2,free=(x0,x1,y0,y1)=>{for(let i=Math.max(0,Math.floor((x0-X(start))/(2*half)));i<arr.length;i++){const xx=X(start+i);if(xx-half>x1)break;if(xx+half>=x0&&y(arr[i].h)<=y1&&y(arr[i].l)>=y0)return false;}return true;};
-  g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万'),w=g.measureText(t).width;
+  if(k.phone)return;g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万'),w=g.measureText(t).width;
    for(const x1 of [xx,xx-w-8,xx-34]){const b=[x1-w-2,yy-6,x1+1,yy+6];if(b[0]<0||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])||!free(b[0]-3,b[2]+3,b[1],b[3]))continue;k.boxes.push(b);g.lineWidth=2.5;g.strokeStyle='#000';g.strokeText(t,x1-w,yy);g.fillStyle=col;g.fillText(t,x1-w,yy);break;}}
  };
  if(S&&on.fib){let a=0,b=0;arr.forEach((q,i)=>{if(q.h>arr[a].h)a=i;if(q.l<arr[b].l)b=i;});const [low,high]=seen,rise=b<a,x0=X(start+Math.min(a,b));if(high>low)for(const f of [.236,.382,.5,.618,.786]){const p=rise?high-(high-low)*f:low+(high-low)*f,yy=y(p);rule(x0,pw,yy,f===.618||f===.5?'rgba(214,190,140,.75)':'rgba(214,190,140,.4)',[],1);put((f*100).toFixed(1).replace('.0','')+'%',12,'#d6be8c',[[Math.max(0,x0)+4,yy-9,'left'],[Math.max(0,x0)+4,yy+9,'left'],[pw*.5,yy-9,'left']]);}}
@@ -2303,7 +2307,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  cv.parentElement.append(layer);
  }
  c.tip.hidden=!fast;
- const mk=big?{pw,top,bottom,lo,hi,y,X:i=>edge(i-start)+barW(i-start)/2,start,arr,price,dual:livePanels.length>1,seen:[seenLo,seenHi]}:null;if(mk)markUnder(c,g,mk);
+ const mk={phone:!big,pw,top,bottom,lo,hi,y,X:i=>edge(i-start)+barW(i-start)/2,start,arr,price,dual:livePanels.length>1,seen:[seenLo,seenHi]};mk.dual=mk.dual||mk.phone;markUnder(c,g,mk);
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
  arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
  arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
@@ -2529,8 +2533,7 @@ const mlBase=s=>String(s||'').toUpperCase().replace(/^(PF|PI)_/,'').replace(/F0:
 const mlStable=s=>/(USDT|USDC)(-SWAP)?$/.test(String(s));
 const mlPrice=p=>Number.isFinite(p)&&p>0?p.toLocaleString('en-US',{maximumFractionDigits:Math.min(12,Math.max(2,Math.ceil(-Math.log10(p))+5))}):'—';
 const mlMoney=n=>Number.isFinite(n)?'$'+compactNum(n):'—';
-// List amounts: one decimal above 1K ($266.7K, $1.5M) so they fit the narrow column.
-const mlMoneyShort=n=>!Number.isFinite(n)?'—':n<1000?'$'+(n<100?n.toFixed(2):n.toFixed(1)).replace(/\.?0+$/,''):'$'+(n<1e6?(n/1e3).toFixed(1)+'K':n<1e9?(n/1e6).toFixed(2)+'M':(n/1e9).toFixed(2)+'B');
+const mlMoneyShort=n=>!Number.isFinite(n)?'—':'$'+(n<1000?(n<100?n.toFixed(2):n.toFixed(1)).replace(/\.?0+$/,''):compactNum(n));
 // Liquidation totals roll from the old value to the new one over 0.5 s (ease-out); falling values just set.
 function mlCount(el,v){if(!el)return;const from=el.mlV??0;if(el.mlTarget===v)return;el.mlTarget=v;cancelAnimationFrame(el.mlRaf);
  if(v<=from||reducedMotion.matches||document.hidden){el.mlV=v;const t=mlMoney(v);if(el.textContent!==t)el.textContent=t;return;}
@@ -3413,7 +3416,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 (()=>{
  const nav=$('phone-nav'),seg=$('ph-seg');let tab='home';
  function go(t){
-  if(!phoneMQ.matches)return;const old=tab;
+  if(!phoneMQ.matches)return;const old=tab;window.dkBoardClose?.();
   if(t===old){({home:$('grid'),liq:document.querySelector('[data-ml-rows]'),pnl:$('pnl-dialog'),set:document.querySelector('.settings-box')})[t]?.scrollTo({top:0,behavior:'smooth'});return;}
   tab=document.body.dataset.tab=t;for(const b of nav.children)if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   if(old==='pnl')dkPnl.page(false);if(t==='pnl')dkPnl.page(true);
@@ -3441,6 +3444,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    const pick=p.host.querySelector('[data-interval]');p.phTf=make('ph-tf',Object.keys(chartIntervals).map(i=>[i,i]),i=>{if(p.interval===i)return;pick.value=i;pick.onchange();press(p.phTf,i);});
    p.phCross=document.createElement('div');p.phCross.className='ph-cross';p.phCross.hidden=true;p.phTf.append(p.phCross);head.after(p.phTf);
    p.phRange=document.createElement('span');p.phRange.className='ph-range';head.querySelector('.lc-summary').append(p.phRange);
+   // The two switches lie on the chart, top left; the phone keeps its own choice.
+   const mk=document.createElement('div');mk.className='ph-mk';mk.append(...p.host.querySelectorAll('.lc-mk,.mk-menu'));p.phTf.after(mk);
   }
   press(p.phTf,p.interval);
   let tabs=work.querySelector('.ph-tabs');
@@ -3460,7 +3465,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const usd=v=>'$'+(v>=99995000?cut(v/1e8)+'亿':v>=9999.5?cut(v/1e4)+'万':Math.round(v).toLocaleString('en-US'));
  const num=v=>v>=99999.5?cut(v/1e4)+'万':v.toLocaleString('en-US');
  const at=(t,long)=>{const d=new Date(t);return (long?(d.getMonth()+1)+'/'+d.getDate()+' ':'')+nowTime(t);};
- el.innerHTML='<div class="lb-head"><strong>爆仓榜</strong><div class="lb-tabs">'+[[0,'今日'],[1,'昨日'],[7,'近 7 天']].map(([d,n])=>`<button type="button" data-d="${d}">${n}</button>`).join('')+'</div><small></small><button type="button" class="lb-x" aria-label="关闭">×</button></div><div class="lb-body"></div>';
+ el.innerHTML='<div class="lb-head"><strong>爆仓榜</strong><div class="lb-tabs">'+[[0,'今日'],[1,'昨日'],[7,'近 7 天']].map(([d,n])=>`<button type="button" data-d="${d}">${n}</button>`).join('')+'</div><button type="button" class="lb-dl" aria-expanded="false">下载</button><small></small><button type="button" class="lb-x" aria-label="关闭">×</button></div><div class="lb-dlbox" hidden></div><div class="lb-body"></div>';
  const body=el.querySelector('.lb-body'),note=el.querySelector('small');
  const say=s=>{shown='';body.innerHTML='<div class="lb-note">'+s+'</div>';};
  function place(){if(el.hidden)return;el.style.left=grid.offsetLeft+'px';el.style.top=grid.offsetTop+'px';el.style.width=grid.offsetWidth+'px';el.style.height=grid.offsetHeight+'px';}
@@ -3479,6 +3484,23 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
 <div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大</h3>${q.top.map((x,i)=>`<div class="lb-row t"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
  };
+ window.dkBoardClose=()=>{if(!el.hidden)show(false);};
+ // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.
+ const dl=el.querySelector('.lb-dl'),box=el.querySelector('.lb-dlbox');let file=null,busy=false;
+ const kinds=[['0','今日'],['1','昨日'],['7','近 7 天'],['m','本月'],['l','上月']],menu=(s='每一笔都有：时间、交易所、币种、多空、价格、数量、金额')=>{box.innerHTML='<div>'+kinds.map(([k,n])=>`<button type="button" data-dl="${k}">${n}</button>`).join('')+'</div><p>'+esc(s)+'</p>';};
+ async function fetchFile(k){
+  if(busy)return;busy=true;file=null;const say2=s=>{box.querySelector('p').textContent=s;};say2('正在打包…');
+  try{
+   const res=await fetch(ML_SERVER.replace(/^ws/,'http').replace(/\/liq$/,'/status')+'?d='+k);if(!res.ok)throw Error(res.status===429?await res.text():'服务器没有给文件，稍后再试');
+   const name=/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition')||'')?.[1]||'liquidations.zip',parts=[];let n=0;for(const rd=res.body.getReader();;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;say2('已收到 '+(n/1048576).toFixed(1)+' MB…');}
+   if(n<100)throw Error('这段时间没有记录');file=new File(parts,name,{type:'application/zip'});
+   if(navigator.maxTouchPoints>1&&navigator.canShare?.({files:[file]}))box.innerHTML=`<div><button type="button" data-dl="save" class="go">保存 ${(n/1048576).toFixed(1)} MB</button></div><p>点一下，选“存储到文件”</p>`;
+   else{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);menu('已下载 '+name);}
+  }catch(e){menu(e.message==='Failed to fetch'||e.message==='Load failed'?'没连上服务器，稍后再试':e.message);}
+  busy=false;
+ }
+ dl.onclick=()=>{box.hidden=!box.hidden;dl.setAttribute('aria-expanded',!box.hidden);if(!box.hidden&&!busy)menu();};
+ box.onclick=async e=>{const k=e.target.closest('[data-dl]')?.dataset.dl;if(!k)return;e.stopPropagation();if(k!=='save')return fetchFile(k);try{await navigator.share({files:[file]});menu('已交给系统保存');}catch(x){if(x.name!=='AbortError')menu('没有保存成：'+x.message);}};
  btn.onclick=()=>show(el.hidden);el.onclick=e=>{const b=e.target.closest('button');if(b?.className==='lb-x')show(false);else if(b?.dataset.d)pick(+b.dataset.d);};
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden&&!$('chart-modal').classList.contains('visible'))show(false);});
  if(typeof ResizeObserver==='function')new ResizeObserver(place).observe(grid);
@@ -3499,9 +3521,10 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   period:[()=>$('period').value,v=>{const p=$('period');if(![...p.options].some(o=>o.value===v))return;p.value=v;p.onchange();}],
   liqw:[()=>String(mlWindow),v=>{const w={'60':60,'240':240,day:'day'}[v];if(w)mlSetWindow($('market-liq'),w);}],
   bookoff:[()=>bookOff,v=>{if(BOOK_OFFS.includes(v))setBookOff(v);}],
-  marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set('dk_marks',J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
+  marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set(MARK_KEY,J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
   iv:[()=>Object.fromEntries(Object.entries(coinIv).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{for(const [id,i] of Object.entries(v))if(map[id]&&Object.hasOwn(chartIntervals,i)&&coinIv[id]!==i){coinIv[id]=i;const l=livePanels.filter(c=>c.id===id);if(l.length===1&&l[0].interval!==i){loadLive(l[0],i);noteLayout();window.dkPhIv?.();}}safeStorage.set('dk_iv',J(coinIv));}],
  };
+ if(phoneMQ.matches)delete FIELDS.marks; // the phone's small chart has its own switches
  const all=()=>Object.fromEntries(Object.entries(FIELDS).map(([k,f])=>[k,f[0]()]));
  const changed=()=>{const o={};for(const [k,f] of Object.entries(FIELDS)){const v=f[0]();if(J(v)!==S.known[k])o[k]=v;}return o;};
  const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(J({op:'sync',...o}));return true;}catch{return false;}};
