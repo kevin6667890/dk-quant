@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V79 · 全球行情终端</title>
+<title>V80 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -372,7 +372,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}.lc-side h4 [data-tapesources]{margin-left:auto;flex:none;font-size:clamp(10px,3.9cqw,12px);font-weight:500;white-space:nowrap;color:#a6a6a6}.lc-side h4 [data-tapesources][data-full="1"]{color:var(--down)}
 .lc-side .lc-taperow{height:1.55em;overflow:hidden}
 /* V79: even gaps; the amount column at least fits 123.4K, larger type at the same row height */
-.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,5.55cqw,18px);height:calc(1.55*clamp(15px,5.1cqw,18px));line-height:calc(1.55*clamp(15px,5.1cqw,18px));grid-template-columns:2.7em 4.2em minmax(0,1fr) max(3.75em,50% - 4.75em);gap:0}
+.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,5.55cqw,23px);height:calc(1.55*clamp(15px,5.1cqw,18px));line-height:calc(1.55*clamp(15px,5.1cqw,18px));grid-template-columns:2.7em 4.2em minmax(0,1fr) max(3.75em,min(50% - 4.5em,100% - 13.1em));gap:0}
 .lc-side .lc-taperow .lc-tapesrc{font-size:.72em;font-weight:600;color:#90949b;align-self:center;text-align:left;overflow:hidden}
 .lc-side .lc-taperow .lc-tapetime{font-size:.94em;color:#a9a9a9;text-align:left}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
