@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V88 · 全球行情终端</title>
+<title>V89 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -569,6 +569,19 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-chartpair .lc-main .lc-quotehead .lc-snd{box-sizing:border-box;height:32px;min-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0}
 .lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval,.lc-mode,.lc-close,.lc-snd){height:28px}
 .lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval){padding-left:6px;padding-right:19px}
+.lc-controls{position:relative}
+.lc-mk{flex:none;box-sizing:border-box;height:32px;min-height:0;margin:0;padding:0 8px;background:#171717;color:#8d8d8d;border:1px solid #3a3a3a;border-radius:6px;font:600 13px system-ui;line-height:1;white-space:nowrap}
+.lc-mk[aria-pressed=true]{background:#33290f;color:#ffd27a;border-color:#6e5820}
+.lc-mk[data-mk=st][aria-pressed=true]{background:#231f38;color:#c3b2ff;border-color:#51477f}
+.lc-mk.none{opacity:.4}
+.lc-chartpair.dual .lc-mk{height:28px;padding:0 5px;font-size:12px}
+@container(max-width:330px){.lc-chartpair.dual .lc-version{display:none}.lc-chartpair.dual .lc-mk{padding:0 2px;font-size:11px}.lc-chartpair.dual .lc-main .lc-quotehead .lc-symbol{font-size:11px;padding-left:4px;padding-right:15px}}
+.mk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:264px;box-sizing:border-box;padding:5px;background:#161616;border:1px solid #484848;border-radius:9px;box-shadow:0 8px 24px #000}
+.mk-menu[hidden]{display:none}
+.mk-menu button{display:grid;grid-template-columns:20px auto minmax(0,1fr);align-items:center;gap:8px;width:100%;height:44px;padding:0 9px;background:none;border:0;border-radius:6px;color:#ddd;text-align:left;font:600 14px system-ui}
+.mk-menu button i{width:16px;height:16px;border:1.5px solid #6a6a6a;border-radius:4px;box-sizing:border-box}
+.mk-menu button[aria-pressed=true] i{background:#a995ff;border-color:#a995ff;box-shadow:inset 0 0 0 3px #161616}
+.mk-menu small{color:#8d8d8d;font:400 12px system-ui;text-align:right}
 /* V87: from about 24% of a 13-inch screen up, no height here follows the width, so dragging the width leaves the tape where it is */
 .lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;max-height:56px;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
@@ -754,7 +767,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-chartpair.dual>.lc-main{border:0;padding:0}.lc-chartpair.dual>.lc-main:not(.selected){display:none}
  .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0;padding:4px 12px 4px 10px;height:58px;flex:none}
  .lc-main .lc-quotehead .lc-controls{display:contents}
- .lc-main .lc-quotehead :is(.lc-info,.lc-mode,.lc-version,.lc-snd,.lc-interval){display:none!important}
+ .lc-main .lc-quotehead :is(.lc-mk,.mk-menu,.lc-info,.lc-mode,.lc-version,.lc-snd,.lc-interval){display:none!important}
  .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;font-size:0!important;background:#171717!important;border-color:#3a3a3a!important;border-radius:10px!important}
  .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.3px 0 0 2.3px;transform:translateX(3px) rotate(-45deg)}
  .lc-main .lc-quotehead .lc-summary,.lc-chartpair.dual .lc-summary{order:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}
@@ -1240,6 +1253,7 @@ async function serverRest(path,timeout){
 async function binanceFetch(path,timeout=4500){if(HOME_REST.test(path)&&Date.now()>HOME.skip)try{return await serverRest(path,3500);}catch(e){if(e.message==='HTTP 400')throw e;}return binanceDirect(path,timeout);}
 function homeMessage(q){
  if(q.k==='board'){window.dkBoard?.(q);return;}
+ if(q.k==='whales'){markMessage(q);return;}
  const now=Date.now();
  if(q.k==='r'){HOME.jobs.get(q.i)?.(q);return;}
  if(q.k==='g'){for(const c of livePanels)if(c.sym===q.s&&c.interval===q.i)fillLive(c);return;}
@@ -1535,7 +1549,7 @@ function openLiveChart(id,interval='15m'){
 }
 function createLivePanel(id,interval,replace=null){
  const a=map[id],pair=$('tv-chart-host').querySelector('.lc-chartpair'),host=document.createElement('div');host.className='lc-main';
- host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><button type="button" class="snd-btn lc-snd off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
+ host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><button type="button" class="snd-btn lc-snd off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button type="button" class="lc-mk" data-mk="liq">爆仓</button><button type="button" class="lc-mk" data-mk="st" aria-label="K线结构">结构</button><div class="mk-menu" hidden></div><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
  if(replace){const old=replace.host;pair.insertBefore(host,old);if(liveChart?.chart===replace)stopLiveFlow();stopLivePanel(replace)}else pair.append(host);
  const c={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval,latest:null,frame:0,drag:null};
  livePanels=Array.from(pair.children).map(el=>el===host?c:livePanels.find(p=>p.host===el)).filter(Boolean);
@@ -1566,7 +1580,7 @@ function createLivePanel(id,interval,replace=null){
  c.canvas.onpointerleave=e=>{if(e.pointerType==='mouse'&&!fingers.size)clearCross();};
 
  c.cancelPress=cancelPress;
- initChartIndicators(c);
+ initChartIndicators(c);markInit(c);
  const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);loadLive(c,pick.value);noteLayout()};
  const symbol=host.querySelector('[data-chart-symbol]');symbol.onchange=e=>{if(chartAlive(c)&&e.target.value!==c.id){const next=createLivePanel(e.target.value,c.interval,c);selectLivePanel(next);syncDualUI();noteLayout()}};
  host.querySelector('.lc-quotehead').addEventListener('click',e=>{if(!e.target.closest('button,select'))selectLivePanel(c)});
@@ -2096,6 +2110,68 @@ function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?
 // 0:42 · 12:05 · 3:12:05 · 5天 03:12 until the running candle closes
 function barLeft(c){const step=chartIntervals[c.interval],b=c.bars.at(-1);if(!step||!b)return '';const s=Math.max(0,Math.ceil((b.t+step-Date.now())/1000)),two=v=>String(v).padStart(2,'0'),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=two(Math.floor(s%3600/60));return d?d+'天 '+two(h)+':'+m:step>3600000||h?h+':'+m+':'+two(s%60):m+':'+two(s%60);}
 setInterval(()=>{if(!document.hidden)for(const c of livePanels)if(chartAlive(c))c.paintCount?.();},200);
+// V89: what lies ahead on the price scale (iPad and computer only).
+// Liquidation prices and stop orders: Hyperliquid accounts collected by the server (whales.cjs), read every 15 s while a chart is
+// open. Structure: BOS/CHOCH, gaps (FVG), equal highs and lows, order blocks, Fibonacci; from closed candles, all off at first.
+const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回补的空档'],['eq','等高 / 等低','外面容易堆止损'],['ob','Order Block','上下各最近一块'],['fib','斐波那契','屏幕里最高到最低']];
+const MARKS={on:{liq:true},data:new Map()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get('dk_marks')||'{}'));}catch{}
+const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
+function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
+function markSet(k){MARKS.on[k]=!MARKS.on[k];safeStorage.set('dk_marks',JSON.stringify(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}
+function markInit(c){
+ const menu=c.host.querySelector('.mk-menu');menu.innerHTML=MARK_LIST.map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
+ c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
+ c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;};
+ menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
+}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
+function markAsk(){if(!MARKS.on.liq||phoneMQ.matches||document.hidden||!homeLinked())return;const now=Date.now();for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at?14500:3000))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s}));}catch{}}}
+setInterval(markAsk,1000);
+function markMessage(q){const sig=JSON.stringify([q.liq,q.stops]),old=MARKS.data.get(q.s);MARKS.data.set(q.s,{at:Date.now(),ask:old?.ask||Date.now(),none:!!q.none,liq:q.liq||[],stops:q.stops||[],sig});for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig)queueLive(c);}}
+// A swing is a high (low) above (below) its three neighbours on both sides, so it is known three candles later and never moves.
+function markCalc(c){
+ const B=c.bars,n=B.length-1,z=B[n],key=[c.gen,n,z?.t,z?.h,z?.l].join('|');if(c.mkKey===key)return c.mkVal;c.mkKey=key;const W=3,sw=[],ev=[],fvg=[],eq=[],ob=[];if(n<20)return c.mkVal={sw,ev,fvg,eq,ob};
+ let H=null,L=null,way=0,atr=0;const from=Math.max(0,n-100);for(let i=from;i<n;i++)atr+=(B[i].h-B[i].l)/(n-from);
+ const broke=(s,sv,j)=>{ev.push({a:sv.i,b:j,p:sv.p,s,t:way&&way!==s?'CHOCH':'BOS'});way=s;
+  // order block: the last candle against the move, at or before the extreme the move started from
+  let e=sv.i;for(let k=sv.i;k<=j;k++)if(s>0?B[k].l<=B[e].l:B[k].h>=B[e].h)e=k;for(let k=Math.min(e+1,j-1);k>=Math.max(0,e-6);k--)if(s>0?B[k].c<B[k].o:B[k].c>B[k].o){if(!ob.some(o=>o.i===k&&o.s===s))ob.push({i:k,s,lo:B[k].l,hi:B[k].h,from:j});break;}};
+ for(let j=0;j<n;j++){const i=j-W;if(i>=W){let h=true,l=true;for(let k=i-W;k<=j;k++)if(k!==i){if(B[k].h>=B[i].h)h=false;if(B[k].l<=B[i].l)l=false;}if(h)sw.push(H={i,p:B[i].h,s:1});if(l)sw.push(L={i,p:B[i].l,s:-1});}
+  if(H&&B[j].c>H.p){const s=H;H=null;broke(1,s,j);}else if(L&&B[j].c<L.p){const s=L;L=null;broke(-1,s,j);}}
+ for(let i=1;i<n-1;i++){const up=B[i+1].l>B[i-1].h;if(!up&&B[i+1].h>=B[i-1].l)continue;let lo=up?B[i-1].h:B[i+1].h,hi=up?B[i+1].l:B[i-1].l;if(hi-lo<atr*.25)continue;for(let k=i+2;k<=n&&hi>lo;k++)if(up)hi=Math.min(hi,B[k].l);else lo=Math.max(lo,B[k].h);if(hi-lo>atr*.15)fvg.push({i,lo,hi,s:up?1:-1});}
+ for(let q=sw.length-1;q>0;q--){const b=sw[q];if(eq.some(e=>e.s===b.s&&Math.abs(e.p-b.p)<atr*.6))continue;for(let r=q-1;r>=0&&b.i-sw[r].i<60;r--){const a=sw[r];if(a.s!==b.s||Math.abs(a.p-b.p)>atr*.3)continue;const p=b.s>0?Math.max(a.p,b.p):Math.min(a.p,b.p);let ok=true;for(let k=a.i+1;k<=n&&ok;k++)if(b.s>0?B[k].h>p:B[k].l<p)ok=false;if(ok){eq.push({a:a.i,b:b.i,p,s:b.s});break;}}}
+ const live=ob.filter(o=>{for(let k=o.from+1;k<=n;k++)if(o.s>0?B[k].c<o.lo:B[k].c>o.hi)return false;return true;}),near=l=>l.sort((x,y)=>Math.abs((x.lo+x.hi)/2-z.c)-Math.abs((y.lo+y.hi)/2-z.c));
+ near(fvg);return c.mkVal={sw,ev,fvg,eq,ob:[near(live.filter(o=>o.s>0))[0],near(live.filter(o=>o.s<0))[0]].filter(Boolean)};
+}
+// Zones and bars go under the candles; k carries the measures of drawLive.
+function markUnder(c,g,k){
+ const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=fill;g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=edge;g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
+ k.amounts=[];k.boxes=[];const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
+ if(S&&on.ob)for(const o of S.ob)area(X(o.i),y(o.hi),y(o.lo),o.s>0?'rgba(240,72,90,.15)':'rgba(31,178,111,.15)',o.s>0?'rgba(240,72,90,.4)':'rgba(31,178,111,.4)');
+ if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3))area(X(f.i),y(f.hi),y(f.lo),'rgba(120,160,255,.15)','rgba(140,175,255,.38)');
+ const D=on.liq?MARKS.data.get(markCoin(c)):null;
+ if(D?.liq&&Date.now()-D.at<120000){
+  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q=[0,0,0]);return q;};
+  for(const [i,l,s] of D.liq){const p=Math.exp(i/2000),gone=(l&&p>=price?l:0)+(s&&p<=price?s:0),q=row(i);q[0]+=l+s-gone;q[1]+=gone;}for(const [i,v] of D.stops)row(i)[2]+=v;
+  const seen=[...rows].map(([r,q])=>[Math.exp(r*m/2000),...q]).filter(q=>q[0]>lo&&q[0]<hi),max=Math.max(1000,...seen.map(q=>q[1])),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),big=seen.filter(q=>q[1]>=300).sort((a,b)=>b[1]-a[1]).slice(0,k.dual?4:6);
+  for(const q of seen){const yy=y(q[0]);if(q[1]>=10){const w=wd(q[1]);g.fillStyle=q[1]>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q[1],pw-w-5,yy]);}else if(q[2]>=10){const w=wd(q[2]);g.fillStyle='rgba(255,190,60,.1)';g.fillRect(pw-w,yy-bh/2,w,bh);} // just passed, being asked again
+   if(q[3]>=200){const w=wd(q[3])*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);}}
+ }
+ g.restore();
+}
+// Lines and words go on top. A word that finds no free place is left out rather than written over another.
+function markOver(c,g,k){
+ const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
+ const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.6,x0+w+2,yy+size*.6];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
+ const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
+ for(const [v,xx,yy] of k.amounts.sort((a,b)=>b[0]-a[0]))put(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万',14,'#ffd27a',[[xx,yy,'right']]);
+ if(S&&on.fib){let a=0,b=0;arr.forEach((q,i)=>{if(q.h>arr[a].h)a=i;if(q.l<arr[b].l)b=i;});const [low,high]=seen,rise=b<a,x0=X(start+Math.min(a,b));if(high>low)for(const f of [.236,.382,.5,.618,.786]){const p=rise?high-(high-low)*f:low+(high-low)*f,yy=y(p);rule(x0,pw,yy,f===.618||f===.5?'rgba(214,190,140,.75)':'rgba(214,190,140,.4)',[],1);put((f*100).toFixed(1).replace('.0','')+'%',12,'#d6be8c',[[Math.max(0,x0)+4,yy-9,'left'],[Math.max(0,x0)+4,yy+9,'left'],[pw*.5,yy-9,'left']]);}}
+ if(S&&on.eq)for(const e of S.eq.slice(0,k.dual?2:3)){if(e.p<lo||e.p>hi||e.b<start)continue;const x0=Math.max(0,X(e.a)),yy=y(e.p),d=e.s>0?-10:11;rule(x0,pw,yy,'#e8e8e8',[2,4]);put(e.s>0?'等高':'等低',12,'#fff',[[x0+8,yy+d,'left'],[x0-6,yy,'right'],[(x0+pw)/2,yy+d,'left'],[pw*.7,yy+d,'left']]);}
+ if(S&&on.bos){for(const q of S.sw)if(q.i>=start){const yy=y(q.p)+(q.s>0?-4:4);g.fillStyle='#9a9a9a';g.beginPath();g.arc(X(q.i),yy,1.6,0,7);g.fill();}
+  for(const e of S.ev.filter(e=>e.b>=start).slice(k.dual?-3:-6)){const x0=Math.max(0,X(e.a)),x1=X(e.b),yy=y(e.p),col=e.t==='BOS'?'#b9a4ff':'#ffa94d',d=e.s>0?-9:10;rule(x0,x1,yy,col,[5,3]);put(e.t,12,col,[[(x0+x1)/2,yy+d,'center'],[x0,yy+d,'left'],[(x0+x1)/2,yy-d,'center'],[x0-4,yy,'right']]);}}
+ if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3)){const yy=(y(f.lo)+y(f.hi))/2,xx=Math.max(4,X(f.i)+12);put('FVG',12,'#a9c2ff',[[xx,yy,'left'],[xx+40,yy,'left'],[pw*.62,yy,'left']]);}
+ if(S&&on.ob)for(const o of S.ob){const yy=(Math.max(top,y(o.hi))+Math.min(bottom,y(o.lo)))/2,xx=Math.max(4,X(o.i)+12);put('OB',13,o.s>0?'#ff8794':'#5fd79f',[[xx,yy,'left'],[xx+36,yy,'left'],[pw*.5,yy,'left']]);}
+ g.restore();
+}
 function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const whole=Math.floor(c.offset),frac=c.offset-whole,end=c.bars.length-whole,extra=frac>0&&end-c.count>0?1:0,start=Math.max(0,end-c.count-extra),arr=c.bars.slice(start,end),shift=frac-extra;if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(w<400?62:78,fmt(price).length*(w<400?6.5:9)+12)),pw=w-axis,step=pw/Math.max(arr.length-extra+2,10),x=i=>step*(i+.5+shift),top=12,big=!phoneMQ.matches,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
  const edge=i=>Math.round(step*(i+shift)*dpr)/dpr,barW=i=>Math.max(1/dpr,edge(i+1)-edge(i)-(step*dpr>=3?1/dpr:0));
  const hov=c.cross?Math.max(0,Math.min(arr.length-1,Math.floor(c.cross.x/step-shift))):null,focus=hov==null?last:arr[hov],focusIndex=hov==null?c.bars.length-1:start+hov,before=c.bars[focusIndex-1];
@@ -2142,8 +2218,9 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  cv.parentElement.append(layer);
  }
  c.tip.hidden=!fast;
+ const mk=big?{pw,top,bottom,lo,hi,y,X:i=>edge(i-start)+barW(i-start)/2,start,arr,price,dual:livePanels.length>1,seen:[seenLo,seenHi]}:null;if(mk)markUnder(c,g,mk);
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
- arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});for(const [v,col] of overlays)line(v,col,y);g.restore();
+ arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
  arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
@@ -2153,8 +2230,9 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
  {let hiI=0,loI=0;arr.forEach((b,i)=>{if(b.h>arr[hiI].h)hiI=i;if(b.l<arr[loI].l)loI=i;});
   g.save();g.font=(big?17:14)+'px system-ui';g.textBaseline='middle';g.fillStyle='#d6d6d6';g.strokeStyle='#8a8a8a';g.lineWidth=1;
-  const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
+  const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;if(mk){const tw=g.measureText(fmt(p)).width,x0=Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3)))-(right?0:tw);mk.boxes.push([x0,yy-9,x0+tw,yy+9]);}g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
   mark(hiI,arr[hiI].h,true);mark(loI,arr[loI].l,false);g.restore();}
+ if(mk)markOver(c,g,mk);
  // Price scale with anchored live quote and collision-free indicator labels.
  const motionKey=c.gen+'|'+last.t+'|'+fast;
  if(c.motionKey!==motionKey){c.motionKey=motionKey;c.axisValues=new Map()}
@@ -2499,7 +2577,7 @@ function mlServer(){
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
   else if(q.k==='p')window.dkPush?.(q);
   else if(q.k==='x')window.dkOkx?.(q);
-  else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board')homeMessage(q);
+  else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board'||q.k==='whales')homeMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
  };
  ws.onclose=ws.onerror=()=>{if(SV.ws===ws)gone();};
