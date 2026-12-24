@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 20;
+const VERSION = 21;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -247,6 +247,7 @@ const okxAccount = require('./okx.cjs')({ sendTo: (c, text) => { if (c.readyStat
 const home = require('./home.cjs')({ onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 const oi = require('./oi.cjs')({ log, dir: path.join(path.dirname(FILE), 'oi'), read: home.read, coins: () => ['BTCUSDT', 'ETHUSDT', ...home.coins()] });
 const board = require('./board.cjs')({ log, dir: path.join(path.dirname(FILE), 'liq'), dayOf: t => { const q = parts(t); return { start: midnight(q.year, q.month, q.day), end: midnight(q.year, q.month, q.day + 1) }; } });
+const whales = require('./whales.cjs')({ connect, log, dir: path.join(path.dirname(FILE), 'whales'), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
 
 function startSimple() {
   connect('Binance', 'Binance', { url: 'wss://fstream.binance.com/market/ws/!forceOrder@arr', handle: forceOrders('Binance') });
@@ -352,7 +353,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), whales: whales.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
@@ -366,7 +367,7 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
-  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (home.message(ws, q) || board.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
   ws.on('close', () => { flow.watch(ws, null); home.closed(ws); });
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
@@ -383,14 +384,14 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop() { save(); hist.flush(); home.save(); process.exit(0); }
+function stop() { save(); hist.flush(); home.save(); whales.stop(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
-restore(); day(); board.load(); hist.start(); oi.start();
+restore(); day(); board.load(); hist.start(); oi.start(); whales.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
