@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V80 · 全球行情终端</title>
+<title>V81 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -557,8 +557,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
 .lc-daypct[data-dir=up]{color:var(--up)}.lc-daypct[data-dir=down]{color:var(--down)}
-.lc-bookscroll{--book-row-h:clamp(34px,12cqw,44px)}
-.lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,15px);font-weight:600;line-height:1.2;margin-bottom:4px}
+/* V81: the book's type keeps pace with the tape below it when the panel is wide; phones set their own sizes */
+.lc-bookscroll{--book-row-h:clamp(34px,12.2cqw,50px);--bk:5.4cqw;--bk-max:23px;--bk-cash:3.9cqw;--bk-cash-max:16px}
+.lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,17px);font-weight:600;line-height:1.2;margin-bottom:4px}
 .lc-bookratio span:first-child{color:var(--up)}.lc-bookratio span:last-child{color:var(--down)}
 .lc-bookratio{align-items:center}.lc-bookpanel{position:relative}
 .lc-bookpanel .lc-bookscroll{margin-top:-2px;padding-top:2px}
@@ -576,9 +577,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpanel [data-bids],.lc-bookpanel [data-asks]{position:relative;display:grid;grid-template-rows:none;grid-auto-rows:var(--book-row-h);height:calc(var(--book-rows,7) * var(--book-row-h));margin:0;padding:0;border:0;color:var(--book-side);font-size:clamp(12px,4.8cqw,18px)}
 .lc-bookpanel .lc-bookrow{height:var(--book-row-h);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;align-content:center;row-gap:1px;column-gap:3px;padding:1px;line-height:1.1;overflow:hidden;color:var(--book-side)}
 .lc-bookpanel .lc-bookrow span{position:relative;z-index:1;white-space:nowrap;min-width:0;font-variant-numeric:tabular-nums}
-.lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(4.8cqw,var(--book-price-fit,4.8cqw)),18px)}
-.lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(4.8cqw,var(--book-qty-fit,4.8cqw)),18px)}
-.lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(3.6cqw,var(--book-cash-fit,3.6cqw)),13px)}
+.lc-bookpanel .lc-bookrow span:first-of-type{grid-column:1;grid-row:1;text-align:left;font-size:clamp(10px,min(var(--bk),var(--book-price-fit,99cqw)),var(--bk-max))}
+.lc-bookpanel .lc-bookrow span:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;font-size:clamp(10px,min(var(--bk),var(--book-qty-fit,99cqw)),var(--bk-max))}
+.lc-bookpanel .lc-bookrow span:nth-of-type(3){grid-column:2;grid-row:2;text-align:right;color:#a2a6ae;font-size:clamp(9px,min(var(--bk-cash),var(--book-cash-fit,99cqw)),var(--bk-cash-max))}
 .lc-bookfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Floating equity: larger numbers, selected window P&L and flexible chart height. */
@@ -756,7 +757,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .native-live .lc-side{display:block;width:100%;height:calc(min(326px,42dvh) + var(--sab));flex:none!important;padding:0;border:0;overflow:hidden}
  .native-live .lc-work[data-ph=ind] .lc-side,.lc-work[data-ph=book] .lc-side>section:last-child,.lc-work[data-ph=tape] .lc-side>section:first-child{display:none!important}
  .native-live .lc-side>section{height:100%;padding:0 10px;border:0;border-radius:0;background:#000}
- .lc-bookpanel .lc-bookscroll{--book-row-h:calc((min(326px,42dvh) + max(0px,var(--sab) - 14px) - 62px)/var(--book-rows,7))}
+ .lc-bookpanel .lc-bookscroll{--bk:4.8cqw;--bk-max:18px;--bk-cash:3.6cqw;--bk-cash-max:13px;--book-row-h:calc((min(326px,42dvh) + max(0px,var(--sab) - 14px) - 62px)/var(--book-rows,7))}
  .lc-bookgrip{display:none}
  .lc-bookratio{font-size:15px}.lc-bookhead{font-size:13px}
  .lc-side .lc-taperow:not(.lc-tapegap){font-size:16px;height:1.55em;line-height:1.55;grid-template-columns:1.95em 4.35em minmax(0,1.25fr) minmax(0,1fr);gap:3px}
@@ -2052,9 +2053,9 @@ function paintDerivatives(c){
   list.forEach(([p,q,notional],i)=>{
    const r=box.children[i+1],[ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?usdFormat.format(notional):'—';
    const far=i>=Math.max(1,full);ui.fx.bar(k,i,Math.min(1,q/max),far);
-   if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(4.8,37/pt.length)+'cqw');ui.fx.flash(k,i,'');}
-   if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(4.8,36/qt.length)+'cqw');}
-   if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(3.6,36/cash.length)+'cqw');}
+   if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(9,37/pt.length)+'cqw');ui.fx.flash(k,i,'');}
+   if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(9,36/qt.length)+'cqw');}
+   if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(9,36/cash.length)+'cqw');}
    if(r.classList.contains('far')!==far)r.classList.toggle('far',far);
    values.set(p,q);
    if(!far&&before?.values.has(p)){
@@ -2075,7 +2076,7 @@ function paintDerivatives(c){
 // Returns n consecutive steps from the best one outward, empty steps included.
 function bookBest(map,bid){let best=bid?-Infinity:Infinity;for(const p of map.keys())if(bid?p>best:p<best)best=p;return best}
 function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?Math.floor(p/step+1e-9):Math.ceil(p/step-1e-9);let best=bid?-Infinity:Infinity;if(Number.isFinite(top))best=bucket(top);else for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p);best=bid?Math.max(best,k):Math.min(best,k);}if(!Number.isFinite(best))return [];const out=Array.from({length:n},(_,i)=>[(best+(bid?-i:i))*step,0,0]);for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p),i=bid?best-k:k-best;if(i>=0&&i<n){out[i][1]+=q;out[i][2]+=q*p;}}return out;}
-function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const whole=Math.floor(c.offset),frac=c.offset-whole,end=c.bars.length-whole,extra=frac>0&&end-c.count>0?1:0,start=Math.max(0,end-c.count-extra),arr=c.bars.slice(start,end),shift=frac-extra;if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(w<400?62:78,fmt(price).length*(w<400?6.5:9)+12)),pw=w-axis,step=pw/Math.max(arr.length-extra+2,10),x=i=>step*(i+.5+shift),top=12,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
+function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const whole=Math.floor(c.offset),frac=c.offset-whole,end=c.bars.length-whole,extra=frac>0&&end-c.count>0?1:0,start=Math.max(0,end-c.count-extra),arr=c.bars.slice(start,end),shift=frac-extra;if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(w<400?62:78,fmt(price).length*(w<400?6.5:9)+12)),pw=w-axis,step=pw/Math.max(arr.length-extra+2,10),x=i=>step*(i+.5+shift),top=12,big=!phoneMQ.matches,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
  const edge=i=>Math.round(step*(i+shift)*dpr)/dpr,barW=i=>Math.max(1/dpr,edge(i+1)-edge(i)-(step*dpr>=3?1/dpr:0));
  const hov=c.cross?Math.max(0,Math.min(arr.length-1,Math.floor(c.cross.x/step-shift))):null,focus=hov==null?last:arr[hov],focusIndex=hov==null?c.bars.length-1:start+hov,before=c.bars[focusIndex-1];
  const timeAxis=c.timeAxis||(c.timeAxis=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}));const barTime=t=>timeAxis.format(t);
@@ -2127,11 +2128,11 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
- panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'RSI':key.toUpperCase(),4,py+9,pw-8);if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[end-1];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
- const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
+ panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'RSI':key.toUpperCase(),4,py+9,pw-8);if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[end-1];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
+ g.font='14px system-ui';const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
  {let hiI=0,loI=0;arr.forEach((b,i)=>{if(b.h>arr[hiI].h)hiI=i;if(b.l<arr[loI].l)loI=i;});
-  g.save();g.font='14px system-ui';g.textBaseline='middle';g.fillStyle='#d6d6d6';g.strokeStyle='#8a8a8a';g.lineWidth=1;
+  g.save();g.font=(big?17:14)+'px system-ui';g.textBaseline='middle';g.fillStyle='#d6d6d6';g.strokeStyle='#8a8a8a';g.lineWidth=1;
   const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
   mark(hiI,arr[hiI].h,true);mark(loI,arr[loI].l,false);g.restore();}
  // Price scale with anchored live quote and collision-free indicator labels.
@@ -2171,8 +2172,10 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(!c.offset)marks.push({v:price,at:Math.max(top,Math.min(bottom,y(price))),live:true});
  if(cursor!==null)marks.push({at:cursor,cursor:true});
  marks.sort((a,b)=>a.at-b.at);
- const gap=Math.min(18,(bottom-top)/Math.max(1,marks.length-1));
- const fontSize=Math.max(9,Math.min(14,gap-2));
+ const gap=Math.min(big?20:18,(bottom-top)/Math.max(1,marks.length-1));
+ // V81: the scale keeps its width; the numbers grow until they fill it (phones keep the old sizes).
+ const label=fmt(price);if(big&&c.axisFit?.[0]!==label.length+'|'+axis){g.font='100px system-ui';c.axisFit=[label.length+'|'+axis,100*(axis-11)/Math.max(1,g.measureText(label.replace(/\d/g,'0')).width)];}
+ const fontSize=Math.max(9,Math.min(big?Math.min(17,c.axisFit[1]):14,gap-2)),smallFont=big?Math.max(8,Math.min(15,c.axisFit[1],gap*.8-1)):fontSize*.75;
  const anchor=Math.max(0,marks.findIndex(m=>cursor!==null?m.cursor:m.live));
  const heights=marks.map(m=>Math.floor(gap*(m.color ? .8 : 1)));
  const offsets=[0];
@@ -2185,13 +2188,13 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  for(let i=anchor+1;i<marks.length;i++)marks[i].pos=Math.min(bottom-extent+offsets[i],Math.max(marks[i].at,marks[i-1].pos+offsets[i]-offsets[i-1]));
  }
  g.save();g.font=fontSize+'px system-ui';
- for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>Math.abs(m.pos-py)>=18)){g.fillStyle='#aaa';g.fillText(fmt(v),pw+10,py,axis-11)}}
+ for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>Math.abs(m.pos-py)>=(big?20:18))){g.fillStyle='#aaa';g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
  for(let i=0;i<marks.length;i++){
  const m=marks[i],yy=Math.round(m.pos),height=heights[i],ty=yy-Math.floor(height/2);
  g.fillStyle=m.color||(m.live?'#505050':'#696969');
  g.fillRect(pw+2,ty,axis-3,height);
  if(m.color){g.fillStyle='rgba(165,165,165,0.18)';g.fillRect(pw+2,ty,axis-3,height);}
- g.font=(m.color ? fontSize*.75 : fontSize)+'px system-ui';
+ g.font=(m.color ? smallFont : fontSize)+'px system-ui';
  g.fillStyle=m.color?'#10141a':'#fff';
  g.fillText(m.cursor?fmt(hi-(m.at-top)/(bottom-top)*(hi-lo)):fmt(m.v),pw+6,yy,axis-10);
  }
