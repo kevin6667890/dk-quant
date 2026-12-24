@@ -6,14 +6,15 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 29;
+const VERSION = 30;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
 const WINDOW_MIN = 240, KEEP_MS = 30 * 60000, MAX_ROWS = 1000, MAX_CLIENTS = 50;
 const BASICS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE'];
 const started = Date.now();
-const log = (...a) => console.log(...a);
+const journal = require('./journal.cjs')({ version: VERSION, dir: path.join(path.dirname(FILE), 'log'), state: () => journalState() });
+const log = (...a) => { console.log(...a); journal.log(a.map(x => x instanceof Error ? x.stack || x.message : typeof x === 'string' ? x : JSON.stringify(x)).join(' ')); };
 
 // ---- Toronto calendar day (same rule as marketDay() in index.html) ----
 const clock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
@@ -122,7 +123,7 @@ function connect(key, venue, o, attempt = 0) {
   });
   ws.on('error', e => { rec.issue = String(e.message).slice(0, 160); });
   ws.on('close', () => {
-    clearInterval(beat); if (rec.dead) return; rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
+    clearInterval(beat); if (rec.dead) return; journal.drop(rec.venue, rec.issue); rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
     const next = opened && Date.now() - opened > 60000 ? 0 : attempt + 1;
     rec.timer = setTimeout(() => { if (rec.dead) return; connect(key, venue, o, next); const n = links.get(key); n.drops = rec.drops; n.issue = rec.issue; }, Math.min(60000, 1000 * 2 ** Math.min(attempt, 6)));
   });
@@ -244,7 +245,7 @@ const hist = require('./hist.cjs')({
 });
 const push = require('./push.cjs')({ log, file: path.join(path.dirname(FILE), 'push.json'), sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
 const okxAccount = require('./okx.cjs')({ sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
-const home = require('./home.cjs')({ onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
+const home = require('./home.cjs')({ gone: p => journal.run(p), onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 const oi = require('./oi.cjs')({ log, dir: path.join(path.dirname(FILE), 'oi'), read: home.read, coins: () => ['BTCUSDT', 'ETHUSDT', ...home.coins()] });
 const dayOf = t => { const q = parts(t); return { start: midnight(q.year, q.month, q.day), end: midnight(q.year, q.month, q.day + 1) }; };
 const board = require('./board.cjs')({ log, dir: path.join(path.dirname(FILE), 'liq'), dayOf });
@@ -359,14 +360,15 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), whales: whales.status(), sync: sync.status(), download: download.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), whales: whales.status(), sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/status\?d=/.test(req.url)) { // Caddy passes only /status and /liq
     download.send(req.url, res); return; }
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
-  const key = new URL(req.url, 'http://x').searchParams.get('pages'), out = key == null ? status() : home.pages(key);
-  if (!out) { res.writeHead(403); res.end(); return; }
+  const key = new URL(req.url, 'http://x').searchParams.get('pages'), ask = new URL(req.url, 'http://x').searchParams, own = key == null ? null : home.pages(key), what = ['log', 'runs'].find(k => ask.has(k)), out = key == null ? status() : own && what ? journal.read(what, ask.get(what)) : own;
+  if (out == null) { res.writeHead(403); res.end(); return; }
+  if (typeof out === 'string') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(out); return; }
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out, null, 1));
 });
 const wss = new WebSocket.Server({
@@ -392,14 +394,18 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop() { save(); hist.flush(); home.save(); sync.save(); whales.stop(); process.exit(0); }
+function stop(why) { journal.stop(String(why || 'signal')); save(); hist.flush(); home.save(); sync.save(); whales.stop(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
-setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
-restore(); day(); board.load(); hist.start(); oi.start(); whales.start();
+function journalState() {
+  const m = process.memoryUsage(), l = [...links.values()], h = hist.status(), w = whales.status();
+  return { memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + '/' + l.length, down: l.filter(r => r.state !== '已连接').map(r => r.venue).slice(0, 12), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
+}
+journal.start(); restore(); day(); board.load(); hist.start(); oi.start(); whales.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', okxSpecs); flow.start();

@@ -1,0 +1,57 @@
+# Looks at the server every ten minutes (GitHub often starts it later) and opens an issue when something is wrong; GitHub mails
+# the owner. The issue is closed when all is well again. GitHub stops schedules after 60 days without a commit in the repository.
+name: 看服务器
+on:
+  schedule:
+    - cron: '4-59/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 发一封测试邮件
+        type: boolean
+        default: false
+permissions:
+  issues: write
+concurrency: watch
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 检查
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.test }}
+        run: |
+          cat > check.py <<'PY'
+          import json, os, subprocess, time, urllib.request
+          URL = 'https://52-196-236-117.sslip.io/status'; repo = os.environ['GITHUB_REPOSITORY']; owner = repo.split('/')[0]
+          def look():
+              try:
+                  with urllib.request.urlopen(URL, timeout=20) as r: d = json.load(r)
+              except Exception as e: return ['连不上服务器（%s）' % e]
+              bad = [v + ' 断线' for v in ('Binance', 'OKX', 'Bybit') if not d.get('venues', {}).get(v, {}).get('up')]
+              h = d.get('hist', {})
+              if h.get('issue') or h.get('lost'): bad.append('爆仓记录没存进去：%s，丢了 %s 行' % (h.get('issue'), h.get('lost')))
+              if (h.get('freeGB') or 99) < 5: bad.append('硬盘只剩 %s GB' % h['freeGB'])
+              if d.get('memoryMB', 0) > 520: bad.append('内存用到 %s MB，上限 600' % d['memoryMB'])
+              if d.get('oi', {}).get('newest') and time.time() * 1000 - d['oi']['newest'] > 40 * 60000: bad.append('OI 超过 40 分钟没更新')
+              return bad
+          def gh(*a): return subprocess.run(['gh', *a, '-R', repo], capture_output=True, text=True, check=True).stdout
+          # Only what is still wrong after about four minutes counts: restarts take seconds.
+          for n in range(5):
+              bad = look()
+              if not bad: break
+              print(n, bad, flush=True)
+              if n < 4: time.sleep(60)
+          if os.environ.get('TEST') == 'true': bad = ['这是测试，服务器没事。收到这封邮件就说明报警能用']
+          subprocess.run(['gh', 'label', 'create', '服务器', '-R', repo, '--color', 'B60205'], capture_output=True) # exists already: ignored
+          open_ = json.loads(gh('issue', 'list', '--state', 'open', '--label', '服务器', '--json', 'number'))
+          text = '@%s\n\n%s\n\n网页会自己直连交易所，行情还能看；推送、爆仓价和历史记录要等服务器恢复。' % (owner, '\n'.join('- ' + b for b in bad))
+          if bad and not open_:
+              print(gh('issue', 'create', '--title', 'DK Quant 服务器：' + bad[0][:60], '--label', '服务器', '--body', text))
+          elif not bad:
+              for i in open_: gh('issue', 'close', str(i['number']), '--comment', '恢复正常了。')
+          print('bad' if bad else 'ok', bad)
+          PY
+          python3 check.py
