@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V94 · 全球行情终端</title>
+<title>V95 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -855,7 +855,7 @@ const state=Object.fromEntries(assets.map(a=>[a.id,{price:null,prev:null,readAt:
 const map=Object.fromEntries(assets.map(a=>[a.id,a]));
 const $=id=>document.getElementById(id);
 // Card titles use the asset's full name; codes not in the list stay as they are (1000PEPE → Pepe).
-const FULL_NAMES={BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',DOGE:'Dogecoin',BNB:'BNB',ADA:'Cardano',AVAX:'Avalanche',LINK:'Chainlink',LTC:'Litecoin',DOT:'Polkadot',TRX:'TRON',SUI:'Sui',TON:'Toncoin',BCH:'Bitcoin Cash',PEPE:'Pepe',SHIB:'Shiba Inu',BONK:'Bonk',WIF:'dogwifhat',HYPE:'Hyperliquid',WLFI:'World Liberty',TRUMP:'TRUMP',ENA:'Ethena',AAVE:'Aave',UNI:'Uniswap',NEAR:'NEAR',APT:'Aptos',ARB:'Arbitrum',OP:'Optimism',FIL:'Filecoin',ETC:'Ethereum Classic',XLM:'Stellar',HBAR:'Hedera',
+const FULL_NAMES={ANT:'Anthropic',BTC:'Bitcoin',ETH:'Ethereum',SOL:'Solana',XRP:'XRP',DOGE:'Dogecoin',BNB:'BNB',ADA:'Cardano',AVAX:'Avalanche',LINK:'Chainlink',LTC:'Litecoin',DOT:'Polkadot',TRX:'TRON',SUI:'Sui',TON:'Toncoin',BCH:'Bitcoin Cash',PEPE:'Pepe',SHIB:'Shiba Inu',BONK:'Bonk',WIF:'dogwifhat',HYPE:'Hyperliquid',WLFI:'World Liberty',TRUMP:'TRUMP',ENA:'Ethena',AAVE:'Aave',UNI:'Uniswap',NEAR:'NEAR',APT:'Aptos',ARB:'Arbitrum',OP:'Optimism',FIL:'Filecoin',ETC:'Ethereum Classic',XLM:'Stellar',HBAR:'Hedera',
  XAU:'Gold',XAG:'Silver',NVDA:'NVIDIA',MU:'Micron',SNDK:'SanDisk',ZHIPU:'Zhipu AI',TSLA:'Tesla',AAPL:'Apple',AMZN:'Amazon',GOOGL:'Alphabet',MSFT:'Microsoft',META:'Meta',AMD:'AMD',TSM:'TSMC',AVGO:'Broadcom',ORCL:'Oracle',NFLX:'Netflix',PLTR:'Palantir',COIN:'Coinbase',MSTR:'Strategy',HOOD:'Robinhood',CRCL:'Circle',INTC:'Intel',QQQ:'Nasdaq 100',SPY:'S&P 500',EWJ:'Japan ETF',EWY:'Korea ETF'};
 const fullName=code=>{const c=String(code).replace(/^1(000)+/,'');return FULL_NAMES[c]||c;};
 // Card title: the name in bold white, then "PERP" at the same size in a lighter weight and grey.
@@ -1450,7 +1450,9 @@ function showAlert(id,pct,cooldown){
 const curated=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','BNBUSDT','HYPEUSDT','WLFIUSDT','XAUUSDT','XAGUSDT','QQQUSDT','SPYUSDT','NVDAUSDT','MUUSDT','SNDKUSDT','ZHIPUUSDT','TSLAUSDT','AAPLUSDT','AMZNUSDT','GOOGLUSDT','MSFTUSDT','METAUSDT'];
 function rebuildStreams(){for(const k of Object.keys(PERP_SYMBOLS))delete PERP_SYMBOLS[k];for(const a of assets)if(a.type==='perp')PERP_SYMBOLS[a.binance]=a.id;perpStreams=Object.keys(PERP_SYMBOLS).flatMap(sym=>[sym.toLowerCase()+'@aggTrade',sym.toLowerCase()+'@ticker']);}
 const defaultSymbols=Object.fromEntries(assets.filter(a=>a.type==='perp').map(a=>[a.id,a.binance]));
-function applySavedSymbols(){config.symbols=config.symbols||{};const used=new Set();for(const a of assets){if(a.type!=='perp')continue;let sym=String(config.symbols[a.id]||defaultSymbols[a.id]).toUpperCase();if(!/^[A-Z0-9]{2,20}USDT$/.test(sym)||used.has(sym))sym=[defaultSymbols[a.id],...curated].find(x=>!used.has(x));used.add(sym);a.binance=sym;a.name=fullName(sym.replace(/USDT$/,''))+' · PERP';a.sym='BINANCE · '+sym+' · 非现货';}rebuildStreams();}
+// Contracts that Binance has renamed; the old one no longer trades (Anthropic: Nov 17, 2026, before its Nasdaq listing as ANT).
+const RENAMED={ANTHROPICUSDT:'ANTUSDT'};
+function applySavedSymbols(){config.symbols=config.symbols||{};const used=new Set();for(const a of assets){if(a.type!=='perp')continue;let sym=String(config.symbols[a.id]||defaultSymbols[a.id]).toUpperCase();if(RENAMED[sym]&&!Object.values(config.symbols).includes(RENAMED[sym]))sym=config.symbols[a.id]=RENAMED[sym];if(!/^[A-Z0-9]{2,20}USDT$/.test(sym)||used.has(sym))sym=[defaultSymbols[a.id],...curated].find(x=>!used.has(x));used.add(sym);a.binance=sym;a.name=fullName(sym.replace(/USDT$/,''))+' · PERP';a.sym='BINANCE · '+sym+' · 非现货';}rebuildStreams();}
 function arrangeSaved(){
  const order=Array.isArray(config.order)?config.order:[];
  if(order.length)assets.sort((a,b)=>{const ai=order.indexOf(a.id),bi=order.indexOf(b.id);return (ai<0?99:ai)-(bi<0?99:bi);});
@@ -2129,8 +2131,8 @@ const SES_ICON={pre:'<path d="M12 6.5v-3M5.5 9.5 3.6 7.6M18.5 9.5l1.9-1.9M2.5 16
 const SES={pre:['盘前','#f0a94a'],day:['盘中','#ffd24a'],post:['盘后','#b7c3e0'],night:['夜盘','#7f9bff'],lunch:['午休','#a9a9a9'],shut:['休市','#7c7c7c']};
 const HK_CODES=/^(ZHIPU|MINIMAX|TENCENT|XIAOMI|POPMART|KUAISHOU|MEITUAN|HK\d+)$/;
 // Contracts that are neither US nor Hong Kong stocks: metals, energy, currencies, unlisted companies, Korea, Taiwan, mainland China.
-const NOT_US=new Set('XAU XAG XPT XPD COPPER CL BZ NATGAS USDBRL USDEX OPENAI ANTHROPIC MOONSHOT CXMT UNITREE SKHYNIX SAMSUNG HYUNDAI SAMSUNGEM HANMI LGELECTRONICS NAVER KODEX200 CSOPSKHYNIX2L CSOPSAMSUNG2L MEDIATEK FOXCONN ASE TSMC ZHONGJI GIGADEV BYD BNC ANT'.split(' '));
-const tradfi=new Set('NVDA MU SNDK TSLA AAPL AMZN GOOGL MSFT META QQQ SPY INTC AMD TSM COIN HOOD MSTR PLTR CRCL ZHIPU'.split(' ').map(s=>s+'USDT'));
+const NOT_US=new Set('XAU XAG XPT XPD COPPER CL BZ NATGAS USDBRL USDEX OPENAI MOONSHOT CXMT UNITREE SKHYNIX SAMSUNG HYUNDAI SAMSUNGEM HANMI LGELECTRONICS NAVER KODEX200 CSOPSKHYNIX2L CSOPSAMSUNG2L MEDIATEK FOXCONN ASE TSMC ZHONGJI GIGADEV BYD'.split(' '));
+const tradfi=new Set('NVDA MU SNDK TSLA AAPL AMZN GOOGL MSFT META QQQ SPY INTC AMD TSM COIN HOOD MSTR PLTR CRCL ANT SPCX ZHIPU'.split(' ').map(s=>s+'USDT'));
 const sesMarket=sym=>{const b=sym.replace(/USDT$/,'');return !tradfi.has(sym)?null:HK_CODES.test(b)?'hk':NOT_US.has(b)?null:'us';};
 const US_SHUT=new Set('2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' ')),US_HALF=new Set('2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24'.split(' '));
 const HK_SHUT=new Set('2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-26 2027-03-29 2027-04-05 2027-05-13 2027-06-09 2027-07-01 2027-09-16 2027-10-01 2027-10-08 2027-12-27'.split(' ')),HK_HALF=new Set('2026-12-24 2026-12-31 2027-02-05 2027-12-24 2027-12-31'.split(' '));
@@ -2204,19 +2206,19 @@ function markCalc(c){
 // Zones and bars go under the candles; k carries the measures of drawLive.
 function markUnder(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=fill;g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=edge;g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
- k.amounts=[];k.boxes=[];sesUnder(c,g,k);const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
+ k.amounts=[];k.tiny=[];k.boxes=[];sesUnder(c,g,k);const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
  if(S&&on.ob)for(const o of S.ob)area(X(o.i),y(o.hi),y(o.lo),o.s>0?'rgba(240,72,90,.15)':'rgba(31,178,111,.15)',o.s>0?'rgba(240,72,90,.4)':'rgba(31,178,111,.4)');
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3))area(X(f.i),y(f.hi),y(f.lo),'rgba(120,160,255,.15)','rgba(140,175,255,.38)');
  if(on.liq){
   const got=MARKS.data.get(markCoin(c)),D=got?.liq&&Date.now()-got.at<120000?got:{liq:[],stops:[],done:[],px:0,lo:0,hi:0};
-  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0,sw:0,swt:0});return q;};
+  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,3,4,5,6,8,10,15,20,30,40,60].find(v=>v*px>=13)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0,sw:0,swt:0});return q;};
   for(const [i,l,s,w=0] of D.liq){const p=Math.exp(i/2000),now=(l&&p>=price?l:0)+(s&&p<=price?s:0)||(markPassed(D,p)?l+s:0),gone=now+w,q=row(i),v=l+s-now;q.v+=v;q.gone+=gone;q.at+=v*p;}for(const [i,a,b=0,w=0] of D.stops){const q=row(i),p=Math.exp(i/2000),hit=markPassed(D,p);if(hit)q.sw+=a+b;else{q.sl+=a;q.tp+=b;q.st+=(a+b)*p;}q.sw+=w;q.swt+=(w+(hit?a+b:0))*p;}
   // A row is drawn at its middle and named by the average price of what is in it.
   const seen=[...rows].map(([r,q])=>({...q,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>q.v)),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.dual?4:6),bigS=top5(q=>q.s,500,k.dual?3:5);
   // Passed: a faint bar with a dashed edge, whatever its size.
-  const ghost=(yy,v)=>{const w=wd(v);g.fillStyle='rgba(255,190,60,.07)';g.fillRect(pw-w,yy-bh/2,w,bh);g.strokeStyle='rgba(255,190,60,.38)';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-w,yy-bh/2+.5,w+2,bh-1);g.setLineDash([]);};
-  for(const q of seen){const yy=y(q.p);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q.v,pw-w-5,yy,'',q.at/q.v]);}if(q.gone>=1)ghost(yy,q.gone); // just passed, being asked again
-   if(q.s>=200){const w=wd(q.s)*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);if(bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.v>=10?wd(q.v):0)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s]);}}
+  const ghost=(yy,v)=>{const w=wd(v);g.fillStyle='rgba(255,190,60,.07)';g.fillRect(pw-w,yy-bh/2,w,bh);g.strokeStyle='rgba(255,190,60,.38)';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-w,yy-bh/2+.5,w+2,bh-1);g.setLineDash([]);k.tiny.push([v,pw-w-4,yy,'rgba(255,214,140,.5)']);};
+  for(const q of seen){const yy=y(q.p);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q.v,pw-w-5,yy,'',q.at/q.v]);else k.tiny.push([q.v,pw-Math.max(w,q.s>=200?wd(q.s)*.6:0)-4,yy,'rgba(255,214,140,.8)']);}if(q.gone>=1)ghost(yy,q.gone); // just passed, being asked again
+   if(q.s>=200){const w=wd(q.s)*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);if(bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.v>=10?wd(q.v):0)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s]);else k.tiny.push([q.s,pw-Math.max(w,q.v>=10?wd(q.v):0)-4,yy,'rgba(143,224,255,.8)']);}}
   for(const q of seen)if(q.sw>=10){const w=wd(q.sw)*.6,yy=y(q.p);g.strokeStyle='rgba(95,212,255,.6)';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'已穿过',q.swt/q.sw,'#6fb3c9']);}
   // What was reached in the last ten minutes. Everything leaves a mark; the larger ones also say what became of them. Large
   // liquidations of the exchanges (bigLiq) are added at the price they happened.
@@ -2231,15 +2233,21 @@ function markUnder(c,g,k){
 // Lines and words go on top. A word that finds no free place is left out rather than written over another.
 function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
- const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.6,x0+w+2,yy+size*.6];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
+ const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
  const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
  for(const [v,xx,yy,word,p,col,tail=''] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5)+tail;put(t,k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']]);}
+ k.late=()=>{ // Small amounts, without the price: only where neither words nor candles are in the way, so they appear when the chart is dragged left.
+  const half=(X(start+1)-X(start))/2,free=(x0,x1,y0,y1)=>{for(let i=Math.max(0,Math.floor((x0-X(start))/(2*half)));i<arr.length;i++){const xx=X(start+i);if(xx-half>x1)break;if(xx+half>=x0&&y(arr[i].h)<=y1&&y(arr[i].l)>=y0)return false;}return true;};
+  g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万'),w=g.measureText(t).width;
+   for(const x1 of [xx,xx-w-8,xx-34]){const b=[x1-w-2,yy-6,x1+1,yy+6];if(b[0]<0||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])||!free(b[0]-3,b[2]+3,b[1],b[3]))continue;k.boxes.push(b);g.lineWidth=2.5;g.strokeStyle='#000';g.strokeText(t,x1-w,yy);g.fillStyle=col;g.fillText(t,x1-w,yy);break;}}
+ };
  if(S&&on.fib){let a=0,b=0;arr.forEach((q,i)=>{if(q.h>arr[a].h)a=i;if(q.l<arr[b].l)b=i;});const [low,high]=seen,rise=b<a,x0=X(start+Math.min(a,b));if(high>low)for(const f of [.236,.382,.5,.618,.786]){const p=rise?high-(high-low)*f:low+(high-low)*f,yy=y(p);rule(x0,pw,yy,f===.618||f===.5?'rgba(214,190,140,.75)':'rgba(214,190,140,.4)',[],1);put((f*100).toFixed(1).replace('.0','')+'%',12,'#d6be8c',[[Math.max(0,x0)+4,yy-9,'left'],[Math.max(0,x0)+4,yy+9,'left'],[pw*.5,yy-9,'left']]);}}
  if(S&&on.eq)for(const e of S.eq.slice(0,k.dual?2:3)){if(e.p<lo||e.p>hi||e.b<start)continue;const x0=Math.max(0,X(e.a)),yy=y(e.p),d=e.s>0?-10:11;rule(x0,pw,yy,'#e8e8e8',[2,4]);put(e.s>0?'等高':'等低',12,'#fff',[[x0+8,yy+d,'left'],[x0-6,yy,'right'],[(x0+pw)/2,yy+d,'left'],[pw*.7,yy+d,'left']]);}
  if(S&&on.bos){for(const q of S.sw)if(q.i>=start){const yy=y(q.p)+(q.s>0?-4:4);g.fillStyle='#9a9a9a';g.beginPath();g.arc(X(q.i),yy,1.6,0,7);g.fill();}
   for(const e of S.ev.filter(e=>e.b>=start).slice(k.dual?-3:-6)){const x0=Math.max(0,X(e.a)),x1=X(e.b),yy=y(e.p),col=e.t==='BOS'?'#b9a4ff':'#ffa94d',d=e.s>0?-9:10;rule(x0,x1,yy,col,[5,3]);put(e.t,12,col,[[(x0+x1)/2,yy+d,'center'],[x0,yy+d,'left'],[(x0+x1)/2,yy-d,'center'],[x0-4,yy,'right']]);}}
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3)){const yy=(y(f.lo)+y(f.hi))/2,xx=Math.max(4,X(f.i)+12);put('FVG',12,'#a9c2ff',[[xx,yy,'left'],[xx+40,yy,'left'],[pw*.62,yy,'left']]);}
  if(S&&on.ob)for(const o of S.ob){const yy=(Math.max(top,y(o.hi))+Math.min(bottom,y(o.lo)))/2,xx=Math.max(4,X(o.i)+12);put('OB',13,o.s>0?'#ff8794':'#5fd79f',[[xx,yy,'left'],[xx+36,yy,'left'],[pw*.5,yy,'left']]);}
+ k.late();
  g.restore();
 }
 // V92: empty space to the right of the last candle, in candles; c.room is its share of the width, at most half. Drag the chart
