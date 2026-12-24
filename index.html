@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V87 · 全球行情终端</title>
+<title>V88 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2093,6 +2093,9 @@ function paintDerivatives(c){
 // Returns n consecutive steps from the best one outward, empty steps included.
 function bookBest(map,bid){let best=bid?-Infinity:Infinity;for(const p of map.keys())if(bid?p>best:p<best)best=p;return best}
 function groupBook(levels,step,side,n,top){const bid=side==='bid',bucket=p=>bid?Math.floor(p/step+1e-9):Math.ceil(p/step-1e-9);let best=bid?-Infinity:Infinity;if(Number.isFinite(top))best=bucket(top);else for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p);best=bid?Math.max(best,k):Math.min(best,k);}if(!Number.isFinite(best))return [];const out=Array.from({length:n},(_,i)=>[(best+(bid?-i:i))*step,0,0]);for(const [ps,qs] of levels){const p=+ps,q=+qs;if(!(p>0&&q>0))continue;const k=bucket(p),i=bid?best-k:k-best;if(i>=0&&i<n){out[i][1]+=q;out[i][2]+=q*p;}}return out;}
+// 0:42 · 12:05 · 3:12:05 · 5天 03:12 until the running candle closes
+function barLeft(c){const step=chartIntervals[c.interval],b=c.bars.at(-1);if(!step||!b)return '';const s=Math.max(0,Math.ceil((b.t+step-Date.now())/1000)),two=v=>String(v).padStart(2,'0'),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=two(Math.floor(s%3600/60));return d?d+'天 '+two(h)+':'+m:step>3600000||h?h+':'+m+':'+two(s%60):m+':'+two(s%60);}
+setInterval(()=>{if(!document.hidden)for(const c of livePanels)if(chartAlive(c))c.paintCount?.();},200);
 function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const cv=c.canvas,w=cv.clientWidth,h=cv.clientHeight;if(w<50||h<50)return;const dpr=Math.min(devicePixelRatio||1,2);if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);const whole=Math.floor(c.offset),frac=c.offset-whole,end=c.bars.length-whole,extra=frac>0&&end-c.count>0?1:0,start=Math.max(0,end-c.count-extra),arr=c.bars.slice(start,end),shift=frac-extra;if(!arr.length)return;const last=c.bars.at(-1),price=last.c,prec=precisionFor(c.id,String(price)),fmt=p=>digits(p,prec);const ind=indicatorsCached(c),on=c.ind||{},axis=Math.min(w*.39,Math.max(w<400?62:78,fmt(price).length*(w<400?6.5:9)+12)),pw=w-axis,step=pw/Math.max(arr.length-extra+2,10),x=i=>step*(i+.5+shift),top=12,big=!phoneMQ.matches,panels=['stoch','oi','cvd'].filter(k=>on[k]),panelH=1.3*Math.min(62,Math.max(32,(h-25)*.07)),bottom=Math.max(35,h-25-panelH*panels.length-80),volTop=bottom+5,volBottom=bottom+75;
  const edge=i=>Math.round(step*(i+shift)*dpr)/dpr,barW=i=>Math.max(1/dpr,edge(i+1)-edge(i)-(step*dpr>=3?1/dpr:0));
  const hov=c.cross?Math.max(0,Math.min(arr.length-1,Math.floor(c.cross.x/step-shift))):null,focus=hov==null?last:arr[hov],focusIndex=hov==null?c.bars.length-1:start+hov,before=c.bars[focusIndex-1];
@@ -2189,23 +2192,24 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(!c.offset)marks.push({v:price,at:Math.max(top,Math.min(bottom,y(price))),live:true});
  if(cursor!==null)marks.push({at:cursor,cursor:true});
  marks.sort((a,b)=>a.at-b.at);
- const gap=Math.min(big?20:18,(bottom-top)/Math.max(1,marks.length-1));
+ // V88: time left in the running candle, on a second line under the live price; it hangs below, so the price stays on its line.
+ const sub=c.offset?0:big?17:14,gap=Math.min(big?20:18,(bottom-top-sub)/Math.max(1,marks.length-1));
  // V81: the scale keeps its width; the numbers grow until they fill it (phones keep the old sizes).
  const label=fmt(price);if(big&&c.axisFit?.[0]!==label.length+'|'+axis){g.font='100px system-ui';c.axisFit=[label.length+'|'+axis,100*(axis-11)/Math.max(1,g.measureText(label.replace(/\d/g,'0')).width)];}
  const fontSize=Math.max(9,Math.min(big?Math.min(17,c.axisFit[1]):14,gap-2)),smallFont=big?Math.max(8,Math.min(15,c.axisFit[1],gap*.8-1)):fontSize*.75;
  const anchor=Math.max(0,marks.findIndex(m=>cursor!==null?m.cursor:m.live));
  const heights=marks.map(m=>Math.floor(gap*(m.color ? .8 : 1)));
  const offsets=[0];
- for(let i=1;i<marks.length;i++)offsets[i]=offsets[i-1]+Math.ceil(heights[i-1]/2)+2+Math.floor(heights[i]/2);
- const extent=offsets[offsets.length-1];
+ for(let i=1;i<marks.length;i++)offsets[i]=offsets[i-1]+Math.ceil(heights[i-1]/2)+(marks[i-1].live?sub:0)+2+Math.floor(heights[i]/2);
+ const extent=offsets.at(-1),floor=bottom-extent-(marks.at(-1)?.live?sub:0);
  if(marks.length){
- const base=Math.max(top,Math.min(marks[anchor].at-offsets[anchor],bottom-extent));
+ const base=Math.max(top,Math.min(marks[anchor].at-offsets[anchor],floor));
  marks[anchor].pos=base+offsets[anchor];
  for(let i=anchor-1;i>=0;i--)marks[i].pos=Math.max(top+offsets[i],Math.min(marks[i].at,marks[i+1].pos-offsets[i+1]+offsets[i]));
- for(let i=anchor+1;i<marks.length;i++)marks[i].pos=Math.min(bottom-extent+offsets[i],Math.max(marks[i].at,marks[i-1].pos+offsets[i]-offsets[i-1]));
+ for(let i=anchor+1;i<marks.length;i++)marks[i].pos=Math.min(floor+offsets[i],Math.max(marks[i].at,marks[i-1].pos+offsets[i]-offsets[i-1]));
  }
- g.save();g.font=fontSize+'px system-ui';
- for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>Math.abs(m.pos-py)>=(big?20:18))){g.fillStyle='#aaa';g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
+ let rest=null;g.save();g.font=fontSize+'px system-ui';
+ for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>m.pos-py>=(big?20:18)||py-m.pos>=(big?20:18)+(m.live?sub:0))){g.fillStyle='#aaa';g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
  for(let i=0;i<marks.length;i++){
  const m=marks[i],yy=Math.round(m.pos),height=heights[i],ty=yy-Math.floor(height/2);
  g.fillStyle=m.color||(m.live?'#505050':'#696969');
@@ -2214,8 +2218,11 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  g.font=(m.color ? smallFont : fontSize)+'px system-ui';
  g.fillStyle=m.color?'#10141a':'#fff';
  g.fillText(m.cursor?fmt(hi-(m.at-top)/(bottom-top)*(hi-lo)):fmt(m.v),pw+6,yy,axis-10);
+ if(m.live)rest=ty+height;
  }
  g.restore();
+ // Painted here with the axis, and by the timer below when a second passes without a trade.
+ let shown='';c.paintCount=rest==null?null:force=>{const text=barLeft(c);if(!force&&text===shown)return;shown=text;g.save();g.fillStyle='#505050';g.fillRect(pw+2,rest,axis-3,sub);g.font=(big?Math.min(15,fontSize*.92):12)+'px system-ui';g.textBaseline='middle';g.fillStyle='#e6e6e6';g.fillText(text,pw+6,rest+sub/2-1,axis-10);g.restore();};c.paintCount?.(true);
  }
 
  if(!fast)paintAxis(price);
