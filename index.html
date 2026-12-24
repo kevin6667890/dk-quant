@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V89 · 全球行情终端</title>
+<title>V90 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -754,7 +754,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .settings-box>*{flex:none}.settings-close,.settings-box>p:not(:has(input)){display:none}
  .settings-box h2{font-size:0;margin:0}.settings-box h2::after{content:"设置";font-size:25px;font-weight:750}
  .settings-box .diag-h{margin:20px 0 6px;font-size:18px}
- .diag-h:has(+#push-box),#push-box{order:1}.diag-h:has(+#okx-box),#okx-box{order:2}.diag-h:has(+#bybit-box),#bybit-box{order:3}
+ .diag-h:has(+#sync-box),#sync-box{order:1}.diag-h:has(+#push-box),#push-box{order:1}.diag-h:has(+#okx-box),#okx-box{order:2}.diag-h:has(+#bybit-box),#bybit-box{order:3}
  #symbol-settings{order:4;margin-top:22px}.settings-box>p:has(#move-threshold){order:5;font-size:14px}#settings-save{order:6}
  .diag-h:has(+#diag-box),#diag-box{order:7}.settings-box>.diag-actions{order:8}
  .settings-box :is(input,select,button){font-size:16px}.settings-box .action{min-height:44px}.settings-grid input{min-height:42px}
@@ -812,7 +812,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside><section id="liq-board" aria-label="爆仓榜" hidden></section></div>
 </div>
 <nav class="phone-nav" id="phone-nav" aria-label="页面"><button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>行情</button><button type="button" data-tab="liq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>爆仓</button><button type="button" data-tab="pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/></svg>P&amp;L</button><button type="button" data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>设置</button></nav>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">设备同步</h3><div id="sync-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
@@ -1241,7 +1241,7 @@ const HOME={direct:false,since:Date.now(),last:0,good:0,lates:[],timer:0,ask:0,j
 const HOME_REST=/^\/(fapi\/v1\/(klines|exchangeInfo|ticker\/24hr)|futures\/data\/openInterestHist)(\?|$)/;
 const homeLinked=()=>SV.ready&&SV.ws?.readyState===1;
 function homeAsk(){clearTimeout(HOME.timer);HOME.timer=setTimeout(()=>{if(homeLinked())try{SV.ws.send(JSON.stringify({op:'home',s:Object.keys(PERP_SYMBOLS),c:livePanels.map(c=>[c.sym,c.interval])}));}catch{}},20);}
-function homeReady(){HOME.since=Date.now();for(const f of HOME.waiters.splice(0))f();homeAsk();for(const c of livePanels)fillLive(c);} // the server has just answered
+function homeReady(){HOME.since=Date.now();for(const f of HOME.waiters.splice(0))f();homeAsk();window.dkSyncLink?.();for(const c of livePanels)fillLive(c);} // the server has just answered
 async function serverRest(path,timeout){
  // While the page opens, the link to the server is usually ready within a second.
  if(!homeLinked()){if(performance.now()>2500)throw Error('no server');await new Promise(ok=>{HOME.waiters.push(ok);setTimeout(ok,2000);});if(!homeLinked())throw Error('no server');}
@@ -1421,6 +1421,7 @@ let config={};try{config=JSON.parse(safeStorage.get('terminal_pro_cfg')||'{}')||
 // older saved order/symbol map is dropped once.
 if(config.v!==21){delete config.order;delete config.symbols;config.v=21;}
 config.motion=true; // price count animation is always on
+if([...$('period').options].some(o=>o.value===config.period))$('period').value=config.period;
 const saveConfig=()=>{safeStorage.set('terminal_pro_cfg',JSON.stringify(config))};
 const alertSettings={move:Number(config.move)||.3};
 function onNewTrade(id,price,stamp){
@@ -1491,8 +1492,11 @@ function destroyLiveChart(){stopLiveFlow();for(const c of [...livePanels])stopLi
 // Remembered chart layout: two slots (left, right) with their own symbol and interval, which one is selected, and
 // whether both are shown. The hidden slot of a single chart is kept for the next switch to two charts.
 const chartLayout={p:[null,null],sel:0,dual:false};let layoutBusy=false,layoutSaved='';
+// The interval last chosen for each card; follows to other devices (dk_sync).
+let coinIv={};try{const d=JSON.parse(safeStorage.get('dk_iv')||'{}');for(const k in d)if(map[k]&&Object.hasOwn(chartIntervals,d[k]))coinIv[k]=d[k];}catch{}
 const slotOK=x=>!!x&&map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i);
 try{const d=JSON.parse(safeStorage.get('dk_chart_layout')||'null');if(Array.isArray(d?.p)){chartLayout.p=[0,1].map(k=>typeof d.p[k]?.id==='string'?{id:d.p[k].id,i:d.p[k].i}:null);chartLayout.sel=d.sel===1?1:0;chartLayout.dual=!!d.dual;}}catch{}
+for(const p of chartLayout.p)if(slotOK(p)&&!coinIv[p.id])coinIv[p.id]=p.i;
 function noteLayout(){
  if(layoutBusy||!livePanels.length)return;const L=chartLayout,at=Math.max(0,livePanels.indexOf(liveChart?.chart)),keep=c=>({id:c.id,i:c.interval});
  if(livePanels.length>1){L.p=livePanels.slice(0,2).map(keep);L.sel=at;L.dual=true;}else{L.p[L.sel]=keep(livePanels[0]);L.dual=false;}
@@ -1508,6 +1512,7 @@ function openTileChart(id){
  const L=chartLayout,s=L.sel;
  if(L.p[s]?.id!==id){if(L.p[1-s]?.id===id&&slotOK(L.p[1-s]))L.sel=1-s;else L.p[s]={id,i:slotOK({id,i:L.p[s]?.i})?L.p[s].i:'15m'};}
  else if(!slotOK(L.p[s]))L.p[s].i='15m';
+ if(L.p[0]?.id!==L.p[1]?.id)for(const p of L.p)if(p&&coinIv[p.id])p.i=coinIv[p.id];
  openChartLayout();
 }
 function selectLivePanel(c){
@@ -1581,7 +1586,7 @@ function createLivePanel(id,interval,replace=null){
 
  c.cancelPress=cancelPress;
  initChartIndicators(c);markInit(c);
- const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);loadLive(c,pick.value);noteLayout()};
+ const pick=host.querySelector('[data-interval]');pick.onchange=()=>{selectLivePanel(c);coinIv[c.id]=pick.value;safeStorage.set('dk_iv',JSON.stringify(coinIv));loadLive(c,pick.value);noteLayout()};
  const symbol=host.querySelector('[data-chart-symbol]');symbol.onchange=e=>{if(chartAlive(c)&&e.target.value!==c.id){const next=createLivePanel(e.target.value,c.interval,c);selectLivePanel(next);syncDualUI();noteLayout()}};
  host.querySelector('.lc-quotehead').addEventListener('click',e=>{if(!e.target.closest('button,select'))selectLivePanel(c)});
  loadLive(c,interval);return c;
@@ -1830,6 +1835,7 @@ const BOOK_OFFS=[-2,0,1,3],BOOK_LADDER=[];for(let e=-9;e<6;e++)for(const m of [1
 function bookBase(ref,old){const x=Math.log(ref*.001),d=v=>Math.abs(Math.log(v)-x);if(old&&d(old)<.65)return old;return BOOK_LADDER.reduce((a,b)=>d(b)<d(a)?b:a);}
 const bookStepAt=(base,off)=>BOOK_LADDER[Math.max(0,Math.min(BOOK_LADDER.length-1,BOOK_LADDER.indexOf(base)+off))];
 let bookRows=Math.min(10,Math.max(5,Math.round(+safeStorage.get('dk_book_rows'))||7)),bookOff=BOOK_OFFS.includes(+safeStorage.get('dk_book_off'))?+safeStorage.get('dk_book_off'):0;
+function setBookOff(m){if(m===bookOff)return;bookOff=m;safeStorage.set('dk_book_off',String(m));const c=liveChart;if(!c?.bookUI)return;if(c.bookBase&&c.bookUI.step)c.bookUI.step.textContent=stepText(bookStepAt(c.bookBase,m));c.bookMarkPrev=c.lastBook=null;flowAsk();paintDerivatives(c);}
 const stepText=v=>digits(v,Math.max(0,-Math.floor(Math.log10(v)+1e-9)));
 function bookControls(c,side){
  const btn=side.querySelector('[data-book-step]'),grip=side.querySelector('[data-book-grip]'),panel=side.querySelector('.lc-bookpanel'),ui=c.bookUI;ui.step=btn;
@@ -1840,7 +1846,7 @@ function bookControls(c,side){
   if(menu)return close();if(!c.bookBase)return;
   menu=document.createElement('div');menu.className='lc-stepmenu';menu.setAttribute('role','menu');
   for(const m of BOOK_OFFS){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitemradio');b.setAttribute('aria-checked',String(m===bookOff));b.textContent=stepText(bookStepAt(c.bookBase,m));
-   b.onclick=()=>{close();if(m===bookOff)return;bookOff=m;safeStorage.set('dk_book_off',String(m));btn.textContent=b.textContent;c.bookMarkPrev=c.lastBook=null;flowAsk();paintDerivatives(c);};menu.append(b);}
+   b.onclick=()=>{close();setBookOff(m);};menu.append(b);}
   menu.style.top=btn.getBoundingClientRect().bottom-panel.getBoundingClientRect().top+7+'px';panel.append(menu);btn.setAttribute('aria-expanded','true');document.addEventListener('pointerdown',outside,true);
  };
  let drag=null;
@@ -2384,15 +2390,18 @@ function initSettings(){
  $('settings').onclick=e=>{if(e.target===$('settings'))$('settings').classList.remove('visible');};
  $('settings-save').onclick=()=>{
   const next={},names=new Set();for(const a of assets.filter(a=>a.type==='perp')){const value=$('symbol-input-'+a.id).value.trim().toUpperCase();if(!/^[A-Z0-9]{2,20}USDT$/.test(value)||names.has(value)){alert('USDT合约名无效或重复：'+value);return;}if(validContracts.size&&validContracts.get(value)!=='TRADING'&&value!==a.binance){alert('币安未返回正在交易的USDT永续：'+value);return;}names.add(value);next[a.id]=value;}
-  const changed=assets.filter(a=>a.type==='perp'&&next[a.id]!==a.binance);
-  config.symbols=next;config.move=alertSettings.move=Math.max(.05,Number($('move-threshold').value)||.3);
-  saveConfig();$('settings').classList.remove('visible');
-  if(!changed.length)return;
+  config.move=alertSettings.move=Math.max(.05,Number($('move-threshold').value)||.3);
+  $('settings').classList.remove('visible');changeSymbols(next);
+ };
+ $('period').onchange=()=>{config.period=$('period').value;saveConfig();for(const a of assets){if(a.type==='perp')histories[a.id].points=[];histories[a.id].error='';drawSpark(a.id);}refreshHistories();paintPeriodLabels();};
+}
+function changeSymbols(next){
+  const changed=assets.filter(a=>a.type==='perp'&&next[a.id]!==a.binance);config.symbols=next;saveConfig();if(!changed.length)return;
   for(const a of changed){const id=a.id;finishCount(id);clearTimeout(state[id].flashTimer);state[id]={price:null,prev:null,readAt:0,sourceTime:'',provider:'',error:'',altLast:0};histories[id]={points:[],observed:[],source:'',fetched:0,error:''};delete rollingPrices[id];delete perpLastTrade[id];delete perpLastTradeAt[id];delete lastTickerAt[id];delete lastAggId[id];}
   applySavedSymbols();buildCards();attachDrag();paintPeriodLabels();for(const a of assets){if(state[a.id].price!==null){state[a.id].fitNeeded=true;renderQuote(a.id);}drawSpark(a.id);}
   restartPerps();checkPerpREST(true);refreshHistories();loadExchangeInfo();
- };
- $('period').onchange=()=>{for(const a of assets){if(a.type==='perp')histories[a.id].points=[];histories[a.id].error='';drawSpark(a.id);}refreshHistories();paintPeriodLabels();};
+  // A chart of a card whose coin has changed (only possible from another device) starts again with the new coin.
+  for(const c of livePanels.filter(c=>changed.some(a=>a.id===c.id))){const was=liveChart?.chart===c,p=createLivePanel(c.id,c.interval,c);if(was)selectLivePanel(p);syncDualUI();}
 }
 $('chart-close').onclick=closeTradingChart;
 $('chart-modal').addEventListener('click',e=>{if(e.target===$('chart-modal'))closeTradingChart();});
@@ -2576,6 +2585,7 @@ function mlServer(){
   }
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
   else if(q.k==='p')window.dkPush?.(q);
+  else if(q.k==='y')window.dkSync?.(q);
   else if(q.k==='x')window.dkOkx?.(q);
   else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board'||q.k==='whales')homeMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
@@ -3270,6 +3280,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   }catch(e){busy=false;note='没有开成：'+(e.message||e);render();}
  }
  async function off(){post({a:'off'});safeStorage.set(KEY,'null');try{await sub?.unsubscribe();}catch{}sub=set=null;note='已关闭';render();}
+ window.dkPushCoins=()=>{if(sub&&set&&!set.own)send();};
  const row=(k,name,small,n)=>`<label class="push-row"><input type="checkbox" data-p="${k}"${set[k]?' checked':''}><span>${name}<small>${small}</small></span>${n?`<input type="number" inputmode="decimal" step="10" min="0" data-p="${n}" data-wan value="${+(set[n]*100).toFixed(2)}"><span class="pu">万$</span>`:''}</label>`;
  const hour=k=>`<select data-p="${k}">${Array.from({length:24},(_,h)=>`<option value="${h}"${set[k]===h?' selected':''}>${h} 点</option>`).join('')}</select>`;
  function render(){
@@ -3334,6 +3345,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  let part=['book','tape','ind'].includes(safeStorage.get('dk_ph_part'))?safeStorage.get('dk_ph_part'):'book';
  const make=(cls,items,pick)=>{const d=document.createElement('div');d.className=cls;for(const [k,n] of items){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=n;b.onclick=()=>pick(k);d.append(b);}return d;};
  const press=(d,k)=>{for(const b of d.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===k));};
+ window.dkPhIv=()=>{for(const p of livePanels)if(p.phTf)press(p.phTf,p.interval);};
  window.dkPhoneChart=c=>{
   if(!phoneMQ.matches)return;const p=c.chart,work=c.host.querySelector('.lc-work'),head=p.host.querySelector('.lc-quotehead');
   head.querySelector('.lc-bookquote')?.remove();head.append(c.host.querySelector('.lc-side .lc-bookquote'));
@@ -3382,6 +3394,59 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  btn.onclick=()=>show(el.hidden);el.onclick=e=>{const b=e.target.closest('button');if(b?.className==='lb-x')show(false);else if(b?.dataset.d)pick(+b.dataset.d);};
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden&&!$('chart-modal').classList.contains('visible'))show(false);});
  if(typeof ResizeObserver==='function')new ResizeObserver(place).observe(grid);
+})();
+</script>
+<script>
+/* V90: the same settings on every device (server/sync.cjs). Once a second the settings are compared with what the server has;
+   a difference made here is sent, one made elsewhere is applied. Changes made without a connection wait in dk_sync.
+   Positions, cost prices, account keys and the window layout stay on this device. */
+(()=>{
+ const box=$('sync-box'),J=JSON.stringify;let S=null,on=false,note='',code=null,typing=false,busy=0,holding=0;
+ try{const d=JSON.parse(safeStorage.get('dk_sync')||'null');if(d&&/^[\w-]{43}$/.test(d.key))S={key:d.key,known:d.known||{},n:d.n||1,make:!!d.make};}catch{}
+ const keep=()=>safeStorage.set('dk_sync',J(S));
+ const perps=()=>assets.filter(a=>a.type==='perp'),flags=['liq',...MARK_LIST.map(x=>x[0])];
+ const FIELDS={ // read: the present value · write: checks and applies one from elsewhere
+  symbols:[()=>Object.fromEntries(perps().map(a=>[a.id,a.binance]).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{const l=perps().map(a=>v[a.id]);if(l.some(s=>typeof s!=='string'||!/^[A-Z0-9]{2,20}USDT$/.test(s))||new Set(l).size!==l.length)return;changeSymbols(Object.fromEntries(perps().map(a=>[a.id,v[a.id]])));window.dkPushCoins?.();}],
+  order:[()=>[...$('grid').children].map(e=>e.dataset.id),v=>{const g=$('grid'),now=[...g.children].map(e=>e.dataset.id);if(!Array.isArray(v)||J([...v].sort())!==J([...now].sort()))return;for(const id of v)g.append($('tile-'+id));saveCardOrder();}],
+  move:[()=>alertSettings.move,v=>{if(!(v>=.05&&v<=30))return;config.move=alertSettings.move=v;saveConfig();}],
+  period:[()=>$('period').value,v=>{const p=$('period');if(![...p.options].some(o=>o.value===v))return;p.value=v;p.onchange();}],
+  liqw:[()=>String(mlWindow),v=>{const w={'60':60,'240':240,day:'day'}[v];if(w)mlSetWindow($('market-liq'),w);}],
+  bookoff:[()=>bookOff,v=>{if(BOOK_OFFS.includes(v))setBookOff(v);}],
+  marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set('dk_marks',J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
+  iv:[()=>Object.fromEntries(Object.entries(coinIv).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{for(const [id,i] of Object.entries(v))if(map[id]&&Object.hasOwn(chartIntervals,i)&&coinIv[id]!==i){coinIv[id]=i;const l=livePanels.filter(c=>c.id===id);if(l.length===1&&l[0].interval!==i){loadLive(l[0],i);noteLayout();window.dkPhIv?.();}}safeStorage.set('dk_iv',J(coinIv));}],
+ };
+ const all=()=>Object.fromEntries(Object.entries(FIELDS).map(([k,f])=>[k,f[0]()]));
+ const changed=()=>{const o={};for(const [k,f] of Object.entries(FIELDS)){const v=f[0]();if(J(v)!==S.known[k])o[k]=v;}return o;};
+ const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(J({op:'sync',...o}));return true;}catch{return false;}};
+ function take(set){if(!set||typeof set!=='object')return;let any=false;for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null&&J(set[k])!==J(f[0]())){try{f[1](set[k]);any=true;}catch(e){console.warn('sync',k,e);}}
+  for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null)S.known[k]=J(f[0]()); // also when it was not usable here: it is not sent back
+  keep();if(any&&$('settings').classList.contains('visible'))populateSettings();}
+ let sent={};
+ function hello(){if(!S||!homeLinked())return;on=false;sent=changed();post({a:'hello',key:S.key,make:S.make?1:undefined,set:sent});}
+ window.dkSyncLink=hello;
+ window.dkSync=q=>{
+  busy=0;if(q.err){note=q.err;holding=Date.now()+20000;return render();}
+  if(q.key){S={key:q.key,known:{},n:q.n,make:false};sent={};typing=false;note='配对好了，设置已经跟过来';} // joined: the group's settings win
+  if(!S)return;
+  if(q.again)return hello();
+  if(q.gone){S.make=true;S.known={};keep();return hello();}
+  if(q.n)S.n=q.n;if(q.joined){code=null;note='新设备已加入';}
+  for(const k of q.got||[])if(k in sent)S.known[k]=J(sent[k]);
+  if(q.code)code={text:q.code,end:Date.now()+q.ms};
+  if(q.set)take(q.set);if(q.ok){on=true;S.make=false;}keep();render();
+ };
+ setInterval(()=>{if(code&&Date.now()>code.end){code=null;render();}if(!homeLinked()){if(on){on=false;render();}return;}if(!S||document.hidden||Date.now()<holding)return;if(!on){if(Date.now()-busy>8000){busy=Date.now();hello();}return;}
+  const o=changed();if(!Object.keys(o).length||Date.now()-busy<4000)return;busy=Date.now();sent=o;post({a:'set',set:o});},1000);
+ function start(){const b=crypto.getRandomValues(new Uint8Array(32));S={key:btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''),known:{},n:1,make:true};note='';keep();hello();render();}
+ function join(){const v=box.querySelector('input').value.replace(/\D/g,'');if(v.length!==6){note='配对码是 6 位数字';return render(v);}note='正在配对…';post({a:'join',code:v});render(v);}
+ function render(text=''){
+  const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
+  if(!S){box.innerHTML='<p class="push-msg">币种、排序、K 线周期这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
+  if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
+ }
+ box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=null;on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};
+ render();hello();
 })();
 </script>
 <script>
