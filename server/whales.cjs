@@ -6,9 +6,13 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { pipeline } = require('stream/promises');
 const J = JSON.stringify, URL_ = 'https://api.hyperliquid.xyz/info', MIN = 60000;
 // Hyperliquid allows 1200 points a minute per address. A position costs 2, an account's orders 20.
-const POINTS = 900, ORDERS = 220, MAX = 40000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
+// Stocks and metals are a separate area ("xyz") with its own positions: an account seen there has a second entry, address@xyz,
+// and its coins are called xyz:NVDA. The page uses Binance's names (ALIAS).
+const POINTS = 900, ORDERS = 220, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
 
 // api: { connect, tap(coin, trade), log, dir }
+const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', BZ: 'BRENTOIL', SKHYNIX: 'SKHX', SAMSUNG: 'SMSN' };
+const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {};
   const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, issue: '' };
@@ -30,9 +34,9 @@ module.exports = function createWhales(api) {
     if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } return r.json();
   };
   // An account: v value on the leaderboard, at last answer, due next question, p { coin: [size, entry, liquidation, first seen] }, o [orders], oat
-  function add(u, v = 0) {
+  function add(u, v = 0, later = 0) {
     u = u.toLowerCase(); const a = accounts.get(u); if (a) { if (v) a.v = v; return; }
-    if (accounts.size >= MAX) return; accounts.set(u, { v, at: 0, due: Date.now() + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
+    if (accounts.size >= MAX) return; accounts.set(u, { v, at: 0, due: Date.now() + later + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
   }
   const usd = (c, p) => Math.abs(p[0]) * (mids[c] || p[1]);
   // How far the nearest liquidation of any position worth showing is, as a share of the price.
@@ -42,7 +46,7 @@ module.exports = function createWhales(api) {
   const note = x => { lines.push(J(x)); if (lines.length > 50000) lines = lines.slice(-50000); };
   async function ask(u, a) {
     a.due = Date.now() + 10 * MIN; let d;
-    try { d = await post({ type: 'clearinghouseState', user: u }); } catch (e) { stat.failed++; stat.issue = e.message; a.due = Date.now() + (e.message === 'HTTP 422' ? 24 * 60 : 2) * MIN; return; }
+    try { d = await post({ type: 'clearinghouseState', ...whose(u) }); } catch (e) { stat.failed++; stat.issue = e.message; a.due = Date.now() + (e.message === 'HTTP 422' ? 24 * 60 : 2) * MIN; return; }
     const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, gone = Object.keys(old).filter(c => crossed(c, old[c], prev)); stat.asked++;
     for (const x of d.assetPositions || []) { const q = x.position, z = +q.szi; if (!z) continue; const c = q.coin, row = [z, +q.entryPx, +q.liquidationPx || 0, old[c]?.[3] || now, old[c]?.[4] || 0]; if (Math.abs(z) * (mids[c] || +q.entryPx) >= 1000) p[c] = row; }
     for (const c in p) { const x = p[c], w = old[c]; if (usd(c, x) < BIG || now - x[4] < 10 * MIN) continue; if (!w || Math.abs(x[0] / w[0] - 1) > .02 || Math.abs((x[2] || 1) / (w[2] || 1) - 1) > .003 || !x[4]) { x[4] = now; note([now, u, c, x[0], x[1], x[2]]); } }
@@ -60,15 +64,15 @@ module.exports = function createWhales(api) {
   async function verify(u, c, from, level, lost) {
     if (points < 24) { tell(c, level, 'g', lost); return; } points -= 20;
     try {
-      const l = await post({ type: 'userFillsByTime', user: u, startTime: from }); let n = 0, sum = 0;
-      for (const f of l) if (f.coin === c && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === u) { n++; sum += f.px * f.sz; }
+      const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let n = 0, sum = 0;
+      for (const f of l) if (f.coin === c && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { n++; sum += f.px * f.sz; }
       if (!n) tell(c, level, 'g', lost); else { stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + sum); tell(c, level, 'l', sum); note({ t: Date.now(), u, c, liquidated: Math.round(sum), fills: n }); }
     } catch { stat.failed++; tell(c, level, 'g', lost); }
   }
   const passed = (o, at) => { const r = since(o[0], at); return !!r && (o[5] > 0 ? r[1] >= o[2] : r[0] <= o[2]); };
   async function askOrders(u, a) {
     const old = a.o, was = a.ohit; a.oat = Date.now(); a.ohit = 0; try {
-      const l = await post({ type: 'frontendOpenOrders', user: u }), o = [];
+      const l = await post({ type: 'frontendOpenOrders', ...whose(u) }), o = [];
       // Only orders that close a position: others open one when the price gets there (6 of 34 in a sample). Size 0 is the whole position.
       for (const x of l) if (x.isTrigger && +x.triggerPx > 0) { const held = a.p?.[x.coin]?.[0] || 0, side = x.side === 'B' ? 1 : -1; if (!x.reduceOnly && !(held * side < 0)) continue; const z = Math.min(+x.sz || Infinity, Math.abs(held) || +x.sz); if (z > 0 && z < Infinity) o.push([x.coin, side, +x.triggerPx, z, /^Take/.test(x.orderType) ? 'tp' : 'sl', /above/.test(x.triggerCondition) ? 1 : -1, x.oid]); }
       a.o = o.length ? o.slice(0, 200) : null;
@@ -101,17 +105,17 @@ module.exports = function createWhales(api) {
   async function leaderboard() {
     const r = await fetch('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard', { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw Error('HTTP ' + r.status);
     const re = /"ethAddress":\s*"(0x[0-9a-fA-F]{40})",\s*"accountValue":\s*"([\d.]+)"/g, text = new TextDecoder(); let rest = '', n = 0;
-    for await (const part of r.body) { rest += text.decode(part, { stream: true }); let m, end = 0; re.lastIndex = 0; while ((m = re.exec(rest))) { end = re.lastIndex; if (+m[2] >= 3000) { add(m[1], +m[2]); n++; } } rest = rest.slice(Math.max(end, rest.length - 200)); }
+    for await (const part of r.body) { rest += text.decode(part, { stream: true }); let m, end = 0; re.lastIndex = 0; while ((m = re.exec(rest))) { end = re.lastIndex; if (+m[2] >= 3000) { add(m[1], +m[2]); n++; if (+m[2] >= BIG) add(m[1] + '@xyz', +m[2], (30 + Math.random() * 180) * MIN); } } rest = rest.slice(Math.max(end, rest.length - 200)); }
     if (!n) throw Error('leaderboard unreadable'); return n;
   }
   async function daily() { for (; ;) { let next = 24 * 60 * MIN; try { stat.board = await leaderboard(); } catch (e) { stat.issue = 'leaderboard ' + e.message; log('Hyperliquid leaderboard:', e.message); next = 10 * MIN; } await new Promise(r => setTimeout(r, next)); } }
   let coins = [];
-  async function market() { try { const [m, x] = await post({ type: 'metaAndAssetCtxs' }); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 20; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (!coins.length) { coins = l; feed(); } } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
+  async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (!coins.length) { coins = l; feed(); } } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
   function feed() {
-    connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
+    connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), J({ method: 'subscribe', subscription: { type: 'allMids', dex: 'xyz' } }), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
       handle(q) {
         if (q.channel === 'allMids') { const m = q.data?.mids || {}; for (const c of coins) if (m[c]) move(c, mids[c] = +m[c]); }
-        else if (q.channel === 'trades') for (const t of q.data || []) { api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) if (!accounts.has(u)) add(u); }
+        else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) if (stock) { if (!accounts.has(u + '@xyz')) add(u + '@xyz', BIG); } else if (!accounts.has(u)) add(u); }
       } });
   }
   // --- kept on disk ---
@@ -145,7 +149,7 @@ module.exports = function createWhales(api) {
   return {
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
-    message(ws, q) { if (q.op !== 'whales') return false; const c = String(q.s || '').slice(0, 20); let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s: c, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
-    status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE'].map(c => [c, cover(c)])), ...stat }; },
+    message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
+    status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
