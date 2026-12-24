@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V85 · 全球行情终端</title>
+<title>V86 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1904,13 +1904,13 @@ function flowMessage(q){
   if(c.direct){if(c.srvGood<100)return;SV.trouble=0;flowDirectStop(c);flowSwitch(c);}
   if(c.srvSources!==q.v||c.srvStep!==q.st){c.srvSources=q.v;c.srvStep=q.st;c.bookMarkPrev=null;}
   c.srvBook={rows:q,bestBid:q.bb,bestAsk:q.ba,at:now};c.pollOK=now;
-  const seen=c.tapeSourceLast=Object.create(null);for(const v of q.l||[])seen[v]=now;
+  const seen=c.tapeSourceLast=Object.create(null);for(const v of q.l||[])seen[v]=now;c.srvSourcesUp=q.w;
   if(!document.hidden)paintDerivatives(c);return;
  }
  if(q.k==='t'&&q.x?.length){const l=c.srvLags||(c.srvLags=[]);l.push(now-Math.max(...q.x.map(x=>x[3])));if(l.length>10)l.shift();}
  if(c.direct)return; // the switch back happens on a book frame
  const batch=[];let oldest=Infinity;
- for(const [v,p,z,t,buy] of q.x)if(p>0&&z>0&&t>0){batch.push({p,v:z,t,buy:!!buy,src:FLOW_VENUES[v]||'Binance'});if(t<oldest)oldest=t;}
+ for(const [v,p,z,t,buy] of q.x)if(p>0&&z>0&&t>0){batch.push({p,v:z,t,buy:!!buy,src:FLOW_VENUES[v]||'其他'});if(t<oldest)oldest=t;}
  if(!batch.length)return;
  if(q.k==='t'){
   tapeCount(c,now,batch.length);c.tapeLags.push(Math.min(3000,Math.max(0,now-oldest)));if(c.tapeLags.length>20)c.tapeLags.shift();
@@ -1945,7 +1945,8 @@ function initChartIndicators(c){c.ind=Object.fromEntries(indicatorDefs.map(([id]
 const TAPE_POLL_MS=500,TAPE_KEEP=200;
 function tapeCount(c,now,n,src,t){if(src&&Number.isFinite(t)&&Math.abs(now-t)<=30000){const last=c.tapeSourceLast||(c.tapeSourceLast=Object.create(null));last[src]=now;}const k=Math.floor(now/250);const m=c.tapeRateBuckets||(c.tapeRateBuckets=new Map());m.set(k,(m.get(k)||0)+n);if(m.size>24)for(const key of m.keys())if(key<k-20)m.delete(key);}
 function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tapeRateBuckets||[]){if(key<=k-20){c.tapeRateBuckets.delete(key);continue;}n+=v;}return Math.round(n/5);}
-function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
+function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;if(!c.direct&&c.srvSourcesUp){const [up,all]=c.srvSourcesUp,text='● '+up+'/'+all,full=up===all?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='逐笔成交：'+all+' 家交易所有这个币，'+up+' 家已连接';if(el.title!==tip)el.title=tip;return;}
+ const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
 // Keep exchange order without sorting the whole pending queue on every frame.
 function tapeInsert(c,batch){
  // After a change of source, fills already listed are not listed again.

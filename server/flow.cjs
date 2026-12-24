@@ -1,5 +1,5 @@
 'use strict';
-// Order book and trade tape for the charts being watched. Four venues are merged here with the
+// Order book and trade tape for the charts being watched. The book merges four venues (the tape adds nine, see trades.cjs) with the
 // same rules the page uses on its own (mergedVenueBook / groupBook in index.html), and only the visible rows are sent.
 const REST = process.env.BINANCE_REST || 'https://fapi.binance.com', BWS = process.env.BINANCE_WS || 'wss://fstream.binance.com';
 const ALWAYS = (process.env.FLOW_ALWAYS ?? 'BTCUSDT,ETHUSDT').split(',').filter(Boolean);
@@ -23,13 +23,14 @@ function group(maps, step, bid, top, rows) {
 
 // api: { connect, drop, links, okx, getJSON, log }
 module.exports = function createFlow(api) {
-  const { connect, drop, links, okx, getJSON, log } = api, syms = new Map();
+  const { connect, drop, links, okx, getJSON, log } = api, syms = new Map(), more = require('./trades.cjs')(api), ALL = [...VENUES, ...more.VENUES];
 
   class Sym {
     constructor(sym) {
       this.sym = sym; this.base = sym.replace(/USDT$/, ''); this.id = 'f:' + sym + ':'; this.clients = new Set(); this.usedAt = this.born = Date.now(); this.dead = false;
       this.books = new Map(); this.tape = []; this.out = []; this.lastTrade = {};
       this.n = 0; this.nAt = Date.now(); this.tps = 0; this.lags = []; this.views = new Map(); this.deep = null; this.deepAt = 0; this.timers = [];
+      [this.coin, this.units] = more.unit(this.base); this.moreOpen = new Map(); this.dec = 0;
       this.start(); this.timer = setInterval(() => { try { this.tick(); } catch (e) { log('tick', sym, e.message); } }, TICK);
     }
     link(name, o) { connect(this.id + name, this.id + name, { stale: 45000, ...o }); }
@@ -51,6 +52,7 @@ module.exports = function createFlow(api) {
         this.link('OKX', { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', open: () => this.lost('OKX'), subs: () => [J({ op: 'subscribe', args: [{ channel: 'books', instId: ok }] })], handle: (q, ws) => { if (q.arg?.channel === 'books' && q.arg.instId === ok) for (const a of q.data || []) this.book('OKX', ws, q.action === 'snapshot', a.bids, a.asks, a.seqId, a.prevSeqId, f); } });
         this.link('OKX-trade', { url: 'wss://ws.okx.com:8443/ws/v5/business', ping: () => 'ping', stale: 180000, subs: () => [J({ op: 'subscribe', args: [{ channel: 'trades-all', instId: ok }] })], handle: q => { if (q.arg?.channel === 'trades-all' && q.arg.instId === ok) for (const a of q.data || []) this.trade('OKX', a.tradeId, a.px, a.sz * f, a.ts, a.side === 'buy'); } });
       };
+      const extra = () => { if (!this.dead && !more.open(this.id, this.coin, this.moreOpen, (...a) => this.extra(...a))) this.timers.push(setTimeout(extra, 3000)); }; extra();
       startOKX(); this.timers.push(setInterval(() => this.widen?.(), MIN));
     }
     stop() {
@@ -110,10 +112,27 @@ module.exports = function createFlow(api) {
     }
 
     trade(v, id, p, q, t, buy) {
+      const dec = String(p).replace(/0+$/, '').split('.')[1]?.length || 0; if (v === 'Binance' && dec > this.dec) this.dec = Math.min(12, dec);
       p = +p; q = +q; t = +t; const now = Date.now(); if (!(p > 0 && q > 0) || !(t > now - 30000 && t < now + 10000)) return;
       const seen = this['seen' + v] || (this['seen' + v] = new Set()); id = String(id); if (seen.has(id)) return; seen.add(id); if (seen.size > 8192) seen.delete(seen.values().next().value);
-      this.lastTrade[v] = now; this.n++; if (this.lags.push(now - t) > 200) this.lags.shift();
+      this.lastTrade[v] = now; this.ref = p; this.refAt = now; this.n++; if (this.lags.push(now - t) > 200) this.lags.shift();
       const x = [VENUES.indexOf(v), p, +q.toPrecision(8), t, buy ? 1 : 0]; this.tape.push(x); if (this.tape.length > 400) this.tape.splice(0, 200); if (this.clients.size) this.out.push(x);
+    }
+    // A trade from one of the other nine, in that venue's units. The same letters can mean another coin elsewhere, so the price
+    // must be within 3% of the main four; it is shown with Binance's decimals. Some of these feeds run late: a fill is shown when it arrives instead of holding up the rest.
+    extra(v, units, id, p, q, t, buy) {
+      const now = Date.now(), k = this.units / units; p *= k; q /= k; t = +t; if (!(p > 0 && q > 0) || !(t > now - 5000 && t < now + 5000)) return;
+      if (!(now - this.refAt < 60000) || Math.abs(p / this.ref - 1) > .03) return;
+      const seen = this['seen' + v] || (this['seen' + v] = new Set()); id = String(id); if (seen.has(id)) return; seen.add(id); if (seen.size > 4096) seen.delete(seen.values().next().value);
+      this.lastTrade[v] = now; this.n++; const x = [ALL.indexOf(v), +p.toFixed(this.dec), +q.toPrecision(8), Math.min(now, Math.max(t, now - 200)), buy ? 1 : 0];
+      this.tape.push(x); if (this.tape.length > 400) this.tape.splice(0, 200); if (this.clients.size) this.out.push(x);
+    }
+    // [venues with a working connection, venues that have this coin]
+    sources(now) {
+      const on = k => links.get(k)?.state === '已连接'; let up = 0, all = 0;
+      for (const v of VENUES) if (v !== 'OKX' || this.okxInst) { all++; if (on(this.id + v + '-trade')) up++; }
+      for (const v of more.VENUES) if (this.moreOpen.get(v)) { all++; if (on(this.moreOpen.get(v))) up++; } else if (!this.moreOpen.has(v) && this.lastTrade[v]) { all++; if ([...links.values()].some(r => r.venue === v && r.state === '已连接')) up++; }
+      return [up, all];
     }
     async pullDeep(now) { // OKX streams only 400 levels a side (about 50 USDT of BTC); its full book is read every 4 s
       this.deepAt = now;
@@ -132,7 +151,7 @@ module.exports = function createFlow(api) {
         lo = Math.max(lo, l); hi = Math.min(hi, h);
       }
       const b = group(sets[0], step, true, bb, rows), a = group(sets[1], step, false, ba, rows);
-      return { k: 'b', s: this.sym, bb, ba, b, a, st: step, sb: base, fb: b.filter(r => r[0] >= lo).length, fa: a.filter(r => r[0] <= hi).length, v: v.map(x => x[0]).join('|'), l: VENUES.filter(n => now - (this.lastTrade[n] || 0) <= 30000) };
+      return { k: 'b', s: this.sym, bb, ba, b, a, st: step, sb: base, fb: b.filter(r => r[0] >= lo).length, fa: a.filter(r => r[0] <= hi).length, v: v.map(x => x[0]).join('|'), l: VENUES.filter(n => now - (this.lastTrade[n] || 0) <= 30000), w: this.sources(now) };
     }
     // Hold the first frame until Binance's book is in (at most 3 s), so a chart doesn't open on a partial book.
     ready(now) { return this.books.has('Binance') || now - this.born > 3000; }
@@ -159,7 +178,9 @@ module.exports = function createFlow(api) {
   }
 
   return {
-    start() { for (const s of ALWAYS) open(s); },
+    start() { more.start(); for (const s of ALWAYS) open(s); },
+    // Trades liq.cjs reads anyway; base as baseOf() gives it.
+    tap(v, base, id, p, q, t, buy) { if (!syms.size) return; const [c, k] = more.unit(base); for (const s of syms.values()) if (s.coin === c) s.extra(v, k, id, +p, +q, t, buy); },
     watch(client, sym, rows, off) {
       client.view = [Number.isInteger(rows) && rows >= 1 && rows <= MAX_ROWS ? rows : ROWS, OFFS.includes(off) ? off : null];
       if (sym && client.flowSym === sym && syms.get(sym)?.clients.has(client)) { client.viewNew = true; return; }
@@ -169,7 +190,7 @@ module.exports = function createFlow(api) {
     },
     status() {
       const o = {}, now = Date.now();
-      for (const x of syms.values()) { const l = [...links.values()].filter(r => r.key.startsWith(x.id)), g = [...x.lags].sort((a, b) => a - b); o[x.sym] = { viewers: x.clients.size, up: l.filter(r => r.state === '已连接').length + '/' + l.length, books: [...x.books].filter(([, b]) => now - b.at <= STALE_BOOK).map(([n, b]) => n + ' ' + b.b.size + '/' + b.a.size), binanceReach: x.reach, binanceFarKnown: x.farKnown, tradesPerSec: x.tps, lagMs: g[g.length >> 1] ?? null, lagP95: g[Math.floor(g.length * .95)] ?? null, drops: l.reduce((n, r) => n + (r.drops || 0), 0), issues: [...l.filter(r => r.issue).map(r => r.key.slice(x.id.length) + ': ' + r.issue), ...(x.issue ? [x.issue] : [])] }; }
+      for (const x of syms.values()) { const l = [...links.values()].filter(r => r.key.startsWith(x.id)), g = [...x.lags].sort((a, b) => a - b); o[x.sym] = { viewers: x.clients.size, up: l.filter(r => r.state === '已连接').length + '/' + l.length, books: [...x.books].filter(([, b]) => now - b.at <= STALE_BOOK).map(([n, b]) => n + ' ' + b.b.size + '/' + b.a.size), binanceReach: x.reach, binanceFarKnown: x.farKnown, tradesPerSec: x.tps, sources: x.sources(now).join('/'), more: more.VENUES.filter(n => now - (x.lastTrade[n] || 0) <= 60000).join(' '), lagMs: g[g.length >> 1] ?? null, lagP95: g[Math.floor(g.length * .95)] ?? null, drops: l.reduce((n, r) => n + (r.drops || 0), 0), issues: [...l.filter(r => r.issue).map(r => r.key.slice(x.id.length) + ': ' + r.issue), ...(x.issue ? [x.issue] : [])] }; }
       return o;
     },
   };

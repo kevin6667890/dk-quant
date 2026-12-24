@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 18;
+const VERSION = 19;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -236,7 +236,7 @@ function htx(a) {
   setTimeout(() => { if (htxHeld.get(key) === n) htxHeld.delete(key); }, 3000);
 }
 
-const flow = require('./flow.cjs')({ connect, drop, links, okx, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
+const flow = require('./flow.cjs')({ connect, drop, links, okx, gate, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 
 const hist = require('./hist.cjs')({
   log, version: VERSION, dir: path.join(path.dirname(FILE), 'liq'),
@@ -331,19 +331,20 @@ async function startParadex() {
 // also holds old trades; event() drops anything from before this run or older than ten minutes.
 const krakenFeed = part => ({
   url: 'wss://futures.kraken.com/ws/v1', subs: () => [J({ event: 'subscribe', feed: 'trade', product_ids: part }), J({ event: 'subscribe', feed: 'heartbeat' })],
-  handle(q) { for (const t of q.trades || (q.feed === 'trade' ? [q] : [])) if (/liquidation/i.test(t.type)) { const inverse = t.product_id?.startsWith('PI_'); fill('Kraken', t.product_id, t.side, t.time, t.price, t.qty, inverse ? t.qty : t.qty * t.price, t.uid, { estimated: false }); } },
+  handle(q) { for (const t of q.trades || (q.feed === 'trade' ? [q] : [])) if (t.product_id?.startsWith('PF_')) flow.tap('Kraken', baseOf(t.product_id), t.uid, t.price, t.qty, t.time, t.side === 'buy');
+    for (const t of q.trades || (q.feed === 'trade' ? [q] : [])) if (/liquidation/i.test(t.type)) { const inverse = t.product_id?.startsWith('PI_'); fill('Kraken', t.product_id, t.side, t.time, t.price, t.qty, inverse ? t.qty : t.qty * t.price, t.uid, { estimated: false }); } },
 });
 async function krakenList() { resubscribe('Kraken', ((await getJSON('https://futures.kraken.com/derivatives/api/v3/instruments')).instruments || []).filter(i => i.tradeable && /^P[FI]_/.test(i.symbol)).map(i => i.symbol), 400, krakenFeed); }
 const dydxFeed = part => ({
   url: 'wss://indexer.dydx.trade/v4/ws', deflate: true, pace: 100, subs: () => part.map(id => J({ type: 'subscribe', channel: 'v4_trades', id, batched: true })),
-  handle(q) { if (q.type === 'error') throw Error(q.message); for (const c of [q.contents].flat()) for (const t of c?.trades || []) if (t.type === 'LIQUIDATED') fill('dYdX', q.id, t.side, t.createdAt, t.price, t.size, t.price * t.size, t.id, { estimated: false }); },
+  handle(q) { if (q.type === 'error') throw Error(q.message); for (const c of [q.contents].flat()) for (const t of c?.trades || []) { flow.tap('dYdX', baseOf(q.id), t.id, t.price, t.size, Date.parse(t.createdAt), t.side === 'BUY'); if (t.type === 'LIQUIDATED') fill('dYdX', q.id, t.side, t.createdAt, t.price, t.size, t.price * t.size, t.id, { estimated: false }); } },
 });
 async function dydxList() { resubscribe('dYdX', Object.values((await getJSON('https://indexer.dydx.trade/v4/perpetualMarkets')).markets || {}).filter(m => m.status === 'ACTIVE').sort((a, b) => b.volume24H - a.volume24H).slice(0, 60).map(m => m.ticker), 30, dydxFeed); }
 // Lighter limits messages per minute, so its markets are added one per second and connection, busiest first.
 // readonly: Lighter's documented public-data access. The taker is always the liquidated side.
 const lighterFeed = part => ({
   url: 'wss://mainnet.zklighter.elliot.ai/stream?readonly=true', pace: 1000, ping: () => J({ type: 'ping' }), subs: () => part.map(id => J({ type: 'subscribe', channel: 'trade/' + id })),
-  handle(q, ws) { if (q.type === 'ping') ws.send(J({ type: 'pong' })); for (const t of q.liquidation_trades || []) if (t.type === 'liquidation' && t.market_kind !== 'spot') fill('Lighter', t.market_symbol, t.is_maker_ask ? 'BUY' : 'SELL', t.timestamp, t.price, t.size, t.usd_amount, t.trade_id_str, { estimated: false }); },
+  handle(q, ws) { if (q.type === 'ping') ws.send(J({ type: 'pong' })); for (const l of [q.trades, q.liquidation_trades]) for (const t of l || []) if (t.market_kind !== 'spot') flow.tap('Lighter', String(t.market_symbol), t.trade_id_str, t.price, t.size, t.timestamp, !!t.is_maker_ask); for (const t of q.liquidation_trades || []) if (t.type === 'liquidation' && t.market_kind !== 'spot') fill('Lighter', t.market_symbol, t.is_maker_ask ? 'BUY' : 'SELL', t.timestamp, t.price, t.size, t.usd_amount, t.trade_id_str, { estimated: false }); },
 });
 async function lighterList() { resubscribe('Lighter', ((await getJSON('https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails')).order_book_details || []).filter(m => m.status === 'active').sort((a, b) => b.daily_quote_token_volume - a.daily_quote_token_volume).map(m => String(m.market_id)), 80, lighterFeed); }
 function startDeribit() {
@@ -352,6 +353,7 @@ function startDeribit() {
     handle(q, ws) {
       if (q.params?.type === 'test_request') ws.send(J({ jsonrpc: '2.0', id: 3, method: 'public/test' }));
       if (q.method !== 'subscription') return;
+      for (const t of q.params.data || []) if (t.instrument_name.endsWith('-PERPETUAL')) flow.tap('Deribit', t.instrument_name.split(/[-_]/)[0], t.trade_id, t.price, /_USD[CTE]-/.test(t.instrument_name) ? t.amount : t.amount / t.price, t.timestamp, t.direction === 'buy');
       // liquidation: which side of the trade was liquidated, taker (T), maker (M) or both (MT).
       for (const t of q.params.data || []) for (const who of t.liquidation || '') {
         const side = who === 'T' ? t.direction : t.direction === 'buy' ? 'sell' : 'buy', linear = /_USD[CTE]-/.test(t.instrument_name);
@@ -414,7 +416,7 @@ function stop() { save(); hist.flush(); home.save(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop(); } } catch { } }, 5000);
 
 restore(); day(); board.load(); hist.start(); oi.start();
