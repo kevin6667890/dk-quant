@@ -16,7 +16,7 @@ try:
       if n=='ipad13':
         for m,l in(('us',US),('hk',HK)):
           bad=[(t,s,g) for t,s in l if (g:=pg.evaluate("([m,t])=>session(m,Date.parse(t))",[m,t]))!=s];ok(m+' sessions',not bad,bad)
-        ok('markets',pg.evaluate("['NVDAUSDT','ZHIPUUSDT','XAUUSDT','BTCUSDT','AAPLUSDT','SAMSUNGUSDT'].map(sesMarket).join()")=='us,hk,,,us,')
+        ok('markets',pg.evaluate("['NVDAUSDT','ZHIPUUSDT','XAUUSDT','BTCUSDT','AAPLUSDT','SAMSUNGUSDT','ANTUSDT','OPENAIUSDT'].map(sesMarket).join()")=='us,hk,,,us,,us,');ok('renamed contract followed',pg.evaluate("(()=>{const k=config.symbols.xrp;config.symbols.xrp='ANTHROPICUSDT';applySavedSymbols();const r=map.xrp.binance+' '+map.xrp.name;config.symbols.xrp=k||'XRPUSDT';applySavedSymbols();return r})()")=='ANTUSDT Anthropic · PERP')
       ok(n+' home marks',True,pg.evaluate("[...document.querySelectorAll('.tile .ses')].map(e=>e.closest('.tile').dataset.id+':'+e.dataset.s).join(' ')"));cut=pg.evaluate("[...document.querySelectorAll('.tile .name')].filter(e=>e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='visible').map(e=>e.textContent)");ok(n+' names not cut',not cut,cut);pg.screenshot(path=W+f'/v91_{n}.png')
       if n=='phone':print(n,'errors',er);cx.close();continue
       pg.evaluate("openTileChart('btc')");pg.wait_for_timeout(5000);d=pg.evaluate("(()=>{const d=MARKS.data.get('BTC');return [d.liq.length,d.stops.length,d.done]})()");print(d);pg.screenshot(path=W+f'/v91_{n}_btc.png')
