@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V92 · 全球行情终端</title>
+<title>V93 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1623,7 +1623,7 @@ function applyTick29(c,b){
  b.h=Math.max(b.h,t.p);b.l=Math.min(b.l,t.p);b.c=t.p;b.event=t.t;b.fillId=t.fillId;
 }
 function liveTrade(id,p,t,fillId=null){
- for(const c of livePanels){if(c.id!==id||!t||t<c.latest?.t)continue;c.latest={p,t,fillId};applyTick29(c,c.bars.at(-1));queueLiveData(c)}
+ for(const c of livePanels){if(c.id!==id||!t||t<c.latest?.t)continue;c.latest={p,t,fillId};applyTick29(c,c.bars.at(-1));markTick(c,p);queueLiveData(c)}
 }
 function mergeLive(c,b){
  const arr=c.bars,idx=arr.findIndex(x=>x.t===b.t),prev=arr.at(-1)?.t;
@@ -2180,9 +2180,12 @@ function markInit(c){
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
-function markAsk(){if(!MARKS.on.liq||phoneMQ.matches||document.hidden||!homeLinked())return;const now=Date.now();for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at?14500:3000))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s}));}catch{}}}
+function markAsk(){if(!MARKS.on.liq||phoneMQ.matches||document.hidden||!homeLinked())return;const now=Date.now();for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',s}));}catch{}}}
 setInterval(markAsk,1000);
-function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);MARKS.data.set(q.s,{at:Date.now(),ask:old?.ask||Date.now(),none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig});for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig)queueLive(c);}}
+// Every trade: a level that the price reaches is redrawn as passed at once, and the server is asked every 2.5 s for what became of it.
+function markTick(c,p){const d=MARKS.on.liq?MARKS.data.get(markCoin(c)):null;if(!d||d.none||!d.px)return;const was=[d.lo,d.hi];if(p<d.lo)d.lo=p;else if(p>d.hi)d.hi=p;else return;const hit=([i])=>{const v=Math.exp(i/2000);return v>was[1]&&v<=d.hi||v<was[0]&&v>=d.lo;};if(d.liq.some(hit)||d.stops.some(hit)){d.fast=Date.now()+20000;queueLive(c);}}
+const markPassed=(d,p)=>p>d.px?d.hi>=p:d.lo<=p;
+function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);const px=livePanels.find(c=>markCoin(c)===q.s)?.latest?.p||q.px;MARKS.data.set(q.s,{at:Date.now(),ask:old?.ask||Date.now(),fast:old?.fast||0,px,lo:px,hi:px,none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig});for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig||old.fast>Date.now())queueLive(c);}}
 // A swing is a high (low) above (below) its three neighbours on both sides, so it is known three candles later and never moves.
 function markCalc(c){
  const B=c.bars,n=B.length-1,z=B[n],key=[c.gen,n,z?.t,z?.h,z?.l].join('|');if(c.mkKey===key)return c.mkVal;c.mkKey=key;const W=3,sw=[],ev=[],fvg=[],eq=[],ob=[];if(n<20)return c.mkVal={sw,ev,fvg,eq,ob};
@@ -2204,15 +2207,16 @@ function markUnder(c,g,k){
  if(S&&on.ob)for(const o of S.ob)area(X(o.i),y(o.hi),y(o.lo),o.s>0?'rgba(240,72,90,.15)':'rgba(31,178,111,.15)',o.s>0?'rgba(240,72,90,.4)':'rgba(31,178,111,.4)');
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3))area(X(f.i),y(f.hi),y(f.lo),'rgba(120,160,255,.15)','rgba(140,175,255,.38)');
  if(on.liq){
-  const got=MARKS.data.get(markCoin(c)),D=got?.liq&&Date.now()-got.at<120000?got:{liq:[],stops:[],done:[]};
-  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0});return q;};
-  for(const [i,l,s,w=0] of D.liq){const p=Math.exp(i/2000),now=(l&&p>=price?l:0)+(s&&p<=price?s:0),gone=now+w,q=row(i),v=l+s-now;q.v+=v;q.gone+=gone;q.at+=v*p;}for(const [i,a,b=0] of D.stops){const q=row(i);q.sl+=a;q.tp+=b;q.st+=(a+b)*Math.exp(i/2000);}
+  const got=MARKS.data.get(markCoin(c)),D=got?.liq&&Date.now()-got.at<120000?got:{liq:[],stops:[],done:[],px:0,lo:0,hi:0};
+  const px=price*.0005/(hi-lo)*(bottom-top),m=[1,2,5,10,20,40].find(v=>v*px>=9)||80,rows=new Map(),row=i=>{const r=Math.round(i/m);let q=rows.get(r);if(!q)rows.set(r,q={v:0,gone:0,sl:0,tp:0,at:0,st:0,sw:0,swt:0});return q;};
+  for(const [i,l,s,w=0] of D.liq){const p=Math.exp(i/2000),now=(l&&p>=price?l:0)+(s&&p<=price?s:0)||(markPassed(D,p)?l+s:0),gone=now+w,q=row(i),v=l+s-now;q.v+=v;q.gone+=gone;q.at+=v*p;}for(const [i,a,b=0,w=0] of D.stops){const q=row(i),p=Math.exp(i/2000),hit=markPassed(D,p);if(hit)q.sw+=a+b;else{q.sl+=a;q.tp+=b;q.st+=(a+b)*p;}q.sw+=w;q.swt+=(w+(hit?a+b:0))*p;}
   // A row is drawn at its middle and named by the average price of what is in it.
   const seen=[...rows].map(([r,q])=>({...q,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>q.v)),wide=pw*.26,wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.dual?4:6),bigS=top5(q=>q.s,500,k.dual?3:5);
   // Passed: a faint bar with a dashed edge, whatever its size.
   const ghost=(yy,v)=>{const w=wd(v);g.fillStyle='rgba(255,190,60,.07)';g.fillRect(pw-w,yy-bh/2,w,bh);g.strokeStyle='rgba(255,190,60,.38)';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-w,yy-bh/2+.5,w+2,bh-1);g.setLineDash([]);};
   for(const q of seen){const yy=y(q.p);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);if(big.includes(q))k.amounts.push([q.v,pw-w-5,yy,'',q.at/q.v]);}if(q.gone>=1)ghost(yy,q.gone); // just passed, being asked again
    if(q.s>=200){const w=wd(q.s)*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);if(bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.v>=10?wd(q.v):0)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s]);}}
+  for(const q of seen)if(q.sw>=10){const w=wd(q.sw)*.6,yy=y(q.p);g.strokeStyle='rgba(95,212,255,.6)';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'已穿过',q.swt/q.sw,'#6fb3c9']);}
   // What was reached in the last ten minutes. Everything leaves a mark; the larger ones also say what became of them. Large
   // liquidations of the exchanges (bigLiq) are added at the price they happened.
   const past=new Map(),add=(i,kind,v,venue)=>{const id=Math.round(i/m)+kind,q=past.get(id)||{i:0,v:0,kind,by:new Set()};q.v+=v;q.i+=i*v;if(venue)q.by.add(venue);past.set(id,q);};
