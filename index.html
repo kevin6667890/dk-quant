@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V86 · 全球行情终端</title>
+<title>V87 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -372,7 +372,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}.lc-side h4 [data-tapesources]{margin-left:auto;flex:none;font-size:clamp(10px,3.9cqw,12px);font-weight:500;white-space:nowrap;color:#a6a6a6}.lc-side h4 [data-tapesources][data-full="1"]{color:var(--down)}
 .lc-side .lc-taperow{height:1.55em;overflow:hidden}
 /* V79: even gaps; the amount column at least fits 123.4K, larger type at the same row height */
-.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,6.5cqw,25px);height:calc(1.55*clamp(15px,5.3cqw,19px));line-height:calc(1.55*clamp(15px,5.3cqw,19px));grid-template-columns:4.2em minmax(0,1fr) max(3.75em,min(50% - 3.15em,100% - 10.4em));gap:0}
+.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,6.2cqw,19px);height:1.37em;line-height:1.37;grid-template-columns:4.2em minmax(0,1fr) max(3.75em,min(50% - 3.15em,100% - 10.4em));gap:0}
 .lc-side .lc-taperow .lc-tapetime{font-size:.94em;color:#a9a9a9;text-align:left}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
 
@@ -569,13 +569,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-chartpair .lc-main .lc-quotehead .lc-snd{box-sizing:border-box;height:32px;min-height:0;padding-top:0;padding-bottom:0;margin-top:0;margin-bottom:0}
 .lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval,.lc-mode,.lc-close,.lc-snd){height:28px}
 .lc-chartpair.dual .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval){padding-left:6px;padding-right:19px}
-.lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;margin:0 0 6px}
+/* V87: from about 24% of a 13-inch screen up, no height here follows the width, so dragging the width leaves the tape where it is */
+.lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;max-height:56px;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
 .lc-daypct[data-dir=up]{color:var(--up)}.lc-daypct[data-dir=down]{color:var(--down)}
 /* V81: the book's type keeps pace with the tape below it when the panel is wide; phones set their own sizes */
-.lc-bookscroll{--book-row-h:clamp(34px,12.8cqw,51px);--bk:5.9cqw;--bk-max:24px;--bk-cash:4cqw;--bk-cash-max:16px}
-.lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,17px);font-weight:600;line-height:1.2;margin-bottom:4px}
+.lc-bookscroll{--book-row-h:clamp(34px,12.8cqw,41px);--bk:5.9cqw;--bk-max:18.9px;--bk-cash:4cqw;--bk-cash-max:12.8px}
+.lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,13.5px);font-weight:600;line-height:1.2;margin-bottom:4px}
 .lc-bookratio span:first-child{color:var(--up)}.lc-bookratio span:last-child{color:var(--down)}
 .lc-bookratio{align-items:center}.lc-bookpanel{position:relative}
 .lc-bookpanel .lc-bookscroll{margin-top:-2px;padding-top:2px}
@@ -588,7 +589,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .lc-bookhalf{min-width:0;--book-side:var(--up)}
 .lc-bookhalf:last-child{--book-side:var(--down)}
-.lc-bookhead{display:flex;align-items:center;justify-content:space-between;gap:2px;color:var(--book-side);font-size:clamp(11px,4.1cqw,14px);line-height:1.3;white-space:nowrap;padding:0 1px 4px;font-weight:600}
+.lc-bookhead{display:flex;align-items:center;justify-content:space-between;gap:2px;color:var(--book-side);font-size:clamp(11px,4.1cqw,13.1px);line-height:1.3;white-space:nowrap;padding:0 1px 4px;font-weight:600}
 .lc-bookhead small{font-size:clamp(9px,3.4cqw,12px);font-weight:400;color:#9a9a9a}
 .lc-bookpanel [data-bids],.lc-bookpanel [data-asks]{position:relative;display:grid;grid-template-rows:none;grid-auto-rows:var(--book-row-h);height:calc(var(--book-rows,7) * var(--book-row-h));margin:0;padding:0;border:0;color:var(--book-side);font-size:clamp(12px,4.8cqw,18px)}
 .lc-bookpanel .lc-bookrow{height:var(--book-row-h);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto;align-content:center;row-gap:1px;column-gap:3px;padding:1px;line-height:1.1;overflow:hidden;color:var(--book-side)}
@@ -759,7 +760,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-main .lc-quotehead .lc-summary,.lc-chartpair.dual .lc-summary{order:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0}
  .lc-chartpair .lc-main .lc-quotehead .lc-symbol{height:28px!important;min-height:28px!important;width:auto;padding:0 18px 0 0!important;border:0!important;background-color:transparent!important;font:750 18px system-ui;font-size:18px!important;background-position:right 5px center,right 0 center}
  .ph-range{font-size:12px;line-height:1.3;color:#9a9a9a;white-space:nowrap}
- .lc-quotehead .lc-bookquote{order:3;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin:0}
+ .lc-quotehead .lc-bookquote{max-height:none;order:3;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin:0}
  .lc-quotehead .lc-bookquote .lc-price{height:auto;font-size:28px;font-weight:750;line-height:1;letter-spacing:-.5px;white-space:nowrap}
  .lc-quotehead .lc-daypct{font-size:15px}
  .ph-tf{position:relative;flex:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;height:42px;padding:1px 8px 3px;border-bottom:1px solid #1c1c1c}
