@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), readline = require('readline');
 const DAYS = 7, TOP = 8, COINS = 12;
 // 1000PEPE, SHIB1000 and the like are the same coin as PEPE, SHIB.
-const coin = b => b.replace(/^(10{3,6}|1M)(?=[A-Z])/, '').replace(/(?<=[A-Z])1000$/, '');
+const coin = b => b === 'ANTHROPIC' ? 'ANT' : b.replace(/^(10{3,6}|1M)(?=[A-Z])/, '').replace(/(?<=[A-Z])1000$/, '');
 
 // api: { dir, log, dayOf(t) -> { start, end } }
 module.exports = function createBoard(api) {
