@@ -1,5 +1,5 @@
 'use strict';
-// The kept liquidations as spreadsheets: one CSV per Toronto day in a ZIP. GET /download?d=0 (today), 1 (yesterday), 7 (last seven
+// The kept liquidations as spreadsheets: one CSV per Toronto day in a ZIP. GET /status?d=0 (today), 1 (yesterday), 7 (last seven
 // days), m (this month), l (last month). One at a time, at most 20 an hour; a day is built in memory, so its size is known.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), readline = require('readline');
 const HEAD = '\ufeff时间（多伦多）,交易所,合约,币种,爆的是,价格,数量,金额（美元）,备注\r\n';
