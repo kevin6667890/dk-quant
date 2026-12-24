@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V77 · 全球行情终端</title>
+<title>V78 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2931,14 +2931,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const last=read('dk_auto_update');if(opening!==true||last?.v===v&&Date.now()-last.t<600000)return;
   write('dk_auto_update',{v,t:Date.now()});btn.classList.add('spin');go(v);}
  check(true);setInterval(check,300000);
- // iPadOS has ended long-running pages after 90 minutes or more. Reload first, at a quiet moment, only if the site answers.
- // V69: with a chart open they end after 110 minutes or so (Dec 23), on the home page not so far: charts get 75 minutes.
- const REFRESH_MS=180*60000,CHART_MS=75*60000;let chartFor=0,chartAt=Date.now();setInterval(()=>{const now=Date.now();if(livePanels.length&&!document.hidden)chartFor+=Math.min(30000,now-chartAt);chartAt=now;},10000);
- let touched=Date.now();for(const t of ['pointerdown','pointermove','keydown'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
- const isIPad=navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);
- async function periodic(){const now=Date.now();if(!isIPad||window.dkTest||now-start<REFRESH_MS&&chartFor<CHART_MS||document.hidden||now-touched<20000||btn.classList.contains('spin')||now-touched<600000&&($('settings').classList.contains('visible')||!$('pnl-modal').hidden))return;
-  const v=await latest();if(!v||document.hidden||Date.now()-touched<20000)return;btn.classList.add('spin');go(v,true);}
- setInterval(periodic,15000);
+ // V78: the page no longer reloads itself after hours of use. That was there for the iPadOS white screen, whose cause (the order book's animations) went in V77.
  const rl=read('dk_reload');
  if(rl&&Date.now()-rl.t<120000){safeStorage.set('dk_reload','null');
   const msg=rl.to&&verNum(rl.to)>verNum(CUR)?'当前 '+CUR+'，服务器上已有 '+rl.to+'，缓存未更新，稍后再刷一次':rl.from!==CUR?'已更新 '+rl.from+' → '+CUR:'已是最新 '+CUR;
