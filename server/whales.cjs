@@ -19,7 +19,7 @@ module.exports = function createWhales(api) {
   function move(c, m) { const s = Math.floor(Date.now() / SLOT); let l = track.get(c); if (!l) track.set(c, l = []); const e = l.at(-1); if (e?.[0] === s) { if (m < e[1]) e[1] = m; if (m > e[2]) e[2] = m; } else { l.push([s, m, m]); if (l.length > 500) l.splice(0, 20); } }
   // Lowest and highest price since a moment (from the first full slot after it, and the price now).
   function since(c, at) {
-    const m = mids[c]; if (!m) return null; const now = Math.floor(Date.now() / 2000); let e = ends.get(c);
+    const m = mids[c]; if (!m) return null; const now = Math.floor(Date.now() / 900); let e = ends.get(c);
     if (e?.now !== now) { const l = track.get(c) || [], n = l.length, lo = Array(n), hi = Array(n); let a = Infinity, b = 0; for (let k = n - 1; k >= 0; k--) { a = Math.min(a, l[k][1]); b = Math.max(b, l[k][2]); lo[k] = a; hi[k] = b; } ends.set(c, e = { now, s: l.map(x => x[0]), lo, hi }); }
     const s = Math.floor(at / SLOT) + 1; let a = 0, b = e.s.length; while (a < b) { const k = (a + b) >> 1; if (e.s[k] < s) a = k + 1; else b = k; } return a < e.s.length ? [Math.min(m, e.lo[a]), Math.max(m, e.hi[a])] : [m, m];
   }
@@ -95,7 +95,7 @@ module.exports = function createWhales(api) {
   }
   function reached() { // positions whose liquidation price has been passed are asked at once
     const now = Date.now(); for (const [, a] of accounts) { if (a.o && !a.ohit && now - a.oat > (a.o.some(x => passed(x, a.oat)) ? a.odull || 0 : Infinity)) { a.ohit = new Set(a.o.filter(x => passed(x, a.oat)).map(x => x[6])); a.odull = Math.min(10 * MIN, (now - a.oat < 2 * MIN ? a.odull || 0 : 0) * 2 + 15000); }
-      if (!a.p || a.hit || now - a.at < 5000 || now < (a.quiet || 0)) continue; let v = 0; for (const c in a.p) if (crossed(c, a.p[c], a.at)) v = Math.max(v, usd(c, a.p[c])); if (v) { a.hit = v; a.due = Math.min(a.due, now); turnAt = 0; } }
+      if (!a.p || a.hit || now - a.at < 3000 || now < (a.quiet || 0)) continue; let v = 0; for (const c in a.p) if (crossed(c, a.p[c], a.at)) v = Math.max(v, usd(c, a.p[c])); if (v) { a.hit = v; a.due = Math.min(a.due, now); turnAt = 0; } }
   }
   // The leaderboard is a 30 MB file, so it is read in pieces and never held as a whole.
   async function leaderboard() {
@@ -111,7 +111,7 @@ module.exports = function createWhales(api) {
     connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
       handle(q) {
         if (q.channel === 'allMids') { const m = q.data?.mids || {}; for (const c of coins) if (m[c]) move(c, mids[c] = +m[c]); }
-        else if (q.channel === 'trades') for (const t of q.data || []) { api.tap(t); if (t.px * t.sz >= 500) for (const u of t.users || []) if (!accounts.has(u)) add(u); }
+        else if (q.channel === 'trades') for (const t of q.data || []) { api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) if (!accounts.has(u)) add(u); }
       } });
   }
   // --- kept on disk ---
@@ -129,13 +129,13 @@ module.exports = function createWhales(api) {
   async function pack() { try { const now = path.basename(dayFile()); for (const f of await fs.promises.readdir(dir)) if (/^\d{4}-\d\d-\d\d\.jsonl$/.test(f) && f < now) { const a = path.join(dir, f); await pipeline(fs.createReadStream(a), zlib.createGzip(), fs.createWriteStream(a + '.gz.new')); await fs.promises.rename(a + '.gz.new', a + '.gz'); await fs.promises.unlink(a); } } catch (e) { stat.issue = 'pack ' + e.message; } }
   // --- answers ---
   function cover(c) { let l = 0, s = 0, n = 0; for (const [, a] of accounts) { const p = a.p?.[c]; if (!p) continue; n++; if (p[0] > 0) l += p[0]; else s -= p[0]; } const o = oi[c]; return { n, long: o ? +(100 * l / o).toFixed(1) : null, short: o ? +(100 * s / o).toFixed(1) : null }; }
-  // [step, long, short, passed and not answered yet] and [step, stops, take profits]: thousands of dollars per step of 0.05% of price, price = exp(step / 2000). The steps
+  // [step, long, short, passed and not answered yet] and [step, stops, take profits, passed]: thousands of dollars per step of 0.05% of price, price = exp(step / 2000). The steps
   // are fixed, so a level stays where it is when the price moves. Within 25% of the price; no addresses leave the server.
   function levels(c) {
     const px = mids[c]; if (!px) return null; const at = Math.log(px) * 2000, liq = new Map(), st = new Map(), put = (m, price, i, v) => { const k = Math.round(Math.log(price) * 2000); if (Math.abs(k - at) > 500) return; let r = m.get(k); if (!r) m.set(k, r = [0, 0, 0]); r[i] += v / 1000; };
     for (const [, a] of accounts) {
       const p = a.p?.[c]; if (p && p[2] > 0) put(liq, p[2], crossed(c, p, a.at) ? 2 : p[0] > 0 ? 0 : 1, Math.abs(p[0]) * p[2]);
-      for (const o of a.o || []) if (o[0] === c) put(st, o[2], o[4] === 'sl' ? 0 : 1, o[2] * o[3]);
+      for (const o of a.o || []) if (o[0] === c) put(st, o[2], passed(o, a.oat) ? 2 : o[4] === 'sl' ? 0 : 1, o[2] * o[3]);
     }
     const out = m => [...m].filter(([, r]) => r[0] + r[1] + r[2] >= 1).sort((x, y) => x[0] - y[0]).map(([k, r]) => [k, ...r.map(Math.round)]);
     return { px, cover: cover(c), liq: out(liq), stops: out(st), done: lately(c) };
@@ -143,9 +143,9 @@ module.exports = function createWhales(api) {
   function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; } else m.set(k + kind, [t, k, kind, v]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000))]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
   const cache = new Map();
   return {
-    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 2000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
+    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
-    message(ws, q) { if (q.op !== 'whales') return false; const c = String(q.s || '').slice(0, 20); let r = cache.get(c); if (!r || Date.now() - r.t > 3000) { r = { t: Date.now(), text: J({ k: 'whales', s: c, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
+    message(ws, q) { if (q.op !== 'whales') return false; const c = String(q.s || '').slice(0, 20); let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s: c, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
     status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
