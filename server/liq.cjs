@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 19;
+const VERSION = 20;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -276,36 +276,7 @@ function startSimple() {
   });
 }
 
-// Hyperliquid through Ironflow's public stream (about 60 s late without a key).
-let ironId = '', ironRefused = 0; // refused for too many requests: wait 10, 20, 40, then 60 minutes
-async function startIron(attempt = 0) {
-  const rec = { key: 'Hyperliquid', venue: 'Hyperliquid', state: '连接中', last: Date.now(), drops: links.get('Hyperliquid')?.drops || 0, issue: links.get('Hyperliquid')?.issue }; links.set('Hyperliquid', rec);
-  const ctrl = new AbortController(), opened = Date.now(); let wait = 0;
-  const watch = setInterval(() => { if (Date.now() - rec.last > 120000) ctrl.abort(); }, 15000);
-  try {
-    const u = new URL('https://api.ironflow.sh/v1/liquidations/stream'); if (ironId) u.searchParams.set('last_event_id', ironId);
-    const res = await fetch(u, { headers: { Accept: 'text/event-stream' }, signal: ctrl.signal });
-    if (!res.ok) { if ([401, 402, 403, 429].includes(res.status)) wait = Math.max(Math.min(86400, +res.headers.get('retry-after') || 0) * 1000, Math.min(3600000, 600000 * 2 ** Math.min(3, ironRefused++))); throw Error('HTTP ' + res.status); }
-    ironRefused = 0; rec.state = '已连接'; const dec = new TextDecoder(); let buf = '', ev = '', id = '', data = [];
-    for await (const chunk of res.body) {
-      rec.last = Date.now(); buf += dec.decode(chunk, { stream: true }); if (buf.length > 1e6) throw Error('frame too large');
-      let i; while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
-        if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('id:')) id = line.slice(3).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
-        else if (!line) {
-          if (ev === 'liquidation' && data.length) try {
-            const a = JSON.parse(data.join('\n')), p = +a.price, z = Math.abs(+a.size);
-            if (a.market && a.market_type !== 'spot' && p > 0 && z > 0) fill('Hyperliquid', a.market, a.side, a.timestamp, p, z, p * z, id || [a.hash, a.address, a.sequence, a.market, a.timestamp, a.side, p, z].join('|'), { base: a.base_market || undefined, delayed: true });
-          } catch { }
-          if (id) ironId = id; ev = ''; id = ''; data = [];
-        }
-      }
-    }
-  } catch (e) { rec.issue = String(e.message).slice(0, 160); }
-  clearInterval(watch); ctrl.abort(); rec.state = '重连中'; rec.drops++;
-  const next = Date.now() - opened > 60000 ? 0 : attempt + 1;
-  setTimeout(() => startIron(next), wait || Math.min(60000, 3000 * 2 ** Math.min(attempt, 5)));
-}
+// Hyperliquid's own API marks no liquidations. Ironflow's stream was used until V19; without paying it allows 300 minutes a month.
 
 // Paradex has no liquidation channel: read recent trades of the main markets in turn.
 async function startParadex() {
@@ -421,7 +392,7 @@ setInterval(() => { try { if (stamp() !== code) { log('new version, restarting')
 
 restore(); day(); board.load(); hist.start(); oi.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
-startSimple(); startOKX(); startOkxFill(); startDeribit(); startIron(); startParadex();
+startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
 keepList('Gate', gateSpecs); startGate();
