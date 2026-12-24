@@ -1,0 +1,10 @@
+// The ZIP of the kept liquidations: made from invented files, opened by Python's zipfile.
+const fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), http = require('http'), { execFileSync } = require('child_process'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-')), H = 3600000;
+const day = d => { const start = Date.parse(d + 'T05:00:00Z'); return { day: d, start, end: start + 24 * H }; }, row = (t, n) => JSON.stringify([t, 'Binance', 'BTCUSDT', 'BTC', n % 2 ? 'SELL' : 'BUY', 49000 + n, .01, 490.12, n % 7 ? 0 : 4]);
+const a = Date.parse('2026-12-22T00:00:00Z'), files = {}; for (let k = 0; k < 72 * 60; k++) { const t = a + k * 60000 * 1, f = new Date(t).toISOString().slice(0, 10); (files[f] ||= []).push(row(t, k)); }
+for (const [f, l] of Object.entries(files)) f === '2026-12-24' ? fs.writeFileSync(path.join(dir, f + '.jsonl'), '{"t":1,"start":27}\n' + l.join('\n') + '\n') : fs.writeFileSync(path.join(dir, f + '.jsonl.gz'), zlib.gzipSync(l.join('\n') + '\n'));
+const d = require('../server/download.cjs')({ dir, log: console.log, days: k => k === '7' ? ['2026-12-20', '2026-12-22', '2026-12-23', '2026-12-24'].map(day) : [day('2026-12-23')] });
+const s = http.createServer((q, r) => d.send(q.url, r)).listen(0, async () => {
+  const get = u => fetch(`http://127.0.0.1:${s.address().port}/download?d=${u}`); const [x, busy] = await Promise.all([get(7), new Promise(r => setTimeout(r, 1)).then(() => get(1))]); fs.writeFileSync(dir + '/x.zip', Buffer.from(await x.arrayBuffer())); console.log(x.headers.get('content-disposition'), 'second at the same time', busy.status, 'bad', (await get('x')).status);
+  console.log(execFileSync('python3', ['-c', `import zipfile;z=zipfile.ZipFile(${JSON.stringify(dir + '/x.zip')});print('test',z.testzip());[print(i.filename,i.file_size,len(z.read(i).decode('utf-8-sig').splitlines())-1) for i in z.infolist()];l=z.read(z.infolist()[1]).decode('utf-8-sig').splitlines();print(l[0]);print(l[1]);print(l[-1])`]).toString()); process.exit();
+});

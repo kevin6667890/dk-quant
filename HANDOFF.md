@@ -8,7 +8,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页就是一个 `index.html`
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 26 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 27 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -45,6 +45,7 @@
 | `hist.cjs` | 爆仓逐笔永久保存，一天一个文件，次日压缩 |
 | `oi.cjs` | OI 永久保存，每 5 分钟一次，每个币一个 csv（币安只留 30 天） |
 | `board.cjs` | 爆仓榜统计：按天、币种、交易所（启动时从 `liq/` 重算） |
+| `download.cjs` | 爆仓记录打包下载（`/download?d=0,1,7,m,l`） |
 | `sync.cjs` | 多台设备共用一套设置（配对码） |
 | `whales.cjs` | Hyperliquid 大户仓位、爆仓价、止损单（K 线上的“爆仓”按钮） |
 | `trades.cjs` | 逐笔另外 9 家的成交（订单簿只用 4 家） |
