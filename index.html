@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V81 · 全球行情终端</title>
+<title>V82 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -372,8 +372,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side h4 [data-taperate]{margin:0;min-width:0;font-size:clamp(11px,4.7cqw,13px);overflow:hidden;text-overflow:ellipsis}.lc-side h4 [data-tapesources]{margin-left:auto;flex:none;font-size:clamp(10px,3.9cqw,12px);font-weight:500;white-space:nowrap;color:#a6a6a6}.lc-side h4 [data-tapesources][data-full="1"]{color:var(--down)}
 .lc-side .lc-taperow{height:1.55em;overflow:hidden}
 /* V79: even gaps; the amount column at least fits 123.4K, larger type at the same row height */
-.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,5.55cqw,23px);height:calc(1.55*clamp(15px,5.1cqw,18px));line-height:calc(1.55*clamp(15px,5.1cqw,18px));grid-template-columns:2.7em 4.2em minmax(0,1fr) max(3.75em,min(50% - 4.5em,100% - 13.1em));gap:0}
-.lc-side .lc-taperow .lc-tapesrc{font-size:.72em;font-weight:600;color:#90949b;align-self:center;text-align:left;overflow:hidden}
+.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(15px,6.5cqw,25px);height:calc(1.55*clamp(15px,5.3cqw,19px));line-height:calc(1.55*clamp(15px,5.3cqw,19px));grid-template-columns:4.2em minmax(0,1fr) max(3.75em,min(50% - 3.15em,100% - 10.4em));gap:0}
 .lc-side .lc-taperow .lc-tapetime{font-size:.94em;color:#a9a9a9;text-align:left}
 @container(max-width:265px){.lc-side h4{font-size:14px}}
 
@@ -544,7 +543,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-chartpair.dual .lc-version{font-size:10px}
 .lc-chartpair.dual .lc-interval{font-size:11px;padding:2px 3px}
 .lc-chartpair.dual .lc-canvas{min-height:0}
-@container(max-width:285px){.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(12px,5.4cqw,15.5px);height:calc(1.55*clamp(11px,4.9cqw,14px));line-height:calc(1.55*clamp(11px,4.9cqw,14px));grid-template-columns:2.6em 4.15em minmax(0,1fr) max(3.65em,50% - 4.7em)}}
+@container(max-width:285px){.lc-side .lc-taperow:not(.lc-tapegap){font-size:clamp(12px,6.4cqw,18px);height:calc(1.55*clamp(11px,5.1cqw,15px));line-height:calc(1.55*clamp(11px,5.1cqw,15px));grid-template-columns:4.15em minmax(0,1fr) max(3.65em,min(50% - 3.15em,100% - 10.3em))}}
 @media(max-width:760px){.lc-chartpair{flex:none;height:480px;width:100%;min-height:310px}.lc-chartpair>.lc-main{flex:1 1 0!important;height:100%;min-width:0}.lc-chartpair.dual>.lc-main{padding:2px}.lc-work.is-dual .lc-width{display:none}}
 
 .lc-main .lc-quotehead .lc-controls{grid-row:1;grid-column:2}
@@ -558,7 +557,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
 .lc-daypct[data-dir=up]{color:var(--up)}.lc-daypct[data-dir=down]{color:var(--down)}
 /* V81: the book's type keeps pace with the tape below it when the panel is wide; phones set their own sizes */
-.lc-bookscroll{--book-row-h:clamp(34px,12.2cqw,50px);--bk:5.4cqw;--bk-max:23px;--bk-cash:3.9cqw;--bk-cash-max:16px}
+.lc-bookscroll{--book-row-h:clamp(34px,12.8cqw,51px);--bk:5.9cqw;--bk-max:24px;--bk-cash:4cqw;--bk-cash-max:16px}
 .lc-bookratio{display:flex;justify-content:space-between;gap:4px;white-space:nowrap;font-size:clamp(11px,4.2cqw,17px);font-weight:600;line-height:1.2;margin-bottom:4px}
 .lc-bookratio span:first-child{color:var(--up)}.lc-bookratio span:last-child{color:var(--down)}
 .lc-bookratio{align-items:center}.lc-bookpanel{position:relative}
@@ -760,7 +759,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-bookpanel .lc-bookscroll{--bk:4.8cqw;--bk-max:18px;--bk-cash:3.6cqw;--bk-cash-max:13px;--book-row-h:calc((min(326px,42dvh) + max(0px,var(--sab) - 14px) - 62px)/var(--book-rows,7))}
  .lc-bookgrip{display:none}
  .lc-bookratio{font-size:15px}.lc-bookhead{font-size:13px}
- .lc-side .lc-taperow:not(.lc-tapegap){font-size:16px;height:1.55em;line-height:1.55;grid-template-columns:1.95em 4.35em minmax(0,1.25fr) minmax(0,1fr);gap:3px}
+ .lc-side .lc-taperow:not(.lc-tapegap){font-size:18px;height:24.8px;line-height:24.8px;grid-template-columns:4.35em minmax(0,1.25fr) minmax(0,1fr);gap:3px}
 }
 </style>
 </head>
@@ -1997,9 +1996,8 @@ function startTape(c){
  c.startPoll=poll;c.tapeFrame=requestAnimationFrame(drip);
 }
 // Size column is the fill's notional in USDT (price × qty); ≥ 10K is bold, ≥ 500K flashes once when it arrives.
-const TAPE_VENUE={Binance:'BN',OKX:'OKX',Bybit:'BY',Bitget:'BG'};
 const tapeTier=u=>u>=5e5?' t4':u>=2.5e5?' t3':u>=1e5?' t2':u>=5e4?' t1':'';
-function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapesrc" title="${x.src||'Binance'}">${TAPE_VENUE[x.src||'Binance']||'—'}</span><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
+function tapeRowHTML(c,x,fresh){const usd=x.p*x.v,size=(usd>=5e5?' huge':usd>=1e4?' big':'')+tapeTier(usd);return `<div class="lc-taperow${size}${fresh?' fresh':''}" style="color:var(--${x.buy?'up':'down'})"><span class="lc-tapetime">${nowTime(x.t)}</span><span>${digits(x.p,precisionFor(c.id,String(x.p)))}</span><span>${x.n>1?'<b>×'+x.n+'</b>':''}${usd<1000?Math.round(usd):usdFormat.format(usd)}</span></div>`;}
 const TAPE_ROWS=36;
 function paintTape(c,added){
  if(liveChart!==c)return;const el=c.host.querySelector('[data-tape]');if(!el)return;
@@ -2008,7 +2006,7 @@ function paintTape(c,added){
  for(let i=count-1;i>=0;i--){
   const x=c.tape[i];
   let row=el.childElementCount>=TAPE_ROWS?el.lastElementChild:null;
-  if(!row||x.gap||row.classList.contains('huge')||row.childElementCount!==4||x.n>1||row.querySelector('b')){
+  if(!row||x.gap||row.classList.contains('huge')||row.childElementCount!==3||x.n>1||row.querySelector('b')){
    if(row)row.remove();
    el.insertAdjacentHTML('afterbegin',tapeRowHTML(c,x,true));continue;
   }
@@ -2017,11 +2015,9 @@ function paintTape(c,added){
   row.style.color=x.buy?'var(--up)':'var(--down)';
   const cells=row.children;
   const time=nowTime(x.t),price=digits(x.p,precisionFor(c.id,String(x.p))),amount=usd<1000?String(Math.round(usd)):usdFormat.format(usd);
-  const source=x.src||'Binance',tag=TAPE_VENUE[source]||'—';
-  if(cells[0].firstChild.data!==tag){cells[0].firstChild.data=tag;cells[0].title=source;}
-  if(cells[1].firstChild.data!==time)cells[1].firstChild.data=time;
-  if(cells[2].firstChild.data!==price)cells[2].firstChild.data=price;
-  if(cells[3].firstChild.data!==amount)cells[3].firstChild.data=amount;
+  if(cells[0].firstChild.data!==time)cells[0].firstChild.data=time;
+  if(cells[1].firstChild.data!==price)cells[1].firstChild.data=price;
+  if(cells[2].firstChild.data!==amount)cells[2].firstChild.data=amount;
   el.prepend(row);
  }
 }
