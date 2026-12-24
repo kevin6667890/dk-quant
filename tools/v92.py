@@ -23,6 +23,13 @@ try:
       if n=='ipad13':
         pg.evaluate("loadLive(livePanels[0],'15m');toggleDualChart()");pg.wait_for_timeout(4500);drag(-150,0);drag(-150,1);print(st(0),st(1))
         pg.evaluate("""()=>{const c=livePanels[0],p=c.bars.at(-1).c,k=v=>Math.round(Math.log(p*v)*2000),mk=(v,amt,s,ven)=>({symbol:'BTCUSDT',base:'BTC',side:s,venue:ven,t:Date.now(),price:p*v,qty:amt/p,amount:amt,uid:'x'+Math.random(),id:String(Math.random())});mlEvent(mk(1.004,820000,'BUY','Binance'));mlEvent(mk(.994,2300000,'SELL','OKX'));mlEvent(mk(.9941,700000,'SELL','Bybit'));mlEvent(mk(1.008,90000,'BUY','OKX'));const d=MARKS.data.get('BTC');d.done=[[Date.now(),k(1.0065),'g',6],[Date.now(),k(1.007),'g',41],[Date.now(),k(1.011),'s',10260],[Date.now(),k(.9915),'g',450]];window.freeze=1;markAsk=()=>{};markMessage=()=>{};drawLive(c)}""");ok('large ones noted',pg.evaluate("bigLiq.filter(x=>String(x.uid)&&x.base==='BTC').length")>=3);pg.wait_for_timeout(300);pg.screenshot(path=W+'/v92_dual.png')
+      if n=='ipad13':
+        pg.reload();pg.wait_for_timeout(6000)
+        if not pg.evaluate("livePanels.length"):pg.evaluate("openTileChart('btc')")
+        pg.wait_for_timeout(4000);r=pg.evaluate("""async()=>{const c=livePanels[0],p=c.bars.at(-1).c,k=v=>Math.round(Math.log(p*v)*2000);const real=SV.ws.send;let asked=0;SV.ws.send=function(m){if(m.includes('whales')){asked++;return}return real.call(this,m)};liveTrade=()=>{};
+          c.latest={p,t:Date.now()};markMessage({s:'BTC',px:p,liq:[[k(1.002),0,900,0],[k(1.006),0,900,0]],stops:[[k(1.003),2500,0,0],[k(.995),800,0,0]],done:[]});await new Promise(r=>setTimeout(r,300));const seen=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t){seen.push(String(t));return f.apply(this,arguments)};
+          drawLive(c);const before=seen.filter(t=>/止损|已穿过/.test(t));seen.length=0;asked=0;markTick(c,p*1.0035);await new Promise(r=>setTimeout(r,120));const after=seen.filter(t=>/止损|已穿过/.test(t));await new Promise(r=>setTimeout(r,8000));CanvasRenderingContext2D.prototype.fillText=f;return {before,after,asked}}""")
+        ok('crossed: dashed at once, server asked faster',any('已穿过 250万' in x for x in r['after']) and not any('已穿过' in x for x in r['before']) and r['asked']>=2,r);pg.screenshot(path=W+'/v93.png')
       print(n,'errors',er);cx.close()
     b.close()
 finally:P.terminate();E.terminate()
