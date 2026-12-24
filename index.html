@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V84 · 全球行情终端</title>
+<title>V85 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2390,23 +2390,23 @@ setInterval(()=>{const a=ML.audio;if(a?.state==='running'&&!document.hidden){ML.
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-snd]'))mlPlay({tier:1,side:'BUY'});});
 function mlAlert(base,tier,side,cascade=false){if(ML.sound)mlPlay({tier,side,cascade});}
 // Alert tone "叮咚门铃": a struck bell — sine partials at the inharmonic ratios 1 : 2.76 : 5.4 : 8.9, 0.5–1 kHz fundamentals.
-// Overlap safety: at most 3 alerts sound at once (larger ones still get through), and the sounding alerts
-// share one fixed level budget (each gets 1/n of it), so their sum stays under full scale. No limiter or distortion stage.
-const SOUND_VOICES=3;
+// V85: a new alert always plays at full level. Whatever still sounds fades out within its attack, so the sum stays under full
+// scale without a limiter. A smaller alert never cuts into a larger one, and equal ones keep a short distance, so that a burst
+// is a run of clear strikes and not a buzz. (Before, overlapping alerts shared the level and each became a half or a third as loud.)
+const SOUND_GAP=[0,.11,.35,.7,.7];
 async function mlPlay(p){
  const a=await mlAudioReady();if(!a)return;
- const rank=p.cascade?9:p.tier;ML.playing=(ML.playing||[]).filter(v=>v.end>a.currentTime);
- if(ML.playing.length>=SOUND_VOICES){const low=ML.playing.reduce((m,v)=>v.rank<m.rank?v:m);if(rank<=low.rank)return;low.stop();}
+ const rank=p.cascade?4:p.tier;ML.playing=(ML.playing||[]).filter(v=>v.end>a.currentTime);
+ if(ML.playing.some(v=>v.rank>rank||(v.rank===rank&&a.currentTime-v.start<SOUND_GAP[rank])))return;
  let notes,len,step,sub=false;
  if(p.cascade){notes=[1047,784,1047,784];len=.3;step=.255;}
  else if(p.tier>=3){notes=[880,698,523];len=.6;step=.22;sub=true;}
  else if(p.tier===2){notes=[1047,784];len=.45;step=.15;}
  else notes=[p.side==='SELL'?784:1047],len=.5,step=.15;
  if(!p.cascade&&p.side==='BUY'&&notes.length>1)notes=notes.slice().reverse();
-  const start=a.currentTime+.01,voice=a.createGain(),oscs=[],share=.95/(ML.playing.length+1); // partial levels sum to 1, so the summed peak can't pass 0.95 (plus a ~5% tail from a previous note)
- // Make room before the new alert starts: everything already sounding fades to the shared level in ~8 ms.
- for(const other of ML.playing)other.gain.gain.setTargetAtTime(Math.min(other.gain.gain.value,share),a.currentTime,.003);
- voice.gain.value=share;voice.connect(a.destination);
+  const start=a.currentTime+.01,voice=a.createGain(),oscs=[]; // partial levels sum to 1
+ for(const other of ML.playing)other.stop();
+ voice.gain.value=.93;voice.connect(a.destination);
  notes.forEach((f,i)=>{
   const t=start+i*step,env=a.createGain();env.connect(voice);
   env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(1,t+.012);env.gain.exponentialRampToValueAtTime(.0001,t+len);
@@ -2414,7 +2414,7 @@ async function mlPlay(p){
   for(const [freq,level] of partials){const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=freq;g.gain.value=level/(sub?1.35:1);o.connect(g);g.connect(env);o.start(t);o.stop(t+len+.02);oscs.push(o);}
  });
  const end=start+(notes.length-1)*step+len+.03;
- const v={rank,end,gain:voice,stop(){const now=a.currentTime;voice.gain.cancelScheduledValues(now);voice.gain.setValueAtTime(voice.gain.value,now);voice.gain.linearRampToValueAtTime(0,now+.03);this.end=now+.03;}};
+ const v={rank,start,end,stop(){voice.gain.setTargetAtTime(0,a.currentTime,.005);this.end=0;}};
  ML.ringUntil=Date.now()+Math.max(700,(end-a.currentTime)*1000);mlSoundPaint(true);setTimeout(mlSoundPaint,ML.ringUntil-Date.now()+30);
  ML.playing.push(v);setTimeout(()=>{for(const o of oscs){try{o.disconnect();}catch{}}voice.disconnect();},(end-a.currentTime+.4)*1000);
 }
