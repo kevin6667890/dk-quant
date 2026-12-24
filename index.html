@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V93 · 全球行情终端</title>
+<title>V94 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -579,6 +579,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ses{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:middle;line-height:1}
 .ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
+.tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.85}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.65}
 .idx .ses{order:0;margin:0;align-self:center}.idx .ses svg{width:13px;height:13px}
 @container(max-width:290px){.name .ses u{display:none}}@container(max-width:205px){.name:has(.ses) small{display:none}.name .ses{margin-left:4px}.name .ses svg{width:14px;height:14px}}
 .mk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:264px;box-sizing:border-box;padding:5px;background:#161616;border:1px solid #484848;border-radius:9px;box-shadow:0 8px 24px #000}
@@ -2148,7 +2149,7 @@ function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove(
 // 上证 / 日经 / KOSPI: marketShut also knows a holiday by the date of the last quote.
 function sesIndex(k,at){if(!marketShut(k,at))return 'day';const [zone,a,b]=HOURS[k],d=new Date(Date.now()+zone*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();return b&&m>=a[1]&&m<b[0]&&d.getUTCDay()%6&&!(at>0&&new Date(at+zone*3600000).toISOString().slice(0,10)!==d.toISOString().slice(0,10))?'lunch':'shut';}
 function sesPaint(){
- const now=Date.now();for(const a of assets){const el=$('tile-'+a.id)?.querySelector('.name');if(!el)continue;const m=a.type==='perp'?sesMarket(a.binance):'sh';sesMark(el,m==='sh'?sesIndex('sh',state[a.id].quoteAt):m?session(m,now):null,true);}
+ const now=Date.now();for(const a of assets){const el=$('tile-'+a.id)?.querySelector('.name');if(!el)continue;const m=a.type==='perp'?sesMarket(a.binance):'sh';const s=m==='sh'?sesIndex('sh',state[a.id].quoteAt):m?session(m,now):null,dim=m==='sh'||!s||s==='day'?'':s==='pre'||s==='post'?'1':'2',tile=$('tile-'+a.id);sesMark(el,s,true);if((tile.dataset.dim||'')!==dim){if(dim)tile.dataset.dim=dim;else delete tile.dataset.dim;}}
  for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(el)sesMark(el,x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),false);}
 }
 // Behind a stock's candles: black while the exchange is open, slightly grey before and after, slightly blue overnight. Other
