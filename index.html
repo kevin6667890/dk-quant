@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V96 · 全球行情终端</title>
+<title>V97 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -827,6 +827,16 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 <div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">设备同步</h3><div id="sync-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
+/* V97: errors of the page's own code, for the run reports (dkErr.take). What could not be sent is kept for the next start. */
+(()=>{
+ const list=[],KEY='dk_errs';let old=[];try{old=JSON.parse(localStorage.getItem(KEY)||'[]').slice(0,5).map(x=>[...x.slice(0,4),1]);localStorage.removeItem(KEY);}catch{}
+ const keep=()=>{try{const l=[...old,...list.filter(x=>x.fresh).map(x=>x.v)].slice(0,8);if(l.length)localStorage.setItem(KEY,JSON.stringify(l));else localStorage.removeItem(KEY);}catch{}};
+ function note(msg,at){msg=String(msg||'?').slice(0,160);at=String(at||'').slice(0,70);if(/ResizeObserver loop/.test(msg))return;const x=list.find(q=>q.v[1]===msg&&q.v[2]===at);if(x){x.v[0]=Date.now();x.v[3]++;if(x.v[3]<=3||x.v[3]%100===0)x.fresh=true;else return;}else if(list.length<40)list.push({v:[Date.now(),msg,at,1],fresh:true});keep();}
+ const place=(s,l,c)=>String(s||'').split('/').pop().split('?')[0]+(l?':'+l+':'+c:'');
+ addEventListener('error',e=>{if(e.message)note(e.message,place(e.filename,e.lineno,e.colno));});
+ addEventListener('unhandledrejection',e=>{const r=e.reason,m=/(\w[\w.-]*):(\d+):(\d+)/.exec(String(r?.stack||''));note('promise: '+(r?.message||r),m?m[0]:'');});
+ window.dkErr={note,take(){const l=[...old.splice(0,2)];for(const x of list)if(x.fresh&&l.length<5){x.fresh=false;l.push([...x.v]);}keep();return l;}};
+})();
 /* V41: resource probes for the local diagnostics (WebSockets, canvases, intervals). Wraps constructors only to count. */
 (()=>{
  const D=window.dkProbe={wsCreated:0,ws:new Set(),canvases:[],intervals:new Set()};
@@ -3103,7 +3113,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  let dev=safeStorage.get('dk_dev');if(!dev){dev=Math.random().toString(36).slice(2,8);safeStorage.set('dk_dev',dev);}
  const run=start.toString(36)+Math.random().toString(36).slice(2,6);let late=0,tickAt=Date.now(),msgs=0;
  setInterval(()=>{const now=Date.now();if(!document.hidden)late=Math.max(late,now-tickAt-1000);tickAt=now;},1000);
- function report(bye){if(!homeLinked())return;const n=SV.msgs||0;try{SV.ws.send(JSON.stringify({op:'me',id:run,dev:(isPad()?'pad-':'pc-')+dev,ver:CUR,up:Math.round((Date.now()-start)/1000),view:viewName(),...(document.hidden?{hid:1}:{}),...(bye?{bye:1}:{}),c:{...counts(),late,msgs:n-msgs,direct:(HOME.direct?1:0)+(liveChart?.direct?2:0)+(ML.direct?4:0)}}));}catch{}msgs=n;late=0;}
+ function report(bye){if(!homeLinked())return;const n=SV.msgs||0,errs=window.dkErr?.take()||[];try{SV.ws.send(JSON.stringify({op:'me',id:run,dev:(isPad()?'pad-':phoneMQ.matches?'ph-':'pc-')+dev,ver:CUR,up:Math.round((Date.now()-start)/1000),view:viewName(),...(document.hidden?{hid:1}:{}),...(bye?{bye:1}:{}),...(errs.length?{e:errs}:{}),c:{...counts(),late,msgs:n-msgs,direct:(HOME.direct?1:0)+(liveChart?.direct?2:0)+(ML.direct?4:0)}}));}catch{}msgs=n;late=0;}
  const isPad=()=>navigator.maxTouchPoints>1&&/iPad|Macintosh/.test(navigator.userAgent);
  setTimeout(()=>report(),3000);setInterval(()=>report(),10000);addEventListener('pagehide',()=>report(true));
  addEventListener('pagehide',()=>{saveLive();leaving=true;beat(true)});addEventListener('pageshow',e=>{if(e.persisted){leaving=false;beat(false)}});

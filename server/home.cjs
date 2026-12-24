@@ -109,9 +109,11 @@ module.exports = function createHome(api) {
   let dirty = false; const text = (v, n) => String(v ?? '').replace(/[^\p{L}\p{N} .|:_/-]/gu, '').slice(0, n);
   function report(ws, q) {
     const now = Date.now(), id = text(q.id, 24); if (!id) return; let p = pages.find(x => x.id === id);
-    if (!p) { p = { id, dev: text(q.dev, 12), ver: text(q.ver, 8), first: now, up0: +q.up || 0, trend: [], recent: [] }; pages.push(p); if (pages.length > 80) pages.shift(); }
+    if (!p) { p = { id, dev: text(q.dev, 12), ver: text(q.ver, 8), first: now, up0: +q.up || 0, trend: [], recent: [] }; pages.push(p); while (pages.length > 60) api.gone?.(pages.shift()); }
     const c = {}; for (const [k, v] of Object.entries(q.c || {}).slice(0, 24)) if (/^\w{1,12}$/.test(k)) c[k] = typeof v === 'number' && Number.isFinite(v) ? v : text(v, 80);
     const s = { t: now, up: Math.round(+q.up || 0), view: text(q.view, 60), ...(q.hid ? { hid: 1 } : {}), ...c };
+    // Errors of the page's own code: [time, message, place, how often]; w: of the run before, sent late.
+    if (Array.isArray(q.e)) for (const x of q.e.slice(0, 5)) { if (!Array.isArray(x)) continue; const m = text(x[1], 200), at = text(x[2], 80), l = p.errs ||= [], old = l.find(y => y[1] === m && y[2] === at); if (old) { old[0] = +x[0] || now; old[3] = +x[3] || 1; } else if (l.length < 30) l.push([+x[0] || now, m, at, +x[3] || 1, ...(x[4] ? ['before'] : [])]); }
     p.last = now; p.end = q.bye ? 'clean' : ''; delete p.closedAt; ws.page = p; p.recent.push(s); if (p.recent.length > 18) p.recent.shift();
     if (!p.trend.length || now - p.trend.at(-1).t >= 300000) { p.trend.push(s); if (p.trend.length > 150) p.trend.shift(); } dirty = true;
   }
