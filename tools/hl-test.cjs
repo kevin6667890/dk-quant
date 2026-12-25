@@ -36,6 +36,8 @@ s3.listen(0, async () => {
   for (const f of Object.keys(files)) if (![pathOf(top), pathOf(top - H)].includes(f)) delete files[f]; for (let k = 0; k < 4; k++) await hl.tick();
   is('a file that changed replaces its hour', venue(ask(7)).slice(1), [613000, 80000, 9, 247000]); const before = [ask(0), ask(1), ask(7)].map(x => [x.all, x.v, x.c, x.top]); await make(); is('same after a restart', [ask(0), ask(1), ask(7)].map(x => [x.all, x.v, x.c, x.top]), before);
   is('nothing half-written stays', fs.readdirSync(hlDir).filter(f => !f.endsWith('.gz')), []);
+  const T9 = top + H + 600000; board.part({ t: T9, venue: 'Hyperliquid', base: 'BTC', side: 'SELL', amount: 50000 }); board.part({ t: top + 5000, venue: 'Hyperliquid', base: 'BTC', side: 'SELL', amount: 99999 }); is('recognised at once: counts while its hour has no file, never beside the file', [venue(ask(7)).slice(1), ask(7).hlPart], [[663000, 80000, 10, 247000], 1]);
+  await board.hour(top + H, hl.files()[0][1]); is('the file takes its place', [venue(ask(7)).slice(1), ask(7).hlPart], [[919000, 120000, 13, 247000], undefined]); await make();
   // An hour before the other venues began is kept but not on the leaderboard.
   await board.hour(top - 40 * H, hl.files()[0][1]); is('hours before the first record are left out', venue(ask(7)).slice(1), [613000, 80000, 9, 247000]);
   const D = dayOf(top - H), dl = require('../server/download.cjs')({ dir: liqDir, log: console.log, days: () => [{ day: 'x', ...D }], late: d => hl.files().filter(([t]) => t >= d.start && t < d.end).map(q => q[1]) }), sv = http.createServer((q, r) => dl.send(q.url, r)); await new Promise(r => sv.listen(0, r));

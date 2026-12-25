@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-24 晚上，V103）
+# DK Quant 交接（2026-12-25 凌晨，V104）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -8,7 +8,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页就是一个 `index.html`
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 39 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 40 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
