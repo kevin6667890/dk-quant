@@ -8,7 +8,7 @@ const J = JSON.stringify, URL_ = 'https://api.hyperliquid.xyz/info', MIN = 60000
 // Hyperliquid allows 1200 points a minute per address. A position costs 2, an account's orders 20.
 // Stocks and metals are a separate area ("xyz") with its own positions: an account seen there has a second entry, address@xyz,
 // and its coins are called xyz:NVDA. The page uses Binance's names (ALIAS).
-const POINTS = 900, ORDERS = 220, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
+const LIMIT = 1190, POINTS = 1160, ORDERS = 300, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
 
 // api: { connect, tap(coin, trade), log, dir, liq(x) a confirmed liquidation of 25,000 dollars or more, seconds old }
 const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', BZ: 'BRENTOIL', SKHYNIX: 'SKHX', SAMSUNG: 'SMSN' };
@@ -17,7 +17,7 @@ const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), 
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
-  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, hot: 0, forgotten: 0, issue: '' };
+  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, hot: 0, forgotten: 0, peak: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation, g position gone
   const done = {}, tell = (c, price, kind, v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v]); if (l.length > 3000) l.splice(0, 1000); };
   // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed.
@@ -31,9 +31,17 @@ module.exports = function createWhales(api) {
   }
   const crossed = (c, p, at) => { if (!(p[2] > 0)) return false; const r = since(c, at); return !!r && (p[0] > 0 ? r[0] <= p[2] : r[1] >= p[2]); };
   let pause = 0, points = 0, orderPoints = 0, busy = 0, lines = [], writing = false, saving = false, sent = 0;
+  // What was really spent in the last 60 s, by the exchange's own prices: whoever goes over 1200 gets nothing for a while, so a
+  // question that would is held back. Fills cost more the more there are (one point per 20), known only afterwards.
+  const COST = { clearinghouseState: 2, frontendOpenOrders: 20, userFillsByTime: 20, metaAndAssetCtxs: 20 }, spent = []; let sum = 0;
+  for (let k = 0; k < 60; k++) { spent.push([Date.now() - 60000 + k * 1000, POINTS / 60]); sum += POINTS / 60; } // the program before a restart spent too
+  const pay = n => { spent.push([Date.now(), n]); sum += n; stat.peak = Math.max(stat.peak, Math.round(spentNow())); };
+  const spentNow = () => { const from = Date.now() - 60500; while (spent.length && spent[0][0] < from) sum -= spent.shift()[1]; return sum; };
+  const room60 = n => spentNow() + n <= LIMIT;
   const post = async body => {
+    const cost = COST[body.type] || 20; for (let k = 0; !room60(cost) && k < 40; k++) await new Promise(r => setTimeout(r, 500)); pay(cost); // the few callers that do not look first
     sent++; const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J(body), signal: AbortSignal.timeout(12000) });
-    if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } return r.json();
+    if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } const d = await r.json(); if (body.type === 'userFillsByTime' && Array.isArray(d) && d.length >= 20) pay(Math.floor(d.length / 20)); return d;
   };
   // An account: v value on the leaderboard, at last answer, due next question, p { coin: [size, entry, liquidation, first seen] }, o [orders], oat
   // When the list is full, a tenth of it makes room: accounts found without a position at least twice, those without a value first.
@@ -52,7 +60,7 @@ module.exports = function createWhales(api) {
   const size = a => { let s = 0; for (const c in a.p) s += usd(c, a.p[c]); return s; };
   // How often an account is asked. This is only for what nobody sees, such as margin moved: whose price is reached is asked within a
   // second (reached), who trades within minutes (traded). Empty ones once a day.
-  function wait(a, s = size(a), d = s < 1000 ? 9 : near(a)) { if (s < 1000) return a.n > 1 ? 24 * 60 * MIN : 3 * 60 * MIN; const big = s >= BIG; if (d < .03) return big ? 3 * MIN : 10 * MIN; if (d < .1) return big ? 10 * MIN : 30 * MIN; if (d < .2) return big ? 25 * MIN : 90 * MIN; return big ? 60 * MIN : 180 * MIN; }
+  function wait(a, s = size(a), d = s < 1000 ? 9 : near(a)) { if (s < 1000) return a.n > 1 ? 24 * 60 * MIN : 3 * 60 * MIN; const big = s >= BIG; if (d < .03) return big ? 2 * MIN : 8 * MIN; if (d < .1) return big ? 5 * MIN : 20 * MIN; if (d < .2) return big ? 25 * MIN : 90 * MIN; return big ? 45 * MIN : 180 * MIN; }
   // Among those that are due: 0 price reached or within 3%, 1 within 10%, 2 just traded, 3 large, 4 small, 5 never asked, 6 empty.
   function rank(a) { if (a.hit) return 0; if (!a.p) return 5; const s = size(a); if (s < 1000) return a.hot ? 2 : 6; const d = near(a); return d < .03 ? 0 : d < .1 ? 1 : a.hot ? 2 : s >= BIG ? 3 : 4; }
   // The next to be asked, 60 at most: ranks 0 to 2 in order; then large, never asked and small ones share what is left, so that none
@@ -122,8 +130,8 @@ module.exports = function createWhales(api) {
     if (!turn.length && points > POINTS / 12 && now - idleAt > 1000) { // nothing is due: the largest positions that were asked longest ago
       idleAt = now; const l = []; for (const [u, a] of accounts) if (a.p && now - a.at > 2 * MIN && size(a) >= BIG) l.push([0, a.at, u, a]); l.sort((x, y) => x[1] - y[1]); turn = l.slice(0, 12);
     }
-    while (points >= 2 && busy < 12 && turn.length) { const [, , u, a] = turn.shift(); points -= 2; busy++; ask(u, a).catch(e => { stat.issue = e.message; }).finally(() => { busy--; }); }
-    if ((orderPoints >= 20 || points >= 40) && busy < 14) { // a stop whose price was passed goes first, also out of the other budget
+    while (points >= 2 && busy < 12 && turn.length && room60(2)) { const [, , u, a] = turn.shift(); points -= 2; busy++; ask(u, a).catch(e => { stat.issue = e.message; }).finally(() => { busy--; }); }
+    if ((orderPoints >= 20 || points >= 40) && busy < 14 && room60(20)) { // a stop whose price was passed goes first, also out of the other budget
       let best = null, top = 0; for (const e of accounts) if (e[1].ohit && now - e[1].oat > 4000) { best = e; break; }
       if (best) { if (orderPoints >= 20) orderPoints -= 20; else points -= 20; busy++; askOrders(...best).finally(() => { busy--; }); return; }
       if (orderPoints < 20) return; for (const [u, a] of accounts) if (a.p && now - a.oat > 30 * MIN) { const s = size(a); if (s >= 5e5) { const r = Math.min(s, 2e7) * Math.min(20, (now - a.oat) / (30 * MIN)); if (r > top) { top = r; best = [u, a]; } } }
@@ -186,8 +194,8 @@ module.exports = function createWhales(api) {
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
     // need: questions a minute that the rules above add up to, of `can`; late: how many large positions are more than ten minutes overdue, worstMinutes: the longest since one was asked
-    status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
-      const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', w = a.p ? wait(a) : 0; if (a.p) need[r] += MIN / w; if (a.due < now) line[r]++; const over = now - a.at - w * 1.1; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, now - a.at); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
+    status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }, stopsOf = { accounts: 0, late: 0, can: ORDERS / 20 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
+      const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', w = a.p ? wait(a) : 0; if (s >= 5e5) { stopsOf.accounts++; if (now - a.oat > 45 * MIN) stopsOf.late++; } if (a.p) need[r] += MIN / w; if (a.due < now) line[r]++; const over = now - a.at - w * 1.1; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, now - a.at); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), spent: Math.round(spentNow()), stopsOf, need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
 module.exports.baseOf = baseOf;
