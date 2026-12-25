@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 44;
+const VERSION = 45;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -397,7 +397,7 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', ws => {
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
-  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || sync.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || oi.message(ws, q) || sync.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
   ws.on('close', () => { flow.watch(ws, null); home.closed(ws); sync.closed(ws); });
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));

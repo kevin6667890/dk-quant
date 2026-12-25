@@ -29,7 +29,7 @@ try:
       x=E("({v:document.querySelector('.set-tools').open,see:$('diag-test').checkVisibility?$('diag-test').checkVisibility():$('diag-test').offsetParent!==null,t:document.querySelector('.settings-box').innerText.replace(/\\s+/g,' ')})");ok(n+' tools folded, old notes gone',not x['v'] and not x['see'] and 'TradingView' not in x['t'],x['t'][:160] if x['see'] else '')
       pg.screenshot(path=f'/tmp/v107_{n}_set.png')
       E("(()=>{const e=$('move-threshold');e.value='0.7';e.dispatchEvent(new Event('change'))})()");ok(n+' threshold kept without the button',E("alertSettings.move===.7&&config.move===.7&&JSON.stringify({...localStorage}).includes('\"move\\\\\":0.7')"),E("config.move"))
-      E("document.querySelector('.set-tools summary').click()");pg.wait_for_timeout(200);ok(n+' tools open',E("$('diag-box').textContent.includes('V107')&&$('diag-test').offsetHeight>0"));
+      E("document.querySelector('.set-tools summary').click()");pg.wait_for_timeout(200);ok(n+' tools open',E("$('diag-box').textContent.includes('DK Quant V')&&$('diag-test').offsetHeight>0"));
       if n=='phone':
         o=E("[...document.querySelectorAll('.settings-box>*')].filter(e=>e.offsetHeight).sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(e=>e.id||e.textContent.slice(0,6))");ok('phone order',o.index('push-box')<o.index('okx-box')<o.index('symbol-settings')<o.index('settings-save'),o)
       ok(n+' no errors',not er,er[:3]);cx.close()
