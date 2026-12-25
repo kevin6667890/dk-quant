@@ -11,7 +11,7 @@ trap 'echo; echo "❌ 安装没有完成，请把这个画面截图发给 Claude
 say "1/4 安装需要的软件（一两分钟）"
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 apt-get -o DPkg::Lock::Timeout=300 update -q >/dev/null
-apt-get -o DPkg::Lock::Timeout=300 install -y -q nodejs node-ws caddy git curl >/dev/null
+apt-get -o DPkg::Lock::Timeout=300 install -y -q nodejs node-ws caddy git curl lz4 >/dev/null
 
 say "2/4 下载程序"
 id dkquant >/dev/null 2>&1 || useradd --system --home-dir /opt/dk-quant --shell /usr/sbin/nologin dkquant
