@@ -16,7 +16,7 @@ const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', B
 const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), baseOf = c => { const [a, b] = c.split(':'); return b ? BACK[b] || b : a.replace(/^k(?=[A-Z])/, ''); };
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
-  const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {};
+  const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
   const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation, g position gone
   const done = {}, tell = (c, price, kind, v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v]); if (l.length > 3000) l.splice(0, 1000); };
@@ -130,9 +130,10 @@ module.exports = function createWhales(api) {
   let coins = [];
   async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (!coins.length) { coins = l; feed(); } } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
   function feed() {
-    connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), J({ method: 'subscribe', subscription: { type: 'allMids', dex: 'xyz' } }), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
+    connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), J({ method: 'subscribe', subscription: { type: 'allMids', dex: 'xyz' } }), ...['BTC', 'ETH'].map(coin => J({ method: 'subscribe', subscription: { type: 'activeAssetCtx', coin } })), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
       handle(q) {
         if (q.channel === 'allMids') { const m = q.data?.mids || {}; for (const c of coins) if (m[c]) move(c, mids[c] = +m[c]); }
+        else if (q.channel === 'activeAssetCtx') { const x = q.data?.ctx; if (+x?.markPx > 0) marks[q.data.coin] = { mark: +x.markPx, oracle: +x.oraclePx || null, oi: +x.openInterest || null, at: Date.now() }; } // the price that liquidations and stops follow
         else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) if (stock) { if (!accounts.has(u + '@xyz')) add(u + '@xyz', BIG); } else if (!accounts.has(u)) add(u); }
       } });
   }
@@ -165,7 +166,7 @@ module.exports = function createWhales(api) {
   function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; } else m.set(k + kind, [t, k, kind, v]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000))]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
   const cache = new Map();
   return {
-    seen,
+    seen, levels, mark: c => marks[c],
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },

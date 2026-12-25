@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V100 · 全球行情终端</title>
+<title>V101 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -834,7 +834,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  const keep=()=>{try{const l=[...old,...list.filter(x=>x.fresh).map(x=>x.v)].slice(0,8);if(l.length)localStorage.setItem(KEY,JSON.stringify(l));else localStorage.removeItem(KEY);}catch{}};
  function note(msg,at){msg=String(msg||'?').slice(0,160);at=String(at||'').slice(0,70);if(/ResizeObserver loop/.test(msg))return;const x=list.find(q=>q.v[1]===msg&&q.v[2]===at);if(x){x.v[0]=Date.now();x.v[3]++;if(x.v[3]<=3||x.v[3]%100===0)x.fresh=true;else return;}else if(list.length<40)list.push({v:[Date.now(),msg,at,1],fresh:true});keep();}
  const place=(s,l,c)=>String(s||'').split('/').pop().split('?')[0]+(l?':'+l+':'+c:'');
- addEventListener('error',e=>{if(e.message)note(e.message,place(e.filename,e.lineno,e.colno));});
+ // A script of another site hides its message and place. Its load event follows in the same task and names it, if it is still in the page.
+ let foreign=0;const tell=u=>{let h='';try{h=new URL(u).hostname;}catch{}foreign=0;note('外部脚本报错，不是网页自己的代码',h||'来源不明');};
+ document.addEventListener('load',e=>{if(foreign&&e.target?.tagName==='SCRIPT'&&e.target.src)tell(e.target.src);},true);
+ addEventListener('error',e=>{if(!e.message)return;if(/^Script error\.?$/.test(e.message)&&!e.filename){if(foreign)tell('');foreign=1;setTimeout(()=>{if(foreign)tell('');},0);return;}note(e.message,place(e.filename,e.lineno,e.colno));});
  addEventListener('unhandledrejection',e=>{const r=e.reason,m=/(\w[\w.-]*):(\d+):(\d+)/.exec(String(r?.stack||''));note('promise: '+(r?.message||r),m?m[0]:'');});
  window.dkErr={note,take(){const l=[...old.splice(0,2)];for(const x of list)if(x.fresh&&l.length<5){x.fresh=false;l.push([...x.v]);}keep();return l;}};
 })();
@@ -1214,7 +1217,8 @@ function jsonp(url,timeout=4800){
  return new Promise((resolve,reject)=>{
   const callback='__nineQuotes_'+(++jsonpCount)+'_'+Date.now();
   let finished=false;const script=document.createElement('script');
-  function close(err,data){if(finished)return;finished=true;clearTimeout(timer);script.remove();delete window[callback];if(err)reject(err);else resolve(data);}
+  // An answer that comes after the time limit still runs: it needs something to call, or it is an error without a place ("Script error.").
+  function close(err,data){if(finished)return;finished=true;clearTimeout(timer);script.remove();if(err){window[callback]=()=>{};setTimeout(()=>{delete window[callback];},120000);reject(err);}else{delete window[callback];resolve(data);}}
   window[callback]=data=>close(null,data);
   script.onerror=()=>close(new Error('备用源请求失败'));
   const timer=setTimeout(()=>close(new Error('备用源超时')),timeout);
