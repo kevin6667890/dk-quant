@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs every minute as the unprivileged user "dkquant": take new server files from GitHub, but only if they parse.
+# Runs every minute as the unprivileged user "dkquant": take new server files from GitHub, but only if they pass the tests and parse.
 set -e
 cd /opt/dk-quant
 git fetch -q --depth 1 origin main
