@@ -1,0 +1,598 @@
+{
+ "BTC": {
+  "from": "2025-12-24 23:59:00",
+  "to": "2026-12-24 23:59:00",
+  "spot trading as a share of the perpetuals %": 11.3,
+  "5min": {
+   "net buying spot with perpetuals, correlation": 0.53,
+   "opposite sign %": 32,
+   "price explained by perpetual CVD and OI %": 44.1,
+   "with spot %": 46.3,
+   "by spot alone %": 23.1,
+   "next period explained by perpetual CVD and OI %": 0.02,
+   "next, with spot %": 0.03
+  },
+  "1h": {
+   "net buying spot with perpetuals, correlation": 0.53,
+   "opposite sign %": 33,
+   "price explained by perpetual CVD and OI %": 49.5,
+   "with spot %": 53.6,
+   "by spot alone %": 29.7,
+   "next period explained by perpetual CVD and OI %": 0.12,
+   "next, with spot %": 0.13
+  },
+  "4h": {
+   "net buying spot with perpetuals, correlation": 0.54,
+   "opposite sign %": 35,
+   "price explained by perpetual CVD and OI %": 51.7,
+   "with spot %": 55.8,
+   "by spot alone %": 31.1,
+   "next period explained by perpetual CVD and OI %": 0.08,
+   "next, with spot %": 0.11
+  },
+  "moves of 1%": {
+   "first 8 months": 570,
+   "last 4 months": 321,
+   "spot side guessed from perpetual CVD and OI, correlation on the last 4": 0.39,
+   "spot went against the move %": 13
+  },
+  "first 8 months": {
+   "little spot behind it": {
+    "moves": 190,
+    "on after 1 h, mean %": [
+     -0.11,
+     -0.25,
+     0.01
+    ],
+    "went on, 1 h, % of moves": 39,
+    "on after 4 h, mean %": [
+     -0.03,
+     -0.23,
+     0.17
+    ],
+    "went on, 4 h, % of moves": 46,
+    "on after 24 h, mean %": [
+     -0.21,
+     -0.77,
+     0.38
+    ],
+    "went on, 24 h, % of moves": 49
+   },
+   "much spot behind it": {
+    "moves": 190,
+    "on after 1 h, mean %": [
+     -0.05,
+     -0.14,
+     0.05
+    ],
+    "went on, 1 h, % of moves": 39,
+    "on after 4 h, mean %": [
+     -0.02,
+     -0.19,
+     0.13
+    ],
+    "went on, 4 h, % of moves": 45,
+    "on after 24 h, mean %": [
+     0.0,
+     -0.31,
+     0.38
+    ],
+    "went on, 24 h, % of moves": 50
+   },
+   "OI rose": {
+    "moves": 281,
+    "on after 1 h, mean %": [
+     -0.03,
+     -0.1,
+     0.06
+    ],
+    "went on, 1 h, % of moves": 43,
+    "on after 4 h, mean %": [
+     0.03,
+     -0.12,
+     0.17
+    ],
+    "went on, 4 h, % of moves": 48,
+    "on after 24 h, mean %": [
+     0.2,
+     -0.12,
+     0.55
+    ],
+    "went on, 24 h, % of moves": 53
+   },
+   "OI fell": {
+    "moves": 289,
+    "on after 1 h, mean %": [
+     -0.08,
+     -0.17,
+     0.01
+    ],
+    "went on, 1 h, % of moves": 43,
+    "on after 4 h, mean %": [
+     -0.09,
+     -0.23,
+     0.06
+    ],
+    "went on, 4 h, % of moves": 43,
+    "on after 24 h, mean %": [
+     -0.33,
+     -0.72,
+     0.06
+    ],
+    "went on, 24 h, % of moves": 49
+   },
+   "much spot, OI fell": {
+    "moves": 89,
+    "on after 1 h, mean %": [
+     -0.07,
+     -0.21,
+     0.07
+    ],
+    "went on, 1 h, % of moves": 37,
+    "on after 4 h, mean %": [
+     0.04,
+     -0.21,
+     0.28
+    ],
+    "went on, 4 h, % of moves": 43,
+    "on after 24 h, mean %": [
+     -0.23,
+     -0.71,
+     0.27
+    ],
+    "went on, 24 h, % of moves": 45
+   },
+   "little spot, OI rose": {
+    "moves": 85,
+    "on after 1 h, mean %": [
+     -0.02,
+     -0.21,
+     0.23
+    ],
+    "went on, 1 h, % of moves": 40,
+    "on after 4 h, mean %": [
+     0.08,
+     -0.24,
+     0.37
+    ],
+    "went on, 4 h, % of moves": 46,
+    "on after 24 h, mean %": [
+     0.02,
+     -0.56,
+     0.64
+    ],
+    "went on, 24 h, % of moves": 48
+   },
+   "rank correlation of spot with the next 4 h": -0.003,
+   "the same, 24 h": -0.004
+  },
+  "last 4 months": {
+   "little spot behind it": {
+    "moves": 153,
+    "on after 1 h, mean %": [
+     0.09,
+     -0.07,
+     0.24
+    ],
+    "went on, 1 h, % of moves": 56,
+    "on after 4 h, mean %": [
+     0.14,
+     -0.2,
+     0.58
+    ],
+    "went on, 4 h, % of moves": 48,
+    "on after 24 h, mean %": [
+     0.72,
+     -0.74,
+     2.34
+    ],
+    "went on, 24 h, % of moves": 48
+   },
+   "much spot behind it": {
+    "moves": 71,
+    "on after 1 h, mean %": [
+     0.11,
+     -0.1,
+     0.31
+    ],
+    "went on, 1 h, % of moves": 51,
+    "on after 4 h, mean %": [
+     -0.13,
+     -0.38,
+     0.16
+    ],
+    "went on, 4 h, % of moves": 38,
+    "on after 24 h, mean %": [
+     -0.43,
+     -1.05,
+     0.24
+    ],
+    "went on, 24 h, % of moves": 34
+   },
+   "OI rose": {
+    "moves": 162,
+    "on after 1 h, mean %": [
+     0.02,
+     -0.12,
+     0.15
+    ],
+    "went on, 1 h, % of moves": 49,
+    "on after 4 h, mean %": [
+     0.17,
+     -0.07,
+     0.42
+    ],
+    "went on, 4 h, % of moves": 46,
+    "on after 24 h, mean %": [
+     0.4,
+     -0.37,
+     1.26
+    ],
+    "went on, 24 h, % of moves": 46
+   },
+   "OI fell": {
+    "moves": 159,
+    "on after 1 h, mean %": [
+     0.09,
+     -0.06,
+     0.21
+    ],
+    "went on, 1 h, % of moves": 52,
+    "on after 4 h, mean %": [
+     -0.09,
+     -0.3,
+     0.15
+    ],
+    "went on, 4 h, % of moves": 43,
+    "on after 24 h, mean %": [
+     0.13,
+     -0.44,
+     0.74
+    ],
+    "went on, 24 h, % of moves": 42
+   },
+   "much spot, OI fell": {
+    "moves": 34,
+    "on after 1 h, mean %": [
+     0.25,
+     -0.09,
+     0.64
+    ],
+    "went on, 1 h, % of moves": 59,
+    "on after 4 h, mean %": [
+     -0.07,
+     -0.38,
+     0.29
+    ],
+    "went on, 4 h, % of moves": 47,
+    "on after 24 h, mean %": [
+     -0.22,
+     -0.7,
+     0.45
+    ],
+    "went on, 24 h, % of moves": 32
+   },
+   "little spot, OI rose": {
+    "moves": 84,
+    "on after 1 h, mean %": [
+     0.04,
+     -0.14,
+     0.21
+    ],
+    "went on, 1 h, % of moves": 52,
+    "on after 4 h, mean %": [
+     0.2,
+     -0.19,
+     0.62
+    ],
+    "went on, 4 h, % of moves": 49,
+    "on after 24 h, mean %": [
+     0.78,
+     -0.62,
+     2.12
+    ],
+    "went on, 24 h, % of moves": 49
+   },
+   "rank correlation of spot with the next 4 h": -0.061,
+   "the same, 24 h": -0.117
+  }
+ },
+ "ETH": {
+  "from": "2025-12-24 23:59:00",
+  "to": "2026-12-24 23:59:00",
+  "spot trading as a share of the perpetuals %": 8.2,
+  "5min": {
+   "net buying spot with perpetuals, correlation": 0.55,
+   "opposite sign %": 33,
+   "price explained by perpetual CVD and OI %": 47.6,
+   "with spot %": 49.6,
+   "by spot alone %": 24.5,
+   "next period explained by perpetual CVD and OI %": 0.02,
+   "next, with spot %": 0.02
+  },
+  "1h": {
+   "net buying spot with perpetuals, correlation": 0.52,
+   "opposite sign %": 34,
+   "price explained by perpetual CVD and OI %": 55.5,
+   "with spot %": 57.3,
+   "by spot alone %": 25.0,
+   "next period explained by perpetual CVD and OI %": 0.04,
+   "next, with spot %": 0.07
+  },
+  "4h": {
+   "net buying spot with perpetuals, correlation": 0.5,
+   "opposite sign %": 33,
+   "price explained by perpetual CVD and OI %": 57.0,
+   "with spot %": 59.0,
+   "by spot alone %": 25.2,
+   "next period explained by perpetual CVD and OI %": 0.05,
+   "next, with spot %": 0.06
+  },
+  "moves of 1%": {
+   "first 8 months": 899,
+   "last 4 months": 446,
+   "spot side guessed from perpetual CVD and OI, correlation on the last 4": 0.36,
+   "spot went against the move %": 13
+  },
+  "first 8 months": {
+   "little spot behind it": {
+    "moves": 300,
+    "on after 1 h, mean %": [
+     -0.07,
+     -0.18,
+     0.04
+    ],
+    "went on, 1 h, % of moves": 45,
+    "on after 4 h, mean %": [
+     -0.12,
+     -0.33,
+     0.08
+    ],
+    "went on, 4 h, % of moves": 41,
+    "on after 24 h, mean %": [
+     -0.28,
+     -0.75,
+     0.23
+    ],
+    "went on, 24 h, % of moves": 48
+   },
+   "much spot behind it": {
+    "moves": 300,
+    "on after 1 h, mean %": [
+     -0.02,
+     -0.1,
+     0.07
+    ],
+    "went on, 1 h, % of moves": 40,
+    "on after 4 h, mean %": [
+     0.08,
+     -0.09,
+     0.26
+    ],
+    "went on, 4 h, % of moves": 45,
+    "on after 24 h, mean %": [
+     0.33,
+     -0.01,
+     0.7
+    ],
+    "went on, 24 h, % of moves": 56
+   },
+   "OI rose": {
+    "moves": 432,
+    "on after 1 h, mean %": [
+     0.03,
+     -0.07,
+     0.15
+    ],
+    "went on, 1 h, % of moves": 46,
+    "on after 4 h, mean %": [
+     0.08,
+     -0.08,
+     0.23
+    ],
+    "went on, 4 h, % of moves": 47,
+    "on after 24 h, mean %": [
+     0.38,
+     0.06,
+     0.74
+    ],
+    "went on, 24 h, % of moves": 55
+   },
+   "OI fell": {
+    "moves": 467,
+    "on after 1 h, mean %": [
+     -0.05,
+     -0.14,
+     0.03
+    ],
+    "went on, 1 h, % of moves": 41,
+    "on after 4 h, mean %": [
+     -0.11,
+     -0.25,
+     0.04
+    ],
+    "went on, 4 h, % of moves": 43,
+    "on after 24 h, mean %": [
+     -0.22,
+     -0.52,
+     0.04
+    ],
+    "went on, 24 h, % of moves": 47
+   },
+   "much spot, OI fell": {
+    "moves": 165,
+    "on after 1 h, mean %": [
+     -0.03,
+     -0.14,
+     0.08
+    ],
+    "went on, 1 h, % of moves": 40,
+    "on after 4 h, mean %": [
+     0.06,
+     -0.15,
+     0.31
+    ],
+    "went on, 4 h, % of moves": 44,
+    "on after 24 h, mean %": [
+     0.13,
+     -0.37,
+     0.64
+    ],
+    "went on, 24 h, % of moves": 51
+   },
+   "little spot, OI rose": {
+    "moves": 146,
+    "on after 1 h, mean %": [
+     -0.02,
+     -0.22,
+     0.19
+    ],
+    "went on, 1 h, % of moves": 47,
+    "on after 4 h, mean %": [
+     -0.08,
+     -0.37,
+     0.2
+    ],
+    "went on, 4 h, % of moves": 42,
+    "on after 24 h, mean %": [
+     -0.17,
+     -0.81,
+     0.53
+    ],
+    "went on, 24 h, % of moves": 48
+   },
+   "rank correlation of spot with the next 4 h": 0.025,
+   "the same, 24 h": 0.035
+  },
+  "last 4 months": {
+   "little spot behind it": {
+    "moves": 172,
+    "on after 1 h, mean %": [
+     -0.09,
+     -0.22,
+     0.04
+    ],
+    "went on, 1 h, % of moves": 45,
+    "on after 4 h, mean %": [
+     -0.06,
+     -0.3,
+     0.18
+    ],
+    "went on, 4 h, % of moves": 46,
+    "on after 24 h, mean %": [
+     0.41,
+     -0.12,
+     0.97
+    ],
+    "went on, 24 h, % of moves": 51
+   },
+   "much spot behind it": {
+    "moves": 123,
+    "on after 1 h, mean %": [
+     0.14,
+     0.0,
+     0.29
+    ],
+    "went on, 1 h, % of moves": 49,
+    "on after 4 h, mean %": [
+     -0.09,
+     -0.33,
+     0.18
+    ],
+    "went on, 4 h, % of moves": 43,
+    "on after 24 h, mean %": [
+     -0.07,
+     -0.6,
+     0.54
+    ],
+    "went on, 24 h, % of moves": 41
+   },
+   "OI rose": {
+    "moves": 227,
+    "on after 1 h, mean %": [
+     -0.01,
+     -0.17,
+     0.14
+    ],
+    "went on, 1 h, % of moves": 47,
+    "on after 4 h, mean %": [
+     -0.05,
+     -0.24,
+     0.16
+    ],
+    "went on, 4 h, % of moves": 46,
+    "on after 24 h, mean %": [
+     0.24,
+     -0.34,
+     0.89
+    ],
+    "went on, 24 h, % of moves": 46
+   },
+   "OI fell": {
+    "moves": 219,
+    "on after 1 h, mean %": [
+     -0.03,
+     -0.12,
+     0.06
+    ],
+    "went on, 1 h, % of moves": 45,
+    "on after 4 h, mean %": [
+     -0.15,
+     -0.37,
+     0.03
+    ],
+    "went on, 4 h, % of moves": 41,
+    "on after 24 h, mean %": [
+     -0.13,
+     -0.53,
+     0.25
+    ],
+    "went on, 24 h, % of moves": 49
+   },
+   "much spot, OI fell": {
+    "moves": 67,
+    "on after 1 h, mean %": [
+     0.15,
+     -0.05,
+     0.36
+    ],
+    "went on, 1 h, % of moves": 52,
+    "on after 4 h, mean %": [
+     -0.12,
+     -0.37,
+     0.12
+    ],
+    "went on, 4 h, % of moves": 42,
+    "on after 24 h, mean %": [
+     -0.19,
+     -0.87,
+     0.46
+    ],
+    "went on, 24 h, % of moves": 40
+   },
+   "little spot, OI rose": {
+    "moves": 97,
+    "on after 1 h, mean %": [
+     -0.11,
+     -0.35,
+     0.09
+    ],
+    "went on, 1 h, % of moves": 47,
+    "on after 4 h, mean %": [
+     0.07,
+     -0.34,
+     0.5
+    ],
+    "went on, 4 h, % of moves": 49,
+    "on after 24 h, mean %": [
+     0.56,
+     -0.24,
+     1.47
+    ],
+    "went on, 24 h, % of moves": 47
+   },
+   "rank correlation of spot with the next 4 h": -0.033,
+   "the same, 24 h": -0.075
+  }
+ }
+}
