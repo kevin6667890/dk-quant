@@ -25,6 +25,13 @@ try:
       # contracts at OKX: the balance has it before the list does
       cx,pg,er=fresh("D.trading=[{upl:'-10',details:[{ccy:'USDT',eq:'10000',upl:'-10'}]}];D.bills=[{instType:'SWAP',ts:String(Date.now()),billId:'9'}]");go(pg,60);z=N(pg)
       go(pg,60,"D.funding=[{ccy:'USDT',bal:'5000'}]");a=N(pg);go(pg,60);go(pg,60,dep(9,5000));ok('with contracts, seen before it is listed: put right then',a==z+5000 and abs(N(pg)-z)<=1 and F(pg)[-1][2]==0,[z,a,N(pg),F(pg)]);ok('contracts: no errors',not er,er);cx.close()
+    if part('base'):
+      # away over midnight, no network at the first look: the day's gain comes a minute later by itself
+      cx,pg,er=fresh(bal(1000,1));pg.evaluate("window.keepF=binanceFetch;window.tries=0;binanceFetch=async p=>{tries++;throw Error('off')};off+=30*36e5");pg.wait_for_timeout(1500);a=pg.evaluate('net()')
+      pg.evaluate("binanceFetch=keepF;off+=2e4");pg.wait_for_timeout(700);c=pg.evaluate('net()');pg.evaluate("off+=5e4");pg.wait_for_timeout(1200);x=pg.evaluate('net()');ok('no start of the day at first: read again after a minute','缺失' in a['note'] and '缺失' in c['note'] and '缺失' not in x['note'] and x['day']!=a['day'],[a,c,x])
+      pg.evaluate("binanceFetch=async p=>{tries++;throw Error('off')};off+=24*36e5;tries=0");
+      for i in range(40):pg.evaluate("off+=3e5");pg.wait_for_timeout(120)
+      n=pg.evaluate('tries');ok('without any answer it does not ask for ever',0<n<60,n);ok('base: no errors',not er,er);cx.close()
     if part('gap'):
       # every minute +20; away for 20 minutes, 3 hours and 9 hours (over midnight), at first with 500 candles on the page
       cx,pg,er=page9(b);E=pg.evaluate;E("coinIv.btc='1m';openTileChart('btc')");pg.wait_for_timeout(900)
