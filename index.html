@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V98 · 全球行情终端</title>
+<title>V99 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -431,7 +431,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lb-row.t{grid-template-columns:22px 92px 92px minmax(0,1fr) auto;min-height:40px}.lb-row.t>span{text-align:left}.lb-row.t>.m.s{color:#f0485a}.lb-row.t>.m.l{color:#1fb26f}
 .lb-note{padding:60px 0;text-align:center;color:#999;font-size:17px}
 @container(max-width:820px){.lb-cols{grid-template-columns:minmax(0,1fr)}.lb-sum{grid-template-columns:repeat(6,minmax(0,1fr))}.lb-sum div{grid-column:span 2}.lb-sum div:nth-child(n+4){grid-column:span 3;border-top:1px solid #262626}.lb-sum div:nth-child(4){border-left:0}}
-@container(max-width:430px){.lb-head small{order:9;flex-basis:100%}.lb-head strong{flex:1}.lb-row{grid-template-columns:18px 66px minmax(0,1fr) 74px 52px}.lb-row:not(.t)>span:last-child{display:none}.lb-row.t{grid-template-columns:16px 58px 58px minmax(0,1fr) auto;font-size:15px}.lb-row.t>.m{font-size:15px}.lb-row.t>span:not(.m){font-size:13px;overflow:hidden;text-overflow:ellipsis}.lb-tabs button{padding:0 11px}}
+.lb-row b.ln{font-size:14px}
+@container(max-width:430px){.lb-row b.ln{font-size:11px}.lb-head small{order:9;flex-basis:100%}.lb-head strong{flex:1}.lb-row{grid-template-columns:18px 66px minmax(0,1fr) 74px 52px}.lb-row:not(.t)>span:last-child{display:none}.lb-row.t{grid-template-columns:16px 58px 58px minmax(0,1fr) auto;font-size:15px}.lb-row.t>.m{font-size:15px}.lb-row.t>span:not(.m){font-size:13px;overflow:hidden;text-overflow:ellipsis}.lb-tabs button{padding:0 11px}}
 /* Personal P&L — isolated, black/gold; no work while closed. */
 #pnl-open{color:#e9c883;border-color:#5b4930;background:#1b180f;font-weight:650}
 #pnl-modal[hidden],#pnl-editor[hidden]{display:none!important}
@@ -3496,15 +3497,17 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   try{SV.ws.send(JSON.stringify({op:'board',d:day}));}catch{}}
  function pick(d){day=d;got=0;note.textContent='';for(const b of el.querySelectorAll('.lb-tabs button'))b.setAttribute('aria-pressed',+b.dataset.d===d);say('读取中…');el.scrollTop=0;ask();}
  function show(on){el.hidden=!on;btn.setAttribute('aria-expanded',on);if(on){place();pick(day);if(el.getBoundingClientRect().top>innerHeight/2)el.scrollIntoView();}else{clearTimeout(timer);body.replaceChildren();shown='';}}
- const table=(name,l)=>{const top=Math.max(1,...l.map(x=>x[1]+x[2]));return `<div class="lb-row h"><i></i><b>${name}</b><span></span><span>金额</span><span>笔数</span><span>最大单笔</span></div>`+l.map(([k,a,b,n,m],i)=>`<div class="lb-row"><i>${i+1}</i><b>${esc(k)}</b><div class="lb-bar"><div style="width:${(100*(a+b)/top).toFixed(1)}%"><u style="width:${a+b?(100*a/(a+b)).toFixed(1):0}%"></u></div></div><span class="m">${usd(a+b)}</span><span>${num(n)}</span><span>${usd(m)}</span></div>`).join('');};
+ const table=(name,l)=>{const top=Math.max(1,...l.map(x=>x[1]+x[2]));return `<div class="lb-row h"><i></i><b>${name}</b><span></span><span>金额</span><span>笔数</span><span>最大单笔</span></div>`+l.map(([k,a,b,n,m],i)=>`<div class="lb-row"><i>${i+1}</i><b${k.length>9?' class="ln"':''}>${esc(k)}</b><div class="lb-bar"><div style="width:${(100*(a+b)/top).toFixed(1)}%"><u style="width:${a+b?(100*a/(a+b)).toFixed(1):0}%"></u></div></div><span class="m">${usd(a+b)}</span><span>${num(n)}</span><span>${usd(m)}</span></div>`).join('');};
  window.dkBoard=q=>{
   if(el.hidden||q.d!==day)return;if(!q.ready){say('服务器刚重启，正在统计…');return;}
   got=Date.now();const [a,b,n]=q.all,best=q.top[0],late=q.first&&q.first>q.from?'记录从 '+at(q.first,true).slice(0,-3)+' 开始，之前没有':'';
-  note.textContent=[q.d===7?'含今日':'多伦多零点起',late].filter(Boolean).join(' · ');
+  // Hyperliquid's files come an hour or so late (server/hl.cjs): the time up to which they are counted is shown while it matters.
+  const hl=q.hl&&q.hl<q.to?q.hl<=q.from?'Hyperliquid 还没到':'Hyperliquid 算到 '+at(q.hl,new Date(q.hl).toDateString()!==new Date(q.to).toDateString()).slice(0,-3):'';
+  note.textContent=[q.d===7?'含今日':'多伦多零点起',late,hl].filter(Boolean).join(' · ');
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
-<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大</h3>${q.top.map((x,i)=>`<div class="lb-row t"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
+<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多${q.hl?'；Hyperliquid 是全部':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大</h3>${q.top.map((x,i)=>`<div class="lb-row t"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
  };
  window.dkBoardClose=()=>{if(!el.hidden)show(false);};
  // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.

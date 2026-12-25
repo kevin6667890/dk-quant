@@ -52,11 +52,13 @@
 | `sync.cjs` | 多台设备共用一套设置（配对码） |
 | `whales.cjs` | Hyperliquid 账户的仓位、爆仓价、止损单，含股票黄金区（见第 6 节） |
 | `trades.cjs` | 逐笔另外 9 家的成交（订单簿只用 4 家） |
+| `hl.cjs` `hlread.cjs` | Hyperliquid 每小时成交文件（亚马逊东京，要钥匙）：爆仓进爆仓榜，大仓位账户交给 `whales.cjs` |
+| `key.sh` | 在服务器上存钥匙、当场验证；加 `off` 删除 |
 | `push.cjs` | 手机推送：异动、大额爆仓、连环爆仓、到价 |
 | `okx.cjs` | 转发 OKX、Bybit 只读查询，只认固定地址，不保存 |
 | `install.sh` `update.sh` `check.py` | 安装、自动更新、体检 |
 
-状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`oi/`（OI 历史，格式见 `oi.cjs` 开头）、`whales/`（账户和大仓位变化）、`log/`（日志，14 天）、`sync.json`、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
+状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`oi/`（OI 历史，格式见 `oi.cjs` 开头）、`hl/`（Hyperliquid 爆仓，每小时一个文件，**不要并进 `liq/`**，晚到的行会盖掉压缩好的整天）、`whales/`（账户和大仓位变化）、`log/`（日志，14 天）、`sync.json`、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
 
 **`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max；手机不用 black-translucent，否则 iOS 26 会把顶部糊掉） · `const MARK_LIST` K 线上的爆仓、止损、结构（`markUnder`、`markOver`） · `const SES_ICON` 交易时段和节假日 · `const chartRoom` 右边留空 · `V90: the same settings` 设备同步 · `window.dkBoard=` 爆仓榜和下载 · `V97: errors` 网页报错
 
@@ -106,6 +108,7 @@
 路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
 - **常用**：`v96.py` 单位、股票、手机、下载 · `v92.py` 拖动、穿过价位 · `v91.py` 时段 · `v90.py` 同步 · `v89.py` 爆仓和结构 · `v97.py` 网页报错 · `v75.py` 手机版 · `v68.py` 账户和净值 · `v63e.py` 推送
+- `hl-test.cjs` 假亚马逊（加 `big` 测整个大小）· `v99.py` 爆仓榜和整个服务器，路径不写死
 - **服务器**：`whales-test.cjs` 假 Hyperliquid · `whales-check.cjs` 跟官方对账 · `journal-test.cjs` 日志 · `download-test.cjs` 下载
 - `px.cjs` 转接真服务器（不转发运行报告，免得测试占掉真记录）· `px2.cjs` 转接本地服务器 · `safe.py` 新旧两版对比 · `leak.py` 内存
 - 两个测试不能同时跑，会抢 8791 端口。测 iPad 要开触屏模式（`has_touch`、`is_mobile`）。

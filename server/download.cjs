@@ -6,16 +6,16 @@ const HEAD = '\ufeff时间（多伦多）,交易所,合约,币种,爆的是,价�
 const T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc = (b, c) => { for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return c; };
 const cell = v => { v = String(v ?? ''); return /[",\r\n]|^[=+@-]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-// api: { dir, log, days(kind) -> [{ day: '2026-12-24', start, end }] }
+// api: { dir, log, days(kind) -> [{ day: '2026-12-24', start, end }], late(day) -> files of Hyperliquid's hours, put below the others }
 module.exports = function createDownload(api) {
   let busy = false, log = []; const stat = { sent: 0, failed: 0 };
   const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   async function build(d) {
     const z = zlib.createDeflateRaw({ level: 6 }), out = []; let c = 0xffffffff, size = 0, rows = 0, text = HEAD; z.on('data', b => out.push(b)); const ended = new Promise((ok, no) => { z.on('end', ok); z.on('error', no); });
     const push = async () => { const b = Buffer.from(text); text = ''; c = crc(b, c); size += b.length; if (!z.write(b)) await new Promise(r => z.once('drain', r)); await new Promise(r => setImmediate(r)); };
-    for (const day of new Set([d.start, d.end - 1].map(t => new Date(t).toISOString().slice(0, 10)))) {
-      const p = path.join(api.dir, day + '.jsonl'), gz = !fs.existsSync(p); if (gz && !fs.existsSync(p + '.gz')) continue;
-      const src = gz ? fs.createReadStream(p + '.gz').pipe(zlib.createGunzip()) : fs.createReadStream(p);
+    const files = [...new Set([d.start, d.end - 1].map(t => new Date(t).toISOString().slice(0, 10)))].map(day => { const p = path.join(api.dir, day + '.jsonl'); return fs.existsSync(p) ? p : p + '.gz'; }).concat(api.late?.(d) || []);
+    for (const p of files) {
+      if (!fs.existsSync(p)) continue; const src = p.endsWith('.gz') ? fs.createReadStream(p).pipe(zlib.createGunzip()) : fs.createReadStream(p);
       for await (const l of readline.createInterface({ input: src, crlfDelay: Infinity })) {
         if (l[0] !== '[') continue; let x; try { x = JSON.parse(l); } catch { continue; } if (x[0] < d.start || x[0] >= d.end) continue; rows++;
         text += [clock.format(x[0]), x[1], x[2], x[3], x[4] === 'SELL' ? '多单' : '空单', x[5], x[6], x[7], [x[8] & 1 && '只有委托', x[8] & 2 && '晚到', x[8] & 4 && '数量是估的'].filter(Boolean).join(' ')].map(cell).join() + '\r\n'; if (text.length > 60000) await push();

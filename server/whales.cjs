@@ -34,9 +34,15 @@ module.exports = function createWhales(api) {
     if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } return r.json();
   };
   // An account: v value on the leaderboard, at last answer, due next question, p { coin: [size, entry, liquidation, first seen] }, o [orders], oat
+  // When the list is full, a tenth of it makes room: accounts found without a position at least twice, those without a value first.
+  let cleared = 0;
+  function room() {
+    if (accounts.size < MAX) return true; const now = Date.now(); if (now - cleared < 10 * MIN) return false; cleared = now;
+    const l = []; for (const [u, a] of accounts) if (a.at && a.n > 1 && !a.o) l.push([a.v, a.at, u]); l.sort((x, y) => x[0] - y[0] || x[1] - y[1]); for (const x of l.slice(0, MAX / 10)) accounts.delete(x[2]); return accounts.size < MAX;
+  }
   function add(u, v = 0, later = 0) {
     u = u.toLowerCase(); const a = accounts.get(u); if (a) { if (v) a.v = v; return; }
-    if (accounts.size >= MAX) return; accounts.set(u, { v, at: 0, due: Date.now() + later + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
+    if (!room()) return; accounts.set(u, { v, at: 0, due: Date.now() + later + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
   }
   const usd = (c, p) => Math.abs(p[0]) * (mids[c] || p[1]);
   // How far the nearest liquidation of any position worth showing is, as a share of the price.
@@ -81,6 +87,10 @@ module.exports = function createWhales(api) {
       a.o = o.length ? o.slice(0, 200) : null;
       if (was && old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (was.has(x[6]) && !left.has(x[6])) { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], triggered: 1 }); } }
     } catch { stat.failed++; }
+  }
+  // Holders of 100,000 dollars or more in an hour that ended at t (hl.cjs): asked within 20 minutes unless they were asked since.
+  function seen(users, t) {
+    let n = 0; const now = Date.now(); for (const [u, dex, v] of users) { const k = (u + (dex ? '@' + dex : '')).toLowerCase(), a = accounts.get(k), soon = Math.random() * 20 * MIN; if (!a) { add(k, v, soon); if (accounts.has(k)) n++; } else if (a.at && a.at < t && !size(a)) a.due = Math.min(a.due, now + soon); } return n;
   }
   let turn = [], turnAt = 0, idleAt = 0;
   function work() {
@@ -150,9 +160,11 @@ module.exports = function createWhales(api) {
   function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; } else m.set(k + kind, [t, k, kind, v]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000))]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
   const cache = new Map();
   return {
+    seen,
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
     status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
+module.exports.ALIAS = ALIAS;
