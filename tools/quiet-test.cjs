@@ -1,0 +1,23 @@
+// Liquidations whose price was never seen here: with one margin for all coins it moves with the others, and it follows the mark price. Found
+// through what is left in the account, or a price that came close; at most three such questions a minute; an ordinary sale says nothing on
+// the chart. And one whose price came back before the exchange was done. Invented exchange. node tools/quiet-test.cjs
+const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qt-')), now = Date.now(), id = n => '0x' + n.padEnd(40, '0'), wait = s => new Promise(r => setTimeout(r, s * 1000)); let feed, px = 50000, ok = 0, wrong = 0;
+const is = (n, a, b) => { const g = JSON.stringify(a) === JSON.stringify(b); g ? ok++ : wrong++; console.log(g ? '✓' : '✗', n, g ? '' : JSON.stringify(a) + ' ≠ ' + JSON.stringify(b)); }, live = [], fills = {}, gone = new Set();
+// size, liquidation price, what the account is worth afterwards, was it a liquidation
+const WHO = { a1: [.6, 40000, 300, 1], a2: [.6, 40000, 9000, 0], a3: [10, 49800, 9e4, 1], a4: [1.9, 49700, 9e4, 0], b1: [1.8, 40000, 0, 0], b2: [1.7, 40000, 0, 0], b3: [1.6, 40000, 0, 0] }, by = Object.fromEntries(Object.entries(WHO).map(([k, v]) => [id(k), [k, ...v]]));
+fs.writeFileSync(dir + '/accounts.jsonl', Object.entries(by).map(([u, [, z, p]]) => JSON.stringify([u, 0, now - 3e5, now + 9e6, 0, { BTC: [z, 50000, p, 1, 0] }, null, now])).join('\n') + '\n');
+globalThis.fetch = async (u, o) => { const q = o?.body && JSON.parse(o.body), J = d => ({ ok: true, status: 200, json: async () => d }); if (!q) throw Error('off'); if (q.type === 'metaAndAssetCtxs') return J(q.dex ? [{ universe: [] }, []] : [{ universe: [{ name: 'BTC', maxLeverage: 40 }] }, [{ openInterest: '1000', markPx: '50000' }]]); const w = by[q.user]; if (!w) return J(q.type === 'clearinghouseState' ? { assetPositions: [], crossMarginSummary: { accountValue: '0' } } : []);
+  if (q.type === 'clearinghouseState') return J({ crossMarginSummary: { accountValue: String(w[3]) }, assetPositions: gone.has(w[0]) ? [] : [{ position: { coin: 'BTC', szi: String(w[1]), entryPx: '50000', liquidationPx: String(w[2]) } }] });
+  if (q.type === 'userFillsByTime') { fills[w[0]] = (fills[w[0]] || 0) + 1; return J([{ coin: 'BTC', px: '49990', sz: String(w[1]), side: 'A', tid: w[1] * 10 + (w[4] ? 1 : 500), time: Date.now() - 2000, startPosition: String(w[1]), ...(w[4] ? { liquidation: { liquidatedUser: q.user } } : {}) }]); } return J([]); };
+const w = require('../server/whales.cjs')({ connect: (k, v, o) => { feed = o.handle; }, tap() { }, log() { }, dir, liq: x => live.push([x.u.slice(0, 4), Math.round(x.price), x.qty]) }); w.start(); const tick = () => feed?.({ channel: 'allMids', data: { mids: { BTC: String(px) } } }); setInterval(tick, 400);
+const sell = (k, side = 'A') => feed({ channel: 'trades', data: [{ coin: 'BTC', side, px: String(px), sz: String(WHO[k][0]), users: side === 'A' ? [id('ff'), id(k)] : [id(k), id('ff')] }] }), look = () => { let r; w.message({ readyState: 1, bufferedAmount: 0, send: m => { r = JSON.parse(m); } }, { op: 'whales', v: 3, s: 'BTC' }); return r.done; };
+(async () => {
+  await wait(3); gone.add('a1'); gone.add('a2'); sell('a1'); sell('a2'); await wait(9);
+  is('30,000 dollars, the price 20% away, nothing left in the account: found', live, [['0xa1', 49990, .6]]); is('the same, but the money is still there: a sale, no question', fills, { a1: 1 });
+  px = 49780; tick(); await wait(1.6); px = 50000; tick(); gone.add('a3'); await wait(22); is('price came back before it was done: found all the same', [live.length, live[1]], [2, ['0xa3', 49990, 10]]);
+  gone.add('a4'); sell('a4'); await wait(8); is('came within half a percent: looked up, an ordinary sale', [fills.a4, live.length], [1, 2]);
+  for (const k of ['b1', 'b2', 'b3']) { gone.add(k); sell(k); } await wait(9); is('at most three such questions a minute', [fills.b1 + (fills.b2 || 0) + (fills.b3 || 0), w.status().quiet, w.status().quietLeft], [1, 3, 2]);
+  is('the chart: what was liquidated, where it was sold, and nothing about the sales', look().filter(x => x[2] !== 'l').length + ' ' + look().filter(x => x[2] === 'l').length, '0 2'); is('counted', [w.status().quietFound, w.status().confirmed, w.status().unsure], [1, 2, 0]);
+  is('first heard of through its own liquidation: not known then', [w.knows(id('ff'), 'BTC', Date.now()), w.knows(id('ff'), 'BTC', now - 6e4), w.knows(id('a1'), 'BTC', now)], [true, false, true]); is('why one was missed', [w.why(id('b3'), 'BTC', Date.now() - 9000), w.why(id('a2'), 'BTC', Date.now() + 1e6), w.why(id('a1'), 'ETH', now - 1e6)], ['price', 'old', 'position']);
+  console.log(ok, 'right,', wrong, 'wrong'); process.exit(wrong ? 1 : 0);
+})();

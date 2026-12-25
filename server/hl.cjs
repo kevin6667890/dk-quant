@@ -54,13 +54,13 @@ module.exports = function createHl(api) {
 // each fill]; mine: what was recognised at once, { u, symbol, t, got, amount, fills }. Counted are those of 25,000 or more, each thing apart:
 // file and found: events and dollars (found dollars only of the fills that were seen) · fills: seen of all, those of missed events too ·
 // wrong: reported events of which the file knows no fill · strange: single fills in otherwise right reports that the file does not know.
-module.exports.match = function match(all, mine, t, knows) {
+module.exports.match = function match(all, mine, t, knows, why) {
   const LEAST = 2.5e4, fills = new Map(), used = new Set(), late = [], got = new Set(), sum = l => Math.round(l.reduce((a, b) => a + b, 0)), key = (q, i) => q[6] + q[2] + q[7][i]; let wrong = [], strange = 0, twice = 0;
   for (const q of all) q[7].forEach((id, i) => fills.set(q[6] + q[2] + id, q));
   for (const x of mine) {
     const own = String(x.u).split('@')[0] + x.symbol; let hit = 0, odd = 0; for (const id of x.fills) { const k = own + id; if (!fills.has(k)) { odd++; continue; } if (used.has(k)) twice++; else hit++; used.add(k); got.add(fills.get(k)); }
     if (hit) { late.push(x.got - x.t); strange += odd; } else if (odd && x.t >= t && x.t < t + HOUR && x.amount >= LEAST) wrong.push(x.amount);
   }
-  const big = all.filter(q => q[4] >= LEAST), part = big.filter(q => got.has(q)), miss = big.filter(q => !got.has(q)), seen = q => q[7].map((_, i) => i).filter(i => used.has(key(q, i))), known = miss.filter(q => knows(q[6], q[2])).length; late.sort((a, b) => a - b);
-  return { file: [big.length, sum(big.map(q => q[4]))], found: [part.length, sum(part.flatMap(q => seen(q).map(i => q[8]?.[i] ?? q[4] / q[7].length)))], fills: [sum(big.map(q => seen(q).length)), sum(big.map(q => q[7].length))], missed: { known, unknown: miss.length - known }, wrong: [wrong.length, sum(wrong)], strange, twice, seconds: late.length ? [Math.round(late[late.length >> 1] / 1000), Math.round(late.at(-1) / 1000)] : null };
+  const big = all.filter(q => q[4] >= LEAST), part = big.filter(q => got.has(q)), miss = big.filter(q => !got.has(q)), seen = q => q[7].map((_, i) => i).filter(i => used.has(key(q, i))), ours = miss.filter(q => knows(q[6], q[2], q[0])), known = ours.length, reasons = {}; if (why) for (const q of ours) { const k = why(q[6], q[2], q[0]); reasons[k] = (reasons[k] || 0) + 1; } late.sort((a, b) => a - b);
+  return { file: [big.length, sum(big.map(q => q[4]))], found: [part.length, sum(part.flatMap(q => seen(q).map(i => q[8]?.[i] ?? q[4] / q[7].length)))], fills: [sum(big.map(q => seen(q).length)), sum(big.map(q => q[7].length))], missed: { known, unknown: miss.length - known, ...(why ? { why: reasons } : {}) }, wrong: [wrong.length, sum(wrong)], strange, twice, seconds: late.length ? [Math.round(late[late.length >> 1] / 1000), Math.round(late.at(-1) / 1000)] : null };
 };
