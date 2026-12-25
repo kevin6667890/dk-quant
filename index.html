@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V99 · 全球行情终端</title>
+<title>V100 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2186,7 +2186,8 @@ function sesUnder(c,g,k){
 // open. Structure: BOS/CHOCH, gaps (FVG), equal highs and lows, order blocks, Fibonacci; from closed candles, all off at first.
 const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回补的空档'],['eq','等高 / 等低','外面容易堆止损'],['ob','Order Block','上下各最近一块'],['fib','斐波那契','屏幕里最高到最低']];
 // Liquidations of the last ten minutes that are worth a line on the chart: 500,000 dollars for BTC and ETH, 100,000 for others.
-let bigLiq=[];function noteBig(x){if(x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
+// Those of Hyperliquid are drawn from the server's answer (done) already.
+let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
 const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
 function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
@@ -3507,7 +3508,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
-<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多${q.hl?'；Hyperliquid 是全部':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大</h3>${q.top.map((x,i)=>`<div class="lb-row t"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
+<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大</h3>${q.top.map((x,i)=>`<div class="lb-row t"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
  };
  window.dkBoardClose=()=>{if(!el.hidden)show(false);};
  // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.

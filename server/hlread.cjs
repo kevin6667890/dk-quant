@@ -26,9 +26,7 @@ function request(k, method, t) { // resolves with the response; the caller reads
 }
 async function head(k, t) { const r = await request(k, 'HEAD', t); r.resume(); return { status: r.statusCode, etag: r.headers.etag, size: +r.headers['content-length'], modified: Date.parse(r.headers['last-modified']) }; }
 
-// Names as the other venues have them: kPEPE is PEPE, xyz:GOLD is XAU.
-const { ALIAS } = require('./whales.cjs'), BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a]));
-const baseOf = c => { const [a, b] = c.split(':'); return b ? BACK[b] || b : a.replace(/^k(?=[A-Z])/, ''); };
+const { baseOf } = require('./whales.cjs');
 
 // One liquidation is filled in many pieces: what one account loses in one coin without a pause of a minute counts as one.
 // The other side of these trades carries the same mark, so only the account that is named in it counts.
