@@ -1,7 +1,8 @@
 'use strict';
 // Keeps every liquidation for good, one file per UTC day: liq/2026-12-23.jsonl, compressed to .jsonl.gz once the day is over.
 // Lines: [time ms, venue, symbol, base, "SELL" = long liquidated / "BUY" = short liquidated, price, quantity as the venue gives it,
-// US dollars or null, flags: 1 order only, 2 late feed, 4 size estimated]. Lines in {} mark a start of this program and
+// US dollars or null, flags: 1 order only, 2 late feed, 4 size estimated, ms from the event until this server had it (since
+// program 43)]. Whoever studies what the price did afterwards must count from event + that. Lines in {} mark a start of this program and
 // which venues were down from that minute on, so a quiet hour can be told from a missing one.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { pipeline } = require('stream/promises');
 const J = JSON.stringify, MIN_FREE = 3e9;
@@ -12,7 +13,7 @@ module.exports = function createHistory(api) {
   const { dir, log } = api, wait = new Map(); let issue = '', lost = 0, written = 0, busy = false, wasDown = null, free = null, files = 0, bytes = 0;
   const line = (t, x) => { const d = name(t); let a = wait.get(d); if (!a) wait.set(d, a = []); if (a.length < 200000) a.push(J(x)); else lost++; };
   const num = v => Number.isFinite(v) && v > 0 ? +v.toPrecision(12) : null;
-  function add(x) { line(x.t, [x.t, x.venue, x.symbol, x.base, x.side, num(x.price), num(x.qty), x.amount === null ? null : Math.round(x.amount * 100) / 100, (x.orderOnly ? 1 : 0) | (x.delayed ? 2 : 0) | (x.estimated ? 4 : 0)]); }
+  function add(x) { line(x.t, [x.t, x.venue, x.symbol, x.base, x.side, num(x.price), num(x.qty), x.amount === null ? null : Math.round(x.amount * 100) / 100, (x.orderOnly ? 1 : 0) | (x.delayed ? 2 : 0) | (x.estimated ? 4 : 0), Date.now() - x.t]); }
   // Synchronous on purpose: it is a few KB every five seconds, and also runs while the program is stopping.
   function flush() {
     if (free !== null && free < MIN_FREE) { for (const a of wait.values()) lost += a.length; wait.clear(); issue = 'disk nearly full'; return; }

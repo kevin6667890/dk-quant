@@ -31,8 +31,8 @@ const { baseOf } = require('./whales.cjs');
 // One liquidation is filled in many pieces: what one account loses in one coin without a pause of a minute counts as one.
 // The other side of these trades carries the same mark, so only the account that is named in it counts.
 function collector() {
-  const pos = new Map(), open = new Map(), rows = []; let fills = 0, bad = 0;
-  const close = q => rows.push([q.t, 'Hyperliquid', q.c, baseOf(q.c), q.s === 'A' ? 'SELL' : 'BUY', +(q.usd / q.z).toPrecision(8), +q.z.toPrecision(12), Math.round(q.usd * 100) / 100, 0]);
+  const pos = new Map(), open = new Map(), rows = [], big = []; let fills = 0, bad = 0;
+  const close = q => rows.push([q.t, 'Hyperliquid', q.c, baseOf(q.c), q.s === 'A' ? 'SELL' : 'BUY', +(q.usd / q.z).toPrecision(8), +q.z.toPrecision(12), Math.round(q.usd * 100) / 100, 0]) && q.usd >= 2.5e4 && big.push([q.t, q.last, q.c, q.s === 'A' ? 'SELL' : 'BUY', Math.round(q.usd), +q.z.toPrecision(12), q.u, q.ids]);
   return {
     line(s) {
       if (!s) return; let l; try { l = JSON.parse(s).events; } catch { bad++; return; }
@@ -40,13 +40,13 @@ function collector() {
         fills++; const c = f.coin, z = +f.sz, px = +f.px; if (c[0] === '@' || c.includes('/') || !(z > 0) || !(px > 0)) continue; // spot
         if (!c.includes(':') || c.startsWith('xyz:')) pos.set(u + ' ' + c, Math.abs(+f.startPosition + (f.side === 'B' ? z : -z)) * px); // what is held after this trade
         const q = f.liquidation; if (!q || q.liquidatedUser?.toLowerCase() !== u.toLowerCase()) continue;
-        const id = u + c + f.side, o = open.get(id); if (o && f.time - o.last < 60000) { o.z += z; o.usd += z * px; o.last = f.time; } else { if (o) close(o); open.set(id, { t: f.time, last: f.time, c, s: f.side, z, usd: z * px }); }
+        const id = u + c + f.side, o = open.get(id); if (o && f.time - o.last < 60000) { o.z += z; o.usd += z * px; o.last = f.time; o.ids.push(f.tid); } else { if (o) close(o); open.set(id, { t: f.time, last: f.time, c, s: f.side, z, usd: z * px, u: u.toLowerCase(), ids: [f.tid] }); }
       }
     },
     end() {
       for (const o of open.values()) close(o); open.clear(); rows.sort((a, b) => a[0] - b[0]); const users = new Map();
       for (const [k, v] of pos) if (v >= BIG) { const [u, c] = k.split(' '), id = u + (c.startsWith('xyz:') ? ' xyz' : ' '); users.set(id, Math.max(users.get(id) || 0, v)); }
-      return { rows, fills, bad, users: [...users].map(([k, v]) => [...k.split(' '), Math.round(v)]) };
+      return { rows, big, fills, bad, users: [...users].map(([k, v]) => [...k.split(' '), Math.round(v)]) };
     },
   };
 }
@@ -58,7 +58,7 @@ async function main(t, out) {
   for await (const s of readline.createInterface({ input: z.stdout, crlfDelay: Infinity })) c.line(s);
   if (await code !== 0 || got !== +r.headers['content-length']) throw Error('file incomplete'); const q = c.end(); if (!q.fills) throw Error('unknown format');
   fs.writeFileSync(out, zlib.gzipSync(q.rows.map(x => JSON.stringify(x)).join('\n') + (q.rows.length ? '\n' : '')));
-  console.log(JSON.stringify({ etag: r.headers.etag, mb: Math.round(got / 1e5) / 10, sec: Math.round((Date.now() - began) / 100) / 10, rss: Math.round(process.memoryUsage().rss / 1048576), fills: q.fills, bad: q.bad, n: q.rows.length, usd: Math.round(q.rows.reduce((a, x) => a + x[7], 0)), users: q.users }));
+  console.log(JSON.stringify({ etag: r.headers.etag, mb: Math.round(got / 1e5) / 10, sec: Math.round((Date.now() - began) / 100) / 10, rss: Math.round(process.memoryUsage().rss / 1048576), fills: q.fills, bad: q.bad, n: q.rows.length, usd: Math.round(q.rows.reduce((a, x) => a + x[7], 0)), users: q.users, big: q.big }));
 }
 module.exports = { key, head, sign, collector, pathOf, HOUR };
 if (require.main === module) main(+process.argv[2], process.argv[3]).catch(e => { console.error(e.message); process.exit(1); });

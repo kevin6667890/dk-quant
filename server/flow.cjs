@@ -27,7 +27,7 @@ module.exports = function createFlow(api) {
 
   class Sym {
     constructor(sym) {
-      this.sym = sym; this.base = sym.replace(/USDT$/, ''); this.id = 'f:' + sym + ':'; this.clients = new Set(); this.usedAt = this.born = Date.now(); this.dead = false;
+      this.sym = sym; this.base = sym.replace(/USDT$/, ''); this.id = 'f:' + sym + ':'; this.clients = new Set(); this.usedAt = this.born = Date.now(); this.dead = false; this.late = {};
       this.books = new Map(); this.tape = []; this.out = []; this.lastTrade = {};
       this.n = 0; this.nAt = Date.now(); this.tps = 0; this.lags = []; this.views = new Map(); this.deep = null; this.deepAt = 0; this.timers = [];
       [this.coin, this.units] = more.unit(this.base); this.moreOpen = new Map(); this.dec = 0;
@@ -111,20 +111,23 @@ module.exports = function createFlow(api) {
       this.books.set(v, { b: st.b, a: st.a, bb, ba, at: Date.now() });
     }
 
+    // The venue's own time against ours, before anything is done to it: for lag.cjs. At most 1,000 a minute are kept, evenly among all. What is over a minute old
+    // comes with a new connection and is history, not a late trade.
+    note(v, ms, shown) { const r = this.late[v] ||= { n: 0, off: 0, l: [], max: -Infinity }; if (!shown) { if (Math.abs(ms) < MIN) r.off++; return; } r.n++; if (ms > r.max) r.max = ms; if (r.l.length < 1000) r.l.push(ms); else { const k = Math.floor(Math.random() * r.n); if (k < 1000) r.l[k] = ms; } }
     trade(v, id, p, q, t, buy) {
       const dec = String(p).replace(/0+$/, '').split('.')[1]?.length || 0; if (v === 'Binance' && dec > this.dec) this.dec = Math.min(12, dec);
-      p = +p; q = +q; t = +t; const now = Date.now(); if (!(p > 0 && q > 0) || !(t > now - 30000 && t < now + 10000)) return;
+      p = +p; q = +q; t = +t; const now = Date.now(); if (!(p > 0 && q > 0)) return; if (!(t > now - 30000 && t < now + 10000)) { this.note(v, now - t, false); return; }
       const seen = this['seen' + v] || (this['seen' + v] = new Set()); id = String(id); if (seen.has(id)) return; seen.add(id); if (seen.size > 8192) seen.delete(seen.values().next().value);
-      this.lastTrade[v] = now; this.ref = p; this.refAt = now; this.n++; if (this.lags.push(now - t) > 200) this.lags.shift();
+      this.note(v, now - t, true); this.lastTrade[v] = now; this.ref = p; this.refAt = now; this.n++; if (this.lags.push(now - t) > 200) this.lags.shift();
       const x = [VENUES.indexOf(v), p, +q.toPrecision(8), t, buy ? 1 : 0]; this.tape.push(x); if (this.tape.length > 400) this.tape.splice(0, 200); if (this.clients.size) this.out.push(x);
     }
     // A trade from one of the other nine, in that venue's units. The same letters can mean another coin elsewhere, so the price
     // must be within 3% of the main four; it is shown with Binance's decimals. Some of these feeds run late: a fill is shown when it arrives instead of holding up the rest.
     extra(v, units, id, p, q, t, buy) {
-      const now = Date.now(), k = this.units / units; p *= k; q /= k; t = +t; if (!(p > 0 && q > 0) || !(t > now - 5000 && t < now + 5000)) return;
+      const now = Date.now(), k = this.units / units; p *= k; q /= k; t = +t; if (!(p > 0 && q > 0)) return; if (!(t > now - 5000 && t < now + 5000)) { this.note(v, now - t, false); return; }
       if (!(now - this.refAt < 60000) || Math.abs(p / this.ref - 1) > .03) return;
       const seen = this['seen' + v] || (this['seen' + v] = new Set()); id = String(id); if (seen.has(id)) return; seen.add(id); if (seen.size > 4096) seen.delete(seen.values().next().value);
-      this.lastTrade[v] = now; this.n++; const x = [ALL.indexOf(v), +p.toFixed(this.dec), +q.toPrecision(8), Math.min(now, Math.max(t, now - 200)), buy ? 1 : 0];
+      this.note(v, now - t, true); this.lastTrade[v] = now; this.n++; const x = [ALL.indexOf(v), +p.toFixed(this.dec), +q.toPrecision(8), Math.min(now, Math.max(t, now - 200)), buy ? 1 : 0];
       this.tape.push(x); if (this.tape.length > 400) this.tape.splice(0, 200); if (this.clients.size) this.out.push(x);
     }
     // [venues with a working connection, venues that have this coin]
@@ -187,6 +190,9 @@ module.exports = function createFlow(api) {
       if (client.flowSym) { syms.get(client.flowSym)?.clients.delete(client); client.flowSym = null; client.flowOn = false; }
       if (typeof sym !== 'string' || !/^[A-Z0-9]{1,20}USDT$/.test(sym)) return;
       const s = open(sym); if (s) { s.clients.add(client); s.usedAt = Date.now(); client.flowSym = sym; }
+    },
+    lags() {
+      const o = {}; for (const s of ALWAYS) { const x = syms.get(s); if (!x) continue; o[s] = {}; for (const v in x.late) { const r = x.late[v], l = r.l.sort((a, b) => a - b); o[s][v] = r.n ? [r.n, l[l.length >> 1], l[Math.floor(l.length * .95)], r.max, r.off] : [0, null, null, null, r.off]; } x.late = {}; } return o;
     },
     status() {
       const o = {}, now = Date.now();

@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 42;
+const VERSION = 43;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -73,6 +73,7 @@ function event(x) {
   if (!x.symbol || !sideOf(x.side) || !Number.isFinite(x.t) || x.t < started - 120000 || x.t < now - 600000 || x.t > now + 120000 || !(x.price > 0)) return;
   x.base = baseOf(x.base || x.symbol); if (!x.base) return;
   x.amount = Number.isFinite(x.amount) && x.amount > 0 ? x.amount : null;
+  const { u, fills, ...rest } = x; x = rest; // the account and its fills stay on this server
   const key = x.id ? [x.venue, x.symbol, x.side, x.id].join('|') : [x.venue, x.symbol, x.side, x.t, x.price, x.amount, x.qty].join('|');
   if (S.seen.has(key)) return;
   S.seen.set(key, x.t);
@@ -88,7 +89,7 @@ function event(x) {
   }
   // part: Hyperliquid's accounts that are watched (whales.cjs). The files of hl.cjs have all of them, so only the live list and its
   // totals take these; the history, the leaderboard and the download do not, or they would be there twice.
-  if (x.part) { live.push(x); if (live.length > 5000) live.shift(); board.part(x); try { fs.appendFileSync(LIVE, J(x) + '\n'); } catch { } } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
+  if (x.part) { const own = { ...x, u, fills, got: now, version: VERSION }; live.push(own); if (live.length > 5000) live.shift(); board.part(x); try { fs.appendFileSync(LIVE, J(own) + '\n'); } catch { } } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
 }
 function flush() { flushTimer = 0; const e = queue; queue = []; send(JSON.stringify({ k: 'e', e })); }
 const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
@@ -251,13 +252,14 @@ const okxAccount = require('./okx.cjs')({ sendTo: (c, text) => { if (c.readyStat
 const home = require('./home.cjs')({ gone: p => journal.run(p), onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 const oi = require('./oi.cjs')({ log, dir: path.join(path.dirname(FILE), 'oi'), read: home.read, coins: () => ['BTCUSDT', 'ETHUSDT', ...home.coins()] });
 const dayOf = t => { const q = parts(t); return { start: midnight(q.year, q.month, q.day), end: midnight(q.year, q.month, q.day + 1) }; };
-const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), hour: async (t, f) => { await board.hour(t, f); await caught(t, f); }, seen: (l, t) => whales.seen(l, t) });
-// How many of an hour's liquidations of 25,000 dollars or more the live list had: known once the file of that hour is there.
-let liveRate = null;
-async function caught(t, file) {
-  if (t < started) return; const all = require('zlib').gunzipSync(await fs.promises.readFile(file)).toString().split('\n').filter(Boolean).map(JSON.parse).filter(x => x[7] >= 2.5e4), mine = live.filter(x => x.t >= t && x.t < t + 3600000);
-  const sum = l => Math.round(l.reduce((a, b) => a + b, 0)); liveRate = { hour: new Date(t).toISOString().slice(0, 13), file: [all.length, sum(all.map(x => x[7]))], shown: [mine.length, sum(mine.map(x => x.amount))], wrong: mine.filter(x => !all.some(y => y[2] === x.symbol && y[4] === x.side && Math.abs(y[0] - x.t) < 180000)).length };
-  log('Hyperliquid live list against the file:', JSON.stringify(liveRate));
+const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), hour: async (t, f, big) => { await board.hour(t, f); caught(t, big || []); }, seen: (l, t) => whales.seen(l, t) });
+// What was recognised at once against the file of that hour (big: its liquidations of 25,000 dollars or more, [time, last fill, coin,
+// side, dollars, quantity, account, fill numbers]). Fill by fill, by the exchange's own numbers: every fill can answer for one only.
+// Until program 42 the same coin and side within three minutes was enough, so one line of the file could vouch for many.
+let liveRate = null, liveSince = 0; // since when the live list has the fill numbers
+function caught(t, big) {
+  if (t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
+  log('Hyperliquid live list against the file:', J(liveRate)); whales.note({ t: Date.now(), check: liveRate });
 }
 const board = require('./board.cjs')({ log, dir: path.join(path.dirname(FILE), 'liq'), dayOf, late: hl.files });
 const download = require('./download.cjs')({ log, late: d => hl.files().filter(([t]) => t >= d.start && t < d.end && t >= (board.first() ?? Infinity)).map(q => q[1]), dir: path.join(path.dirname(FILE), 'liq'), days(kind) { // oldest first
@@ -265,8 +267,9 @@ const download = require('./download.cjs')({ log, late: d => hl.files().filter((
   if (kind === '1') { back(); l.pop(); } else if (kind === '7') while (l.length < 7) back(); else if (kind !== '0') { const m = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== m) { l.shift(); break; } } if (kind === 'l') { l.length = 1; back(); l.pop(); const p = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== p) { l.shift(); break; } } } }
   return l.map(d => ({ ...d, day: name(d.start + 3600000) })); } });
 const sync = require('./sync.cjs')({ file: path.join(path.dirname(FILE), 'sync.json'), log, sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
-const whales = require('./whales.cjs')({ connect, log, dir: path.join(path.dirname(FILE), 'whales'), liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
-const levels = require('./levels.cjs')({ log, dir: path.join(path.dirname(FILE), 'levels'), levels: c => whales.levels(c), mark: c => whales.mark(c) });
+const whales = require('./whales.cjs')({ connect, log, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
+const lag = require('./lag.cjs')({ log, dir: path.join(path.dirname(FILE), 'lag'), lags: () => flow.lags() });
+const levels = require('./levels.cjs')({ log, dir: path.join(path.dirname(FILE), 'levels'), version: VERSION, ages: c => whales.ages(c), levels: c => whales.levels(c), mark: c => whales.mark(c) });
 
 const mem = require('./mem.cjs'); let lastLive = null;
 const counts = () => ({ rows: S.rows.length, seen: S.seen.size, buckets: S.buckets.size, links: links.size, live: live.length, ...whales.parts() });
@@ -377,7 +380,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/status\?d=/.test(req.url)) { // Caddy passes only /status and /liq
@@ -415,14 +418,14 @@ function stop(why) { journal.stop(String(why || 'signal')); save(); hist.flush()
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
 function journalState() {
   const m = process.memoryUsage(), l = [...links.values()], h = hist.status(), w = whales.status();
   return { memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + '/' + l.length, down: l.filter(r => r.state !== '已连接').map(r => r.venue).slice(0, 12), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
 }
-journal.start(); restore(); day(); hl.prepare(); try { const l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)).filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } fs.writeFileSync(LIVE, l.map(x => J(x) + '\n').join('')); } catch { } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start();
+journal.start(); restore(); day(); hl.prepare(); { let l = []; try { l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)); } catch { } liveSince = l[0]?.since || Date.now(); l = l.filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } try { fs.writeFileSync(LIVE, [{ since: liveSince }, ...l].map(x => J(x) + '\n').join('')); } catch { } } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start(); lag.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', okxSpecs); flow.start();
