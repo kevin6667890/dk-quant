@@ -35,7 +35,7 @@ try:
       S('pointerup' if touch else 'pointerleave',.5);E("document.querySelector('.lb-body').dispatchEvent(new PointerEvent('pointerleave',{pointerId:7}))");ok(f'{n}: gone when let go',lab()=='')
       pg.click('[data-span=allTime]');W(100)
       if touch:S('pointerdown',.5)
-      S('pointermove',.5);ok(f'{n}: all time: with the year',re.match(r'2026/\d+/\d+ \$',lab()),lab());S('pointercancel',.5);pg.click('[data-span=day]');W(100)
+      S('pointermove',.5);ok(f'{n}: all time: with the year',re.match(r'20\d\d/\d+/\d+ \$',lab()),lab());S('pointercancel',.5);pg.click('[data-span=day]');W(100)
       if touch:S('pointerdown',.5)
       S('pointermove',.5);ok(f'{n}: one day: the time alone',re.match(r'\d\d:\d\d \$',lab()),lab());S('pointercancel',.5);E("document.querySelector('.lb-body').dispatchEvent(new PointerEvent('pointerleave',{pointerId:7}))");ok(f'{n}: buttons still work, scrolling left to the page',E("getComputedStyle(document.querySelector('.ac-c')).touchAction")=='pan-y')
       pg.click('.lb-x');W(200);ok(f'{n}: no errors',not er,er);cx.close()

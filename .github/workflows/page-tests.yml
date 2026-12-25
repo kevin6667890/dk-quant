@@ -1,0 +1,50 @@
+# The page tests with WebKit, the engine of the iPad. They only warn: GitHub Pages publishes main at once, and the server waits for
+# "server-tests" alone (tests.yml). A failure is a red cross at the commit and GitHub's own mail to whoever pushed; pictures and logs are kept for a week.
+name: 网页测试
+on:
+  push:
+    branches: [main]
+    paths: [index.html, accounts.js, 'tools/*.py', tools/page-tests.sh, .github/workflows/page-tests.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: page-tests
+  cancel-in-progress: true
+jobs:
+  page-tests:
+    name: page-tests (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 1, tests: v114 v105 v107 }
+          - { part: 2, tests: v113 v110 v101 v98t }
+          - { part: 3, tests: accounts v108 v111 v109 }
+          - { part: 4, tests: v114r v115 v116 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # Version and fonts as where the tests were written: Playwright 1.63.0 brings WebKit 26.6; without Inter and Noto the widths differ.
+      - run: |
+          pip install -q playwright==1.63.0
+          python -m playwright install --with-deps webkit
+          sudo apt-get install -y -q fonts-inter fonts-noto-cjk >/dev/null
+          fc-match Inter | grep Inter && fc-match 'sans-serif:lang=zh-cn' | grep 'Noto Sans CJK'
+      - run: sh tools/page-tests.sh ${{ matrix.tests }}
+        env:
+          LOGS: /tmp/page-tests
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: page-tests-${{ matrix.part }}
+          path: |
+            /tmp/page-tests/*.log
+            /tmp/v1*.png
+            /tmp/v98t*.png
+          if-no-files-found: ignore
+          retention-days: 7
