@@ -3746,18 +3746,19 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   bookoff:[()=>bookOff,v=>{if(BOOK_OFFS.includes(v))setBookOff(v);}],
   marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set(MARK_KEY,J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
   iv:[()=>Object.fromEntries(Object.entries(coinIv).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{for(const [id,i] of Object.entries(v))if(map[id]&&Object.hasOwn(chartIntervals,i)&&coinIv[id]!==i){coinIv[id]=i;const l=livePanels.filter(c=>c.id===id);if(l.length===1&&l[0].interval!==i){loadLive(l[0],i);noteLayout();window.dkPhIv?.();}}safeStorage.set('dk_iv',J(coinIv));}],
-   // Accounts kept in the board. Nothing until the first one is kept here: an empty list must not wipe another device's.
-  fav:[()=>dkFav.get()||undefined,v=>dkFav.put(v)],
+  // Accounts kept in the board. Nothing until the first one is kept here: an empty list must not wipe another device's.
+  // Each device's own additions and removals since they last agreed are kept, so nobody's list replaces another's.
+  fav:[()=>dkFav.get()||undefined,v=>{let was=[];try{was=JSON.parse(S.known.fav||'[]')||[];}catch{}const mine=dkFav.get()||[],add=mine.filter(u=>!was.includes(u)),gone=was.filter(u=>!mine.includes(u));dkFav.put([...add,...v.filter(u=>!add.includes(u)&&!gone.includes(u))]);}],
  };
  if(phoneMQ.matches)delete FIELDS.marks; // the phone's small chart has its own switches
  const all=()=>Object.fromEntries(Object.entries(FIELDS).map(([k,f])=>[k,f[0]()]));
  const changed=()=>{const o={};for(const [k,f] of Object.entries(FIELDS)){const v=f[0]();if(J(v)!==S.known[k])o[k]=v;}return o;};
  const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(J({op:'sync',...o}));return true;}catch{return false;}};
  function take(set){if(!set||typeof set!=='object')return;let any=false;for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null&&J(set[k])!==J(f[0]())){try{f[1](set[k]);any=true;}catch(e){console.warn('sync',k,e);}}
-  for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null)S.known[k]=J(f[0]()); // also when it was not usable here: it is not sent back
+  for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null)S.known[k]=J(k==='fav'?set[k]:f[0]()); // also when it was not usable here: it is not sent back
   keep();if(any&&$('settings').classList.contains('visible'))populateSettings();}
  let sent={};
- function hello(){if(!S||!homeLinked())return;on=false;sent=changed();post({a:'hello',key:S.key,make:S.make?1:undefined,set:sent});}
+ function hello(){if(!S||!homeLinked())return;on=false;sent=changed();delete sent.fav;/* first what the others have */post({a:'hello',key:S.key,make:S.make?1:undefined,set:sent});}
  window.dkSyncLink=hello;
  window.dkSync=q=>{
   busy=0;if(q.err){note=q.err;holding=Date.now()+20000;return render();}
