@@ -3065,7 +3065,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
- async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length||owing().length){historyStatus=rows.length?'负债没有报价，先不算':'录入持仓后显示';historyLoading=false;return;}
+ let histAt=0,histTries=0; // a start of the day that could not be read is asked for again after 1, 2, 4 ... 32 minutes
+ async function loadHistory(){histAt=Date.now();const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length||owing().length){historyStatus=rows.length?'负债没有报价，先不算':'录入持仓后显示';historyLoading=false;return;}
  const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
  // Hourly candles: Toronto's midnight is not a boundary of Binance's daily ones. 1000 hours are 41 days; older ones are in the archive.
@@ -3174,7 +3175,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function step(t){frame=0;if(!active()||document.hidden)return;
  const covered=mode==='mini'&&document.body.classList.contains('modal-open');
  if(covered&&t-lastLiveFrame<195){frame=requestAnimationFrame(step);return}
- if(covered)lastLiveFrame=t;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();if(startDay(now)!==day){loadHistory();if(!calendar.hidden){calendarMonth=monthOf(day);buildCalendar();}}const a=actual();
+ if(covered)lastLiveFrame=t;if(t-lastFrame>=32){lastFrame=t;const now=Date.now();const newDay=startDay(now)!==day,again=!newDay&&opening===null&&!historyLoading&&histTries<6&&now-histAt>6e4*2**histTries&&cfg.rows.length&&!owing().length;if(newDay||again){histTries=again?histTries+1:0;loadHistory();if(!calendar.hidden){calendarMonth=monthOf(day);buildCalendar();}}const a=actual();
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
  cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs((target-prev)*r.q)<.005?target:prev+(target-prev)*.42;gross+=val(r,shown[i]);if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(r.perp||shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':(r.perp?'名义 ':'')+money(Math.abs(p*r.q)));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100*(r.q<0?-1:1)):'—');}});
