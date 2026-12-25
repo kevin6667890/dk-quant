@@ -4,7 +4,8 @@
 // Lines: [time ms, coin, price (mid), mark price, oracle price, seconds since the mark price came, open interest in coins,
 // accounts, share of open interest known long %, short %, liquidations [[step, long, short, passed and not answered yet], ...],
 // stops [[step, stops, take profits, passed], ...]]. Thousands of dollars; price of a step = exp(step / 2000), within 25% of the
-// price. Mark, oracle and open interest are null while they are older than a minute. A minute without a line: nothing was known.
+// price; then (since program 43) the program that found them and the minutes since the positions, and since the stops, were last asked:
+// [median, 90%, median, 90%], weighed by nothing but their number. Mark, oracle and open interest are null while they are older than a minute. A minute without a line: nothing was known.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { pipeline } = require('stream/promises');
 const COINS = ['BTC', 'ETH'], MIN = 60000, MIN_FREE = 3e9;
 
@@ -17,7 +18,7 @@ module.exports = function createLevels(api) {
     const t = now(); let text = '';
     for (const c of COINS) {
       const l = api.levels(c); if (!l || !l.liq.length && !l.stops.length) continue; const m = api.mark(c), old = m ? Math.round((t - m.at) / 1000) : null, good = old !== null && old < 60; if (!good) stat.noMark++;
-      text += JSON.stringify([t, c, l.px, good ? m.mark : null, good ? m.oracle : null, old, good ? m.oi : null, l.cover.n, l.cover.long, l.cover.short, l.liq, l.stops]) + '\n';
+      text += JSON.stringify([t, c, l.px, good ? m.mark : null, good ? m.oracle : null, old, good ? m.oi : null, l.cover.n, l.cover.long, l.cover.short, l.liq, l.stops, api.version ?? null, api.ages?.(c) ?? null]) + '\n';
     }
     if (!text) return;
     try { const s = await fs.promises.statfs(dir); if (s.bavail * s.bsize < MIN_FREE) throw Error('disk nearly full'); await fs.promises.appendFile(path.join(dir, day(t) + '.jsonl'), text); stat.lines += text.split('\n').length - 1; stat.last = t; stat.bytes = text.length; stat.issue = ''; } catch (e) { fail(e); }

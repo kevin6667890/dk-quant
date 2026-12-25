@@ -36,7 +36,7 @@ module.exports = function createHl(api) {
       else if (old ? h.etag === old.etag : h.modified < t + HOUR + 30 * MIN && age < 3 * HOUR) { wait(5 * MIN); refused = 0; if (old) say(''); }
       else {
         const q = await read(t); readAt = now(); refused = 0; have.add(t); later.delete(t); again.delete(t); if (!old && age < 6 * HOUR) again.set(t, { etag: q.etag, at: readAt + 70 * MIN });
-        const { users, etag, ...rest } = q; last = { hour: new Date(t).toISOString().slice(0, 13), ...rest }; await api.hour(t, path.join(dir, name(t))); added += api.seen(users, t + HOUR); say('');
+        const { users, etag, big, ...rest } = q; last = { hour: new Date(t).toISOString().slice(0, 13), ...rest }; await api.hour(t, path.join(dir, name(t)), big); added += api.seen(users, t + HOUR); say('');
       }
     } catch (e) { wait(10 * MIN); if (/not installed|disk/.test(e.message)) pause = n + 10 * MIN; say(e.message); }
     busy = false;
@@ -47,4 +47,16 @@ module.exports = function createHl(api) {
     start() { setInterval(tick, 15000); }, stop() { child?.kill('SIGKILL'); },
     status: () => { const top = have.size ? Math.max(...have) : null; return { key: on, upto: top === null ? null : new Date(top + HOUR).toISOString(), hours: have.size, last, added, waits: waits && !have.has(Date.parse(waits.hour + ':00:00Z')) ? waits : null, issue }; },
   };
+};
+// big: the file's liquidations of 25,000 dollars or more, [time, last fill, coin, side, dollars, quantity, account, fill numbers];
+// mine: what was recognised at once, { u, symbol, t, got, amount, fills }. Each fill of the file can vouch for one of mine only.
+module.exports.match = function match(big, mine, t, knows) {
+  const fills = new Map(), usd = l => Math.round(l.reduce((a, q) => a + q[4], 0)), used = new Set(), late = []; let wrong = 0, wrongUSD = 0, twice = 0;
+  for (const q of big) for (const id of q[7]) fills.set(q[6] + q[2] + id, q);
+  const got = new Set(); for (const x of mine) {
+    const own = String(x.u).split('@')[0] + x.symbol; let hit = 0; for (const id of x.fills) { const k = own + id; if (!fills.has(k)) continue; if (used.has(k)) twice++; else hit++; used.add(k); got.add(fills.get(k)); }
+    if (hit) late.push(x.got - x.t); else if (x.t >= t && x.t < t + HOUR && x.amount >= 2.6e4) { wrong++; wrongUSD += x.amount; }
+  }
+  const part = big.filter(q => got.has(q)), miss = big.filter(q => !got.has(q)), all = part.flatMap(q => q[7].map(id => q[6] + q[2] + id)), known = miss.filter(q => knows(q[6], q[2])).length; late.sort((a, b) => a - b);
+  return { file: [big.length, usd(big)], found: [part.length, usd(part)], fills: [all.filter(k => used.has(k)).length, all.length], missed: { known, unknown: miss.length - known }, wrong: [wrong, Math.round(wrongUSD)], twice, seconds: late.length ? [Math.round(late[late.length >> 1] / 1000), Math.round(late.at(-1) / 1000)] : null };
 };

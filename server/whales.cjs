@@ -107,7 +107,7 @@ module.exports = function createWhales(api) {
     a.due = now + wait(a) * (.9 + Math.random() * .2);
     let stays = false; for (const c of gone) { // the price went through these; what is left of the position?
       const w = old[c], left = Math.max(0, (real[c] || 0) / w[0]); if (left >= .9) { stays = true; continue; } const lost = (1 - left) * Math.abs(w[0]) * w[2]; stat.gone++;
-      note({ t: now, u, c, was: w.slice(0, 3), left: +left.toFixed(3) }); if (lost >= 2.5e4) { doubt.push({ u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, size: w[0], now: real[c] || 0, since: prev, t: now }); doubts(); } else tell(c, w[2], 'u', lost, lost / (1 - left)); // too small to look up
+      note({ t: now, u, c, was: w.slice(0, 3), left: +left.toFixed(3), seen: prev }); /* seen: when it was last known to be there */ if (lost >= 2.5e4) { doubt.push({ u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, size: w[0], now: real[c] || 0, since: prev, t: now }); doubts(); } else tell(c, w[2], 'u', lost, lost / (1 - left)); // too small to look up
     }
     // Liquidations follow the mark price: a position the last price has passed can still be there. Asked again after 15 s, 30 s ... 5 min.
     a.dull = stays ? Math.min(5 * MIN, (a.dull || 7500) * 2) : 0; a.quiet = now + a.dull;
@@ -141,11 +141,11 @@ module.exports = function createWhales(api) {
       const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let old = 0; const by = new Map();
       // Only what was really taken: large positions are liquidated a fifth at a time. An account with one margin for all its coins can lose
       // some of another coin too, whose own price reached nothing: those of the last ten minutes count as well.
-      for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f }); q.n++; q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; }
+      for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f, first: f.time, ids: [] }); q.n++; q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; if (f.time < q.first) q.first = f.time; q.ids.push(f.tid); }
       if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!addsUp(l, x)) again(x, l.some(f => f.coin === c) ? 'fills do not add up' : 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
       for (const [k, q] of by) {
-        if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true });
-        stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n }); }
+        if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true, u, fills: q.ids });
+        stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n, at: [q.first, q.end.time] }); } // at: when it happened; t: when it was known here
     } catch (e) { stat.failed++; again(x, e.message); }
   }
   const stale = o => o[7] > 0 && Date.now() - o[7] > 2 * MIN;
@@ -153,8 +153,8 @@ module.exports = function createWhales(api) {
   // An order whose price was reached is gone: triggered, or withdrawn? A changed order gets a new number, the old one counts as withdrawn.
   // Without a clear answer it is neither.
   async function fate(u, x, tries = 0) {
-    let s = ''; try { s = (await post({ type: 'orderStatus', user: whose(u).user, oid: x[6] })).order?.status || ''; } catch { stat.failed++; } const row = { t: Date.now(), u, c: x[0], order: x[4], price: x[2], size: x[3] };
-    if (s === 'filled' || s === 'triggered') { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ ...row, triggered: 1 }); } else if (/cancel/i.test(s)) stat.withdrawn++;
+    let s = '', at; try { const d = (await post({ type: 'orderStatus', user: whose(u).user, oid: x[6] })).order; s = d?.status || ''; at = d?.statusTimestamp; } catch { stat.failed++; } const row = { t: Date.now(), u, c: x[0], order: x[4], price: x[2], size: x[3], at };
+    if (s === 'filled' || s === 'triggered') { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ ...row, triggered: 1 }); } else if (/cancel/i.test(s)) { stat.withdrawn++; note({ ...row, withdrawn: s }); }
     else if (tries < 2) setTimeout(() => fate(u, x, tries + 1), 5000 * (tries + 1)); else lost(x, row, s || 'no answer');
   }
   function lost(x, row, why) { stat.unsure++; tell(x[0], x[2], 'v', x[2] * x[3]); note({ ...row, unknown: why }); }
@@ -166,6 +166,8 @@ module.exports = function createWhales(api) {
       // An order can stay listed although its condition is met: from 2 minutes after that was first seen it is neither shown nor asked about.
       for (const x of o) if (passed(x, a.oat)) x[7] = old?.find(y => y[6] === x[6])?.[7] || a.oat;
       a.o = o.length ? o.slice(0, 200) : null;
+      // Stops of 100,000 dollars or more that went although the price never came: withdrawn or moved. Without them a study would only know the ones that were hit.
+      if (old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (x[2] * x[3] >= BIG && !left.has(x[6]) && !(was && was.has(x[6]))) note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], removed: 1, seen: before }); }
       if (was && old) { const left = new Set(o.map(x => x[6])); const l = old.filter(x => was.has(x[6]) && !left.has(x[6])).sort((x, y) => y[2] * y[3] - x[2] * x[3]); for (const x of l.slice(0, 12)) await fate(u, x); for (const x of l.slice(12)) lost(x, { t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3] }, 'not asked'); }
     } catch { stat.failed++; if (was) { a.ohit = was; a.oat = before; a.owait = Date.now() + 15000; } } // what the price reached is not forgotten
   }
@@ -241,10 +243,13 @@ module.exports = function createWhales(api) {
     return { px, cover: cover(c), liq: out(liq), stops: out(st), done: lately(c) };
   }
   function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v, was] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; q[4] += was; } else m.set(k + kind, [t, k, kind, v, was]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000)), ...(q[2] === 'r' || q[2] === 'u' ? [q[4] > q[3] * (1 + 1e-9) ? Math.max(1, Math.min(99, Math.round(100 * q[3] / q[4]))) : 100] : [])]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
+  // Minutes since the positions of a coin, and its stops, were last asked: [median, 90%, median, 90%].
+  function ages(c) { const now = Date.now(), p = [], o = []; for (const [, a] of accounts) { if (a.p?.[c]) p.push(now - a.at); if (a.o && a.o.some(x => x[0] === c)) o.push(now - a.oat); } const m = (l, q) => l.length ? +(l[Math.floor(l.length * q)] / MIN).toFixed(1) : null; for (const l of [p, o]) l.sort((x, y) => x - y); return [m(p, .5), m(p, .9), m(o, .5), m(o, .9)]; }
   const cache = new Map();
   return {
+    ages, note, knows: (u, c) => accounts.has(c.startsWith('xyz:') ? u + '@xyz' : u),
     seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, t) => a + t.n, 0), done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
-    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
+    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); note({ t: Date.now(), start: api.version ?? null }); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), d: { k: 'whales', s, ...(levels(c) || { none: true }) } }; if (cache.size > 60) cache.clear(); cache.set(c, r); }
       // Pages up to V104 have no words for r, u and v: they do not get them. Until server 41 they were told g, closed, which was wrong.
