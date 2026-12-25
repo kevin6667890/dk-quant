@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-25 中午，V114）
+# DK Quant 交接（2026-12-25 中午，V115）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -134,6 +134,7 @@
 路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
 - **常用**：`v96.py` 单位、股票、手机、下载 · `v92.py` 拖动、穿过价位 · `v91.py` 时段 · `v90.py` 同步 · `v89.py` 爆仓和结构 · `v97.py` 网页报错 · `v75.py` 手机版 · `v68.py` 账户和净值 · `v63e.py` 推送
+- `v115.py` 顶上指数栏
 - **V114 起**：`v114.py`、`v114r.py`（后面可以跟 `money`、`gap`、`box`、`gold` 等只跑一部分），路径不写死 · `sync-test.cjs` 收藏合并 · `room-test.cjs` 名单满了 · `quiet-test.cjs` 漏抓的爆仓
 - `hl-test.cjs` 假亚马逊（加 `big` 测整个大小）· `v99.py` 爆仓榜和整个服务器，路径不写死
 - **服务器**：`whales-test.cjs` 假 Hyperliquid · `unsure-test.cjs` 查不到时怎么说 · `raw-test.cjs` 原始数据和一对一核对 · `whales-check.cjs` 跟官方对账 · `journal-test.cjs` 日志 · `download-test.cjs` 下载
