@@ -17,7 +17,7 @@ const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), 
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
-  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, issue: '' };
+  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation, g position gone
   const done = {}, tell = (c, price, kind, v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v]); if (l.length > 3000) l.splice(0, 1000); };
   // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed. Fixed arrays
@@ -40,7 +40,7 @@ module.exports = function createWhales(api) {
   let pause = 0, points = 0, orderPoints = 0, busy = 0, lines = [], writing = false, saving = false, sent = 0;
   // What was really spent in the last 60 s, by the exchange's own prices: whoever goes over 1200 gets nothing for a while, so a
   // question that would is held back. Fills cost more the more there are (one point per 20), known only afterwards.
-  const COST = { clearinghouseState: 2, frontendOpenOrders: 20, userFillsByTime: 20, metaAndAssetCtxs: 20 }, spent = []; let sum = 0;
+  const COST = { clearinghouseState: 2, orderStatus: 2, frontendOpenOrders: 20, userFillsByTime: 20, metaAndAssetCtxs: 20 }, spent = []; let sum = 0;
   for (let k = 0; k < 60; k++) { spent.push([Date.now() - 60000 + k * 1000, POINTS / 60]); sum += POINTS / 60; } // the program before a restart spent too
   const pay = n => { spent.push([Date.now(), n]); sum += n; stat.peak = Math.max(stat.peak, Math.round(spentNow())); };
   const spentNow = () => { const from = Date.now() - 60500; while (spent.length && spent[0][0] < from) sum -= spent.shift()[1]; return sum; };
@@ -72,7 +72,9 @@ module.exports = function createWhales(api) {
   function rank(a) { if (a.hit) return 0; if (!a.p) return 5; const s = size(a); if (s < 1000) return a.hot ? 2 : 6; const d = near(a); return d < .03 ? 0 : d < .1 ? 1 : a.hot ? 2 : s >= BIG ? 3 : 4; }
   // Orders: every 20 minutes where some are known, whatever the size of the position; every two hours for positions of 500,000 dollars
   // or more without any, sooner after they traded. What the positions leave over goes here once the large ones are up to date.
-  const orderWait = a => a.o ? 20 * MIN : a.oh ? 10 * MIN : 120 * MIN;
+  // Close to the price more often: somebody who moves or withdraws a stop does it there.
+  const stopNear = a => { let d = 9; for (const x of a.o) if (mids[x[0]]) d = Math.min(d, Math.abs(x[2] / mids[x[0]] - 1)); return d; };
+  const orderWait = a => a.o ? (stopNear(a) < .01 ? 5 : 20) * MIN : a.oh ? 10 * MIN : 120 * MIN;
   let spare = 0;
   function nextOrders(now) {
     let best = null, top = 0; for (const e of accounts) { const a = e[1]; if (!a.p) continue; const over = (now - a.oat) / orderWait(a); if (over < 1) continue; const s = size(a); if (a.o ? s < 1000 : s < 5e5) continue; const r = Math.min(20, over) * (a.o ? 1000 : a.oh ? 100 : 1) * Math.cbrt(Math.min(s, 5e7) / 5e5); if (r > top) { top = r; best = e; } } return best;
@@ -121,11 +123,14 @@ module.exports = function createWhales(api) {
   const told = new Set(); // fills already counted: a position can be liquidated in several steps
   async function verify(u, c, from, level, lost) {
     try {
-      const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let n = 0, sum = 0, z = 0, old = 0, end = null;
-      for (const f of l) if (f.coin === c && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = c + f.tid; if (told.has(id)) { old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); n++; sum += f.px * f.sz; z += +f.sz; if (!end || f.time >= end.time) end = f; }
-      if (!n) { if (!old) tell(c, level, 'g', lost); } else {
-        if (sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: c, base: baseOf(c), side: end.side === 'A' ? 'SELL' : 'BUY', t: end.time, price: sum / z, qty: z, amount: sum, id: 'w' + end.tid, part: true });
-         stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + sum); tell(c, level, 'l', sum); note({ t: Date.now(), u, c, liquidated: Math.round(sum), fills: n }); }
+      const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let old = 0; const by = new Map();
+      // Only what was really taken: large positions are liquidated a fifth at a time. An account with one margin for all its coins can lose
+      // some of another coin too, whose own price reached nothing: those of the last ten minutes count as well.
+      for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f }); q.n++; q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; }
+      if (!by.has(c) && !old) tell(c, level, 'g', lost);
+      for (const [k, q] of by) {
+        if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true });
+        stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n }); }
     } catch { stat.failed++; tell(c, level, 'g', lost); }
   }
   const stale = o => o[7] > 0 && Date.now() - o[7] > 2 * MIN;
@@ -138,7 +143,8 @@ module.exports = function createWhales(api) {
       // An order can stay listed although its condition is met: from 2 minutes after that was first seen it is neither shown nor asked about.
       for (const x of o) if (passed(x, a.oat)) x[7] = old?.find(y => y[6] === x[6])?.[7] || a.oat;
       a.o = o.length ? o.slice(0, 200) : null;
-      if (was && old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (was.has(x[6]) && !left.has(x[6])) { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], triggered: 1 }); } }
+      // The price reached it and it is gone: triggered, or withdrawn? A changed order gets a new number, the old one counts as withdrawn.
+      if (was && old) { const left = new Set(o.map(x => x[6])); for (const x of old.filter(x => was.has(x[6]) && !left.has(x[6])).sort((x, y) => y[2] * y[3] - x[2] * x[3]).slice(0, 12)) { let s = ''; try { s = (await post({ type: 'orderStatus', user: whose(u).user, oid: x[6] })).order?.status || ''; } catch { stat.failed++; } if (s !== 'filled' && s !== 'triggered') { stat.withdrawn++; continue; } stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], triggered: 1 }); } }
     } catch { stat.failed++; }
   }
   // Holders of 100,000 dollars or more in an hour that ended at t (hl.cjs): asked within 20 minutes unless they were asked since.

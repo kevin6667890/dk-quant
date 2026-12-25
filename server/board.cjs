@@ -32,6 +32,9 @@ module.exports = function createBoard(api) {
     try { for await (const s of readline.createInterface({ input: fs.createReadStream(file).on('error', () => { }).pipe(zlib.createGunzip()) })) { let x; try { x = JSON.parse(s); } catch { continue; } into(d, x[0], x[1], x[3], x[4], x[7]); } } catch (e) { api.log('leaderboard', path.basename(file), e.message); return; }
     late.set(t, d); cache.clear();
   }
+  // Those of Hyperliquid that were recognised at once (whales.cjs): they stand in for an hour until its file is there.
+  const parts = [], HOUR = 3600000;
+  function part(x) { parts.push(x); while (parts.length && parts[0].t < Date.now() - 12 * HOUR) parts.shift(); cache.clear(); }
   // The files are opened, and today's length noted, before anything new is written; so nothing is counted twice.
   async function load() {
     const from = new Date(refresh().at(-1).start).toISOString().slice(0, 10), open = [];
@@ -60,12 +63,13 @@ module.exports = function createBoard(api) {
     const hit = cache.get(d); if (hit && Date.now() - hit.at < 2000) return hit.text;
     const l = refresh(), use = d === 7 ? l : [l[d]], o = blank();
     const hours = first === null ? [] : [...late].filter(([t]) => t >= first && t >= use.at(-1).start && t < use[0].end).map(q => q[1]);
-    for (const x of [...use.map(b => days.get(b.start)), ...hours]) { if (!x) continue; sum(new Map([['', o.all]]), [['', x.all]]); sum(o.v, x.v); sum(o.c, x.c); o.top.push(...x.top); }
-    const c = best(o.c), text = JSON.stringify({ k: 'board', d, ready, hl: late.size ? Math.max(...late.keys()) + 3600000 : undefined, from: use.at(-1).start, to: Math.min(Date.now(), use[0].end), first, all: o.all.map(Math.round), v: best(o.v), c: c.slice(0, COINS), coins: c.length, top: o.top.sort((a, b) => b[3] - a[3]).slice(0, TOP).map(x => [x[0], x[1], x[2], Math.round(x[3]), x[4]]) });
+    const soon = blank(); for (const x of parts) if (x.t >= use.at(-1).start && x.t < use[0].end && !late.has(Math.floor(x.t / HOUR) * HOUR)) into(soon, x.t, x.venue, x.base, x.side, x.amount);
+    for (const x of [...use.map(b => days.get(b.start)), ...hours, soon]) { if (!x) continue; sum(new Map([['', o.all]]), [['', x.all]]); sum(o.v, x.v); sum(o.c, x.c); o.top.push(...x.top); }
+    const c = best(o.c), text = JSON.stringify({ k: 'board', d, ready, hl: late.size ? Math.max(...late.keys()) + 3600000 : undefined, hlPart: soon.all[2] || undefined, from: use.at(-1).start, to: Math.min(Date.now(), use[0].end), first, all: o.all.map(Math.round), v: best(o.v), c: c.slice(0, COINS), coins: c.length, top: o.top.sort((a, b) => b[3] - a[3]).slice(0, TOP).map(x => [x[0], x[1], x[2], Math.round(x[3]), x[4]]) });
     cache.set(d, { at: Date.now(), text }); return text;
   }
   return {
-    load, hour, first: () => first, add: x => count(x.t, x.venue, x.base, x.side, x.amount, x.orderOnly),
+    load, hour, part, first: () => first, add: x => count(x.t, x.venue, x.base, x.side, x.amount, x.orderOnly),
     message(ws, q) { if (q.op !== 'board') return false; if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(answer([0, 1, 7].includes(q.d) ? q.d : 0)); return true; },
     status: () => ({ ready, days: days.size, first: first && new Date(first).toISOString(), today: Math.round((days.get(refresh()[0].start)?.all || [0, 0]).slice(0, 2).reduce((a, b) => a + b, 0)) }),
   };

@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 39;
+const VERSION = 40;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -67,7 +67,7 @@ const baseOf = s => String(s || '').toUpperCase().replace(/^(PF|PI)_/, '').repla
 const stable = s => /(USDT|USDC)(-SWAP)?$/.test(String(s));
 const sideOf = v => ['BUY', 'SELL'].includes(String(v).toUpperCase()) ? String(v).toUpperCase() : null;
 const timeOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : Date.parse(v); };
-let queue = [], flushTimer = 0; const live = [];
+let queue = [], flushTimer = 0; const live = [], LIVE = path.join(path.dirname(FILE), 'hl-live.jsonl'); // kept for the time until the hour's file is there
 function event(x) {
   const now = Date.now();
   if (!x.symbol || !sideOf(x.side) || !Number.isFinite(x.t) || x.t < started - 120000 || x.t < now - 600000 || x.t > now + 120000 || !(x.price > 0)) return;
@@ -88,7 +88,7 @@ function event(x) {
   }
   // part: Hyperliquid's accounts that are watched (whales.cjs). The files of hl.cjs have all of them, so only the live list and its
   // totals take these; the history, the leaderboard and the download do not, or they would be there twice.
-  if (x.part) { live.push(x); if (live.length > 5000) live.shift(); } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
+  if (x.part) { live.push(x); if (live.length > 5000) live.shift(); board.part(x); try { fs.appendFileSync(LIVE, J(x) + '\n'); } catch { } } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
 }
 function flush() { flushTimer = 0; const e = queue; queue = []; send(JSON.stringify({ k: 'e', e })); }
 const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
@@ -422,7 +422,7 @@ function journalState() {
   const m = process.memoryUsage(), l = [...links.values()], h = hist.status(), w = whales.status();
   return { memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + '/' + l.length, down: l.filter(r => r.state !== '已连接').map(r => r.venue).slice(0, 12), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
 }
-journal.start(); restore(); day(); hl.prepare(); board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start();
+journal.start(); restore(); day(); hl.prepare(); try { const l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)).filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } fs.writeFileSync(LIVE, l.map(x => J(x) + '\n').join('')); } catch { } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start();
 server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', okxSpecs); flow.start();

@@ -35,7 +35,7 @@ try:
     def board(pg,n,d='0'):
       if n=='phone':pg.click('.phone-nav [data-tab=liq]');pg.wait_for_timeout(500)
       pg.click('#board-open');pg.wait_for_timeout(800);pg.click(f'.lb-tabs [data-d="{d}"]');pg.wait_for_timeout(1500);return pg.evaluate("[document.querySelector('.lb-head small').textContent,document.querySelector('.lb-body').textContent,document.querySelector('#liq-board').scrollWidth-document.querySelector('#liq-board').clientWidth]")
-    cx,pg,er=go(*V[0]);x=board(pg,'ipad13');ok('no key: leaderboard says nothing about Hyperliquid','Hyperliquid' not in x[0]+x[1] and '总爆仓' in x[1],x[0]);cx.close()
+    cx,pg,er=go(*V[0]);x=board(pg,'ipad13');ok('no key: only what was recognised at once, and it says so','只有当场查到的' in x[0] and '总爆仓' in x[1],x[0]);cx.close()
     open(D+'/aws.json','w').write('{"id":"AKIATEST","secret":"x"}')
     for _ in range(30):
       time.sleep(6);s=st()
@@ -45,7 +45,7 @@ try:
       cx,pg,er=go(*v)
       for d in('0','7'):
         x=board(pg,v[0],d) if d=='0' else (pg.click('.lb-tabs [data-d="7"]'),pg.wait_for_timeout(1500),pg.evaluate("[document.querySelector('.lb-head small').textContent,document.querySelector('.lb-body').textContent,document.querySelector('#liq-board').scrollWidth-document.querySelector('#liq-board').clientWidth]"))[2]
-        ok(v[0]+' '+d,'Hyperliquid 算到' in x[0] and 'Hyperliquid 是全部' in x[1] and 'XAU' in x[1] and x[2]<=0 and not [e for e in er if 'WebSocket' not in e],(x[0],x[2],'XAU' in x[1],'是全部' in x[1],er[:3]))
+        ok(v[0]+' '+d,('Hyperliquid 算到' in x[0] and 'XAU' in x[1] or d=='0' and '先放当场查到的' in x[0]) and 'Hyperliquid 是全部' in x[1] and x[2]<=0 and not [e for e in er if 'WebSocket' not in e],(x[0],x[2],'XAU' in x[1],'是全部' in x[1],er[:3]))
       n=pg.evaluate("[...document.querySelectorAll('.lb-row b.ln')].map(e=>[e.textContent,e.scrollWidth,e.clientWidth])");ok(v[0]+' long names fit',len(n)>0 and all(x[1]<=x[2] for x in n),n)
       pg.screenshot(path=D+'/'+v[0]+'.png');cx.close()
     b.close()

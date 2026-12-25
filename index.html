@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V103 · 全球行情终端</title>
+<title>V104 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3543,7 +3543,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(el.hidden||q.d!==day)return;if(!q.ready){say('服务器刚重启，正在统计…');return;}
   got=Date.now();const [a,b,n]=q.all,best=q.top[0],late=q.first&&q.first>q.from?'记录从 '+at(q.first,true).slice(0,-3)+' 开始，之前没有':'';
   // Hyperliquid's files come an hour or so late (server/hl.cjs): the time up to which they are counted is shown while it matters.
-  const hl=q.hl&&q.hl<q.to?q.hl<=q.from?'Hyperliquid 还没到':'Hyperliquid 算到 '+at(q.hl,new Date(q.hl).toDateString()!==new Date(q.to).toDateString()).slice(0,-3):'';
+  const hl=q.hl&&q.hl<q.to?q.hl<=q.from?q.hlPart?'Hyperliquid 先放当场查到的 '+q.hlPart+' 笔，完整的晚一两个小时':'Hyperliquid 还没到，晚一两个小时':'Hyperliquid 算到 '+at(q.hl,new Date(q.hl).toDateString()!==new Date(q.to).toDateString()).slice(0,-3)+(q.hlPart?'，之后只有当场查到的':''):!q.hl&&q.hlPart?'Hyperliquid 只有当场查到的 '+q.hlPart+' 笔':'';
   note.textContent=[q.d===7?'含今日':'多伦多零点起',late,hl].filter(Boolean).join(' · ');
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;
