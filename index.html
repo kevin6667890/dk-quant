@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V110 · 全球行情终端</title>
+<title>V111 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -591,7 +591,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .idx .ses{order:0;margin:0;align-self:center}.idx .ses svg{width:13px;height:13px}
 @container(max-width:290px){.name .ses u{display:none}}@container(max-width:205px){.name:has(.ses) small{display:none}.name .ses{margin-left:4px}.name .ses svg{width:14px;height:14px}}
 .mk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:264px;box-sizing:border-box;padding:5px;background:#161616;border:1px solid #484848;border-radius:9px;box-shadow:0 8px 24px #000}
-.mk-menu[hidden]{display:none}
+.mk-menu[hidden]{display:none}.mk-menu p{margin:5px 9px 6px;font:13px/1.5 system-ui;color:#9a9a9a}
 .mk-menu button{display:grid;grid-template-columns:20px auto minmax(0,1fr);align-items:center;gap:8px;width:100%;height:44px;padding:0 9px;background:none;border:0;border-radius:6px;color:#ddd;text-align:left;font:600 14px system-ui}
 .mk-menu button i{width:16px;height:16px;border:1.5px solid #6a6a6a;border-radius:4px;box-sizing:border-box}
 .mk-menu button[aria-pressed=true] i{background:#a995ff;border-color:#a995ff;box-shadow:inset 0 0 0 3px #161616}
@@ -1194,42 +1194,29 @@ function readTencent(id,values){
  if(!(Number.isFinite(price)&&price>0))return false;
  return updateQuote(id,price,{prev:prev>0?prev:null,sourceTime:tencentTime(v[30]),provider:'腾讯财经 · 沪市'});
 }
-let stockBusy=false,stockTimeout=null,stockBatch=0;
+// V111: Tencent and Eastmoney hand out quotes only as scripts. A script in this page could read everything in it, the API key too, so they
+// run in a frame of their own that has no way into this page or its storage; only values come back, and only as data.
+const OUT={frame:null,open:null,jobs:new Map(),n:0};
+addEventListener('message',e=>{if(!OUT.frame||e.source!==OUT.frame.contentWindow)return;const d=e.data;if(d==='ready')OUT.ok?.();else if(d&&OUT.jobs.has(d.i))OUT.jobs.get(d.i)(d);});
+function outside(url,names,ms){ // names: the variables the script sets; null: it calls back with the answer
+ OUT.open||=new Promise(ok=>{OUT.ok=ok;const f=OUT.frame=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.title='quotes';f.style.cssText='position:absolute;width:0;height:0;border:0;visibility:hidden';
+  f.srcdoc='<!doctype html><meta charset="utf-8"><script>addEventListener("message",e=>{if(e.source!==parent)return;const {i,u,n}=e.data,s=document.createElement("script"),cb="__q"+i;let ended=0;const end=d=>{if(ended)return;ended=1;s.remove();window[cb]=()=>{};setTimeout(()=>{delete window[cb]},120000);parent.postMessage({i,...d},"*")};if(n)for(const k of n)window[k]=undefined;else window[cb]=v=>end({v});s.async=true;if(n)s.charset="gbk";s.onload=()=>{if(n)end({v:Object.fromEntries(n.map(k=>[k,typeof window[k]==="string"?window[k]:""]))});else setTimeout(()=>end({e:1}),50)};s.onerror=()=>end({e:1});setTimeout(()=>end({e:1}),20000);s.src=u+(n?"":"&cb="+cb);document.head.append(s)});parent.postMessage("ready","*")<\/script>';document.body.append(f);});
+ return new Promise((ok,no)=>{const i=++OUT.n,end=d=>{clearTimeout(t);OUT.jobs.delete(i);d?.v===undefined?no(Error(d?'备用源请求失败':'备用源超时')):ok(d.v);},t=setTimeout(end,ms);OUT.jobs.set(i,end);OUT.open.then(()=>OUT.frame.contentWindow.postMessage({i,u:url+'&_='+Date.now(),n:names},'*'));});
+}
+let stockBusy=false,stockBatch=0;
 function stockPoll(){
  if(stockBusy)return;
- stockBusy=true;const attempt=++stockBatch;
+ stockBusy=true;stockBatch++;
  const selected=assets.filter(a=>a.type==='stock'),codes=[...new Set(selected.map(a=>a.code))];
- // 腾讯以脚本形式提供报价值（不要求跨域 fetch 权限）。每轮重置所有变量，避免错误地重复使用上次内容。
- for(const code of codes){try{delete window['v_'+code];}catch(e){window['v_'+code]=undefined;}}
- const script=document.createElement('script');script.async=true;script.charset='gbk';
- script.src='https://qt.gtimg.cn/q='+codes.join(',')+'&_='+Date.now();
- let settled=false;
- function complete(ok){
-  if(settled)return;settled=true;clearTimeout(stockTimeout);script.remove();stockBusy=false;
-  const values={};for(const code of codes)values[code]=window['v_'+code];
+ outside('https://qt.gtimg.cn/q='+codes.join(','),codes.map(c=>'v_'+c),5200).then(v=>v,()=>null).then(got=>{
+  stockBusy=false;const values={};for(const code of codes)values[code]=got?.['v_'+code];
   selected.forEach(a=>{
-   const success=ok&&readTencent(a.id,values);
+   const success=!!got&&readTencent(a.id,values);
    if(!success){if(!state[a.id].readAt)setError(a.id,'腾讯报价未返回');fallback(a.id);}
   });refreshStatus();
- }
- script.onload=()=>complete(true);script.onerror=()=>complete(false);
- stockTimeout=setTimeout(()=>complete(false),5200);
- document.head.appendChild(script);
-}
-let jsonpCount=0;
-function jsonp(url,timeout=4800){
- return new Promise((resolve,reject)=>{
-  const callback='__nineQuotes_'+(++jsonpCount)+'_'+Date.now();
-  let finished=false;const script=document.createElement('script');
-  // An answer that comes after the time limit still runs: it needs something to call, or it is an error without a place ("Script error.").
-  function close(err,data){if(finished)return;finished=true;clearTimeout(timer);script.remove();if(err){window[callback]=()=>{};setTimeout(()=>{delete window[callback];},120000);reject(err);}else{delete window[callback];resolve(data);}}
-  window[callback]=data=>close(null,data);
-  script.onerror=()=>close(new Error('备用源请求失败'));
-  const timer=setTimeout(()=>close(new Error('备用源超时')),timeout);
-  script.src=url+(url.includes('?')?'&':'?')+'cb='+callback+'&_='+Date.now();
-  document.head.append(script);
  });
 }
+const jsonp=(url,timeout=4800)=>outside(url+(url.includes('?')?'':'?'),null,timeout);
 function timeEM(ts){
  if(ts==null||ts==='-')return '';
  const s=String(ts);
@@ -2267,7 +2254,7 @@ function vpOver(k,put,rule){
 function markInit(c){
  const menu=c.host.querySelector('.mk-menu');menu.innerHTML=[...MARK_LIST,...(phoneMQ.matches?[]:[VP_ITEM])].map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
- c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;};
+ c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;if(show){const v=MARKS.data.get(markCoin(c))?.cover;let p=menu.querySelector('p');if(!p)menu.append(p=document.createElement('p'));p.textContent='爆仓价和止损只来自 Hyperliquid'+(v?.long>0?`，不是全市场。它的 ${markCoin(c)} 持仓里，多单看得到 ${Math.round(v.long)}%，空单 ${Math.round(v.short)}%`:'，不是全市场');}};
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
@@ -2288,7 +2275,7 @@ function markSettle(d){
  return changed;
 }
 const markWaits=(d,id)=>d.touch?.get(id)?.held===0,markHeld=(d,id)=>d.touch?.get(id)?.held>0;
-function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);const px=livePanels.find(c=>markCoin(c)===q.s)?.latest?.p||q.px;const d={at:Date.now(),ask:old?.ask||Date.now(),fast:old?.fast||0,px,lo:px,hi:px,none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig,touch:old?.touch||new Map()},turned=markSettle(d);MARKS.data.set(q.s,d);for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig||turned||old.fast>Date.now())queueLive(c);}}
+function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);const px=livePanels.find(c=>markCoin(c)===q.s)?.latest?.p||q.px;const d={cover:q.cover,at:Date.now(),ask:old?.ask||Date.now(),fast:old?.fast||0,px,lo:px,hi:px,none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig,touch:old?.touch||new Map()},turned=markSettle(d);MARKS.data.set(q.s,d);for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig||turned||old.fast>Date.now())queueLive(c);}}
 // A swing is a high (low) above (below) its three neighbours on both sides, so it is known three candles later and never moves.
 function markCalc(c){
  const B=c.bars,n=B.length-1,z=B[n],key=[c.gen,n,z?.t,z?.h,z?.l].join('|');if(c.mkKey===key)return c.mkVal;c.mkKey=key;const W=3,sw=[],ev=[],fvg=[],eq=[],ob=[];if(n<20)return c.mkVal={sw,ev,fvg,eq,ob};
@@ -2415,7 +2402,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
- panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'RSI':key.toUpperCase(),4,py+9,pw-8);if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[hov==null?end-1:focusIndex];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
+ panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';g.fillText(key==='stoch'?'StochRSI':key.toUpperCase()+' 币安',4,py+9,pw-8);if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[hov==null?end-1:focusIndex];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
  g.font='14px system-ui';const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
  {let hiI=0,loI=0;arr.forEach((b,i)=>{if(b.h>arr[hiI].h)hiI=i;if(b.l<arr[loI].l)loI=i;});
@@ -2554,11 +2541,9 @@ function openTradingChart(id){
  $('chart-symbol').textContent=tradingSymbol(a);
  host.replaceChildren();modal.classList.add('visible');modal.setAttribute('aria-hidden','false');
  document.body.classList.add('modal-open');
- const container=document.createElement('div');container.className='tradingview-widget-container';container.style.height='100%';container.style.width='100%';
- const widget=document.createElement('div');widget.className='tradingview-widget-container__widget';widget.style.height='100%';widget.style.width='100%';container.appendChild(widget);
- const script=document.createElement('script');script.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';script.async=true;
- script.textContent=JSON.stringify({autosize:true,symbol:tradingSymbol(a),interval:'60',timezone:'Etc/UTC',theme:'dark',style:'1',locale:'zh_CN',allow_symbol_change:true,save_image:true,calendar:false,hide_top_toolbar:false,hide_side_toolbar:false,withdateranges:true,support_host:'https://www.tradingview.com'});
- container.appendChild(script);host.appendChild(container);
+ // The frame that TradingView's own script would build, without running that script in this page.
+ const f=document.createElement('iframe');f.title='TradingView';f.allow='fullscreen';f.style.cssText='width:100%;height:100%;border:0;display:block';
+ f.src='https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=zh_CN#'+encodeURIComponent(JSON.stringify({autosize:true,symbol:tradingSymbol(a),interval:'60',timezone:'Etc/UTC',theme:'dark',style:'1',allow_symbol_change:true,save_image:true,calendar:false,hide_top_toolbar:false,hide_side_toolbar:false,withdateranges:true,support_host:'https://www.tradingview.com',width:'100%',height:'100%','page-uri':location.host+location.pathname}));host.appendChild(f);
  $('chart-close').focus();
 }
 function closeTradingChart(){
@@ -2627,8 +2612,7 @@ async function idxPollEM(){if(document.hidden)return;const list=IDX.filter(x=>x.
  await Promise.all(list.filter(x=>!got.has(x.k)&&x.k!=='sh').map(async x=>{try{const r=await jsonp('https://push2.eastmoney.com/api/qt/stock/get?secid='+x.em+'&fltt=2&invt=2&fields=f43,f170,f57,f86',5000),d=r?.data,p=Number(d?.f43),pct=Number(d?.f170);if(p>0){got.add(x.k);idxSet(x.k,p,pct,d.f86);}}catch{}}));
  for(const x of list)if(!got.has(x.k)){const st=idxState[x.k];st.miss++;if(x.alt&&st.miss>=3&&!st.useAlt){st.useAlt=true;st.p=st.pct=null;}}
  if(!got.has('sh'))idxTencent();idxRender();}
-function idxTencent(){const x=IDX[0],key='v_'+x.tc;try{delete window[key];}catch{window[key]=undefined;}const sc=document.createElement('script');sc.async=true;sc.charset='gbk';sc.src='https://qt.gtimg.cn/q='+x.tc+'&_='+Date.now();
- sc.onload=()=>{sc.remove();const f=String(window[key]||'').split('~'),p=Number(f[3]),pct=Number(f[5]);if(p>0){idxState.sh.at=0;idxState.sh.p=p;idxState.sh.pct=Number.isFinite(pct)?pct:null;idxRender();}};sc.onerror=()=>sc.remove();document.head.append(sc);}
+function idxTencent(){const x=IDX[0],key='v_'+x.tc;outside('https://qt.gtimg.cn/q='+x.tc,[key],5000).then(v=>{const f=String(v[key]||'').split('~'),p=Number(f[3]),pct=Number(f[5]);if(p>0){idxState.sh.at=0;idxState.sh.p=p;idxState.sh.pct=Number.isFinite(pct)?pct:null;idxRender();}},()=>{});}
 async function idxPollBN(){if(document.hidden)return;const jobs=IDX.filter(x=>x.bn||idxState[x.k].useAlt).map(async x=>{try{const sym=x.bn||x.alt,r=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+sym,4000),q=Array.isArray(r)?r.find(v=>v.symbol===sym)||{}:r;const p=Number(q.lastPrice);if(p>0&&(x.bn||idxState[x.k].useAlt)){ensureMarketDayBase(sym);idxState[x.k].p=p;idxState[x.k].pct=marketPct(sym,p);}}catch{}});await Promise.all(jobs);idxRender();}
 idxRender();idxPollEM();idxPollBN();setInterval(idxPollEM,5000);setInterval(idxPollBN,3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){idxPollEM();idxPollBN();}});
@@ -2794,7 +2778,7 @@ function mlStart(){if(ML.active)return;ML.active=true;ML.start=ML.since=Date.now
 function mlDirect(){if(!ML.active||ML.direct)return;ML.direct=true;const g=++ML.gen;ML.start=Date.now();const okSpec=new Map();mlFetch('https://www.okx.com/api/v5/public/instruments?instType=SWAP',g).then(q=>{for(const a of q.data||[])if(+a.ctVal>0)okSpec.set(a.instId,a);}).catch(()=>{});mlConnect('Binance','Binance','wss://fstream.binance.com/market/ws/!forceOrder@arr',null,q=>mlForce('Binance',q),null,'全市场快照');mlConnect('Aster','Aster','wss://fstream.asterdex.com/ws/!forceOrder@arr',null,q=>mlForce('Aster',q),null,'全市场快照');mlConnect('OKX','OKX','wss://ws.okx.com:8443/ws/v5/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{channel:'liquidation-orders',instType:'SWAP'}]})),q=>{if(q.arg?.channel!=='liquidation-orders')return false;for(const a of q.data||[]){const spec=okSpec.get(a.instId),base=mlBase(a.instId);for(const d of a.details||[]){const side=d.posSide==='long'?'SELL':d.posSide==='short'?'BUY':String(d.side).toUpperCase(),p=+d.bkPx,qty=+d.sz;let amount=null;if(spec&&qty>0){const mult=+spec.ctVal*(+spec.ctMult||1);if(spec.ctValCcy===base&&mlStable(a.instId))amount=qty*mult*p;else if(['USD','USDT','USDC'].includes(spec.ctValCcy))amount=qty*mult;}mlEvent({venue:'OKX',symbol:a.instId,side,t:+d.ts,price:p,qty,amount,estimated:true});}}return true;},()=> 'ping','SWAP 全市场 / 破产价估算');mlConnect('Bitget','Bitget','wss://ws.bitget.com/v3/ws/public',ws=>ws.send(JSON.stringify({op:'subscribe',args:[{instType:'usdt-futures',topic:'liquidation'},{instType:'usdc-futures',topic:'liquidation'}]})),q=>{if(q.arg?.topic!=='liquidation')return false;for(const a of q.data||[])if(['buy','sell'].includes(a.side))mlEvent({venue:'Bitget',symbol:a.symbol,side:a.side==='buy'?'SELL':'BUY',t:+a.ts,price:+a.price,amount:+a.amount,estimated:false});return true;},()=> 'ping','USDT/USDC 全市场快照');mlBybit(g);mlGate(g);mlExtraStart(g);}
 function mlStop(){if(!ML.active)return;mlSave();ML.active=false;mlServerStop();mlDirectStop();}
 function mlDirectStop(){ML.direct=false;mlIronStop();ML.gen++;for(const c of ML.controllers)c.abort();ML.controllers.clear();for(const t of ML.timers)clearTimeout(t);ML.timers.clear();for(const r of ML.links.values()){clearInterval(r.ping);clearInterval(r.watch);if(r.ws){r.ws.onclose=null;r.ws.close();}}ML.links.clear();}
-function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-rows]'))return;const q=s=>root.querySelector(s),put=(s,v)=>{const e=q(s);if(e&&e.textContent!==v)e.textContent=v;};const isDay=mlWindow==='day',day=isDay?mlDay(now):null,minute=Math.floor(now/60000),bars=isDay?day.h.length:ML_BARS,span=isDay?60:mlWindow/ML_BARS,slot=isDay?Math.floor(day.start/3600000)+bars-1:Math.floor(minute/span),oldest=isDay?day.start:minute-mlWindow+1;put('[data-ml-window]',isDay?'今日':mlWindow/60+'h');
+function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-rows]'))return;const q=s=>root.querySelector(s),put=(s,v)=>{const e=q(s);if(e&&e.textContent!==v)e.textContent=v;};const isDay=mlWindow==='day',day=isDay?mlDay(now):null,minute=Math.floor(now/60000),bars=isDay?day.h.length:ML_BARS,span=isDay?60:mlWindow/ML_BARS,slot=isDay?Math.floor(day.start/3600000)+bars-1:Math.floor(minute/span),oldest=isDay?day.start:minute-mlWindow+1;put('[data-ml-window]',(ML.direct&&!SV.ready?'直连 ':'')+(isDay?'今日':mlWindow/60+'h'));
  const buckets=Array.from({length:bars},(_,i)=>isDay?{long:day.h[i][0],short:day.h[i][1]}:{long:0,short:0});let long=0,short=0;
  if(isDay)for(const b of buckets){long+=b.long;short+=b.short;}
  else for(const v of ML.buckets.values()){if(v.minute<oldest||v.minute>minute)continue;const isLong=v.side==='SELL';if(isLong)long+=v.amount;else short+=v.amount;const b=buckets[Math.floor(v.minute/span)-slot+ML_BARS-1];if(b)b[isLong?'long':'short']+=v.amount;}
@@ -2981,8 +2965,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const t=cfg.auto?'成本':'编辑持仓';if(el('pnl-edit').textContent!==t)el('pnl-edit').textContent=t;}
  setInterval(costDot,2000);
  // USD/CNY from Tencent, like the A-share quote, every ten minutes; if it can't be read the last rate stays.
- function readFx(){if(document.hidden)return;const k='v_whUSDCNY';try{delete window[k];}catch{window[k]=undefined;}const sc=document.createElement('script');sc.async=true;sc.charset='gbk';sc.src='https://qt.gtimg.cn/q=whUSDCNY&_='+Date.now();
-  sc.onload=()=>{sc.remove();const v=String(window[k]||'').split('~'),p=Number(v[3]),q=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(v[5]||'');if(!(p>4&&p<12))return;cfg.fx=p;cfg.fxAt=q?Date.UTC(+q[1],q[2]-1,+q[3],q[4]-8,+q[5]):Date.now();el('pnl-fx-input').value=p;el('pnl-editor').classList.add('fx-auto');persist();lastDraw=0;};sc.onerror=()=>sc.remove();document.head.append(sc);}
+ function readFx(){if(document.hidden)return;const k='v_whUSDCNY';outside('https://qt.gtimg.cn/q=whUSDCNY',[k],8000).then(r=>{const v=String(r[k]||'').split('~'),p=Number(v[3]),q=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(v[5]||'');if(!(p>4&&p<12))return;cfg.fx=p;cfg.fxAt=q?Date.UTC(+q[1],q[2]-1,+q[3],q[4]-8,+q[5]):Date.now();el('pnl-fx-input').value=p;el('pnl-editor').classList.add('fx-auto');persist();lastDraw=0;},()=>{});}
  setTimeout(readFx,4000);setInterval(readFx,600000);
  const fxNote=()=>{if(!cfg.fxAt)return '手动';const d=new Date(cfg.fxAt),z=n=>String(n).padStart(2,'0');return '更新于 '+(Date.now()-cfg.fxAt>72000000?z(d.getMonth()+1)+'/'+z(d.getDate())+' ':'')+z(d.getHours())+':'+z(d.getMinutes());};
  function buildEditor(){const f=el('pnl-fields'),due=costDue(),only=costOnly()&&!otherOpen;otherOpen=false;el('pnl-editor').classList.toggle('cost-only',only);el('pnl-editor').classList.toggle('fx-auto',!!cfg.fxAt);el('pnl-save').textContent=cfg.auto?'保存':'保存持仓';f.replaceChildren();for(const s of [...new Set([...due,...symbols(),...cfg.rows.filter(r=>!r.perp).map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s&&!x.perp);if(only?!r||stable(s):!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
@@ -3044,7 +3027,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // The holdings changed at a moment's prices although nothing was traded: money came in or went out that the exchange does not list
  // (or does not let this key see). It is no profit. Only while both answers are fresh; a repaid loan that cost collateral is a loss.
  const worthOf=(q,debt,pos,skip=[])=>Object.entries(q||{}).reduce((n,[c,v])=>skip.includes(c)?n:n+v*(price(c).p||0),0)-(debt||0)+(pos||[]).reduce((n,x)=>n+(price(x.s).p?val(x,price(x.s).p):0),0);
- function spot(by,was,q,debt,pos){
+ // contracts: positions at OKX, whose profit moves the balance without any trade that is listed here. What moves then is profit or loss;
+ // deposits and withdrawals still come from the exchange's own lists.
+ function spot(by,was,q,debt,pos,contracts){
   const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=l=>{for(const f of l){delete f.wait;f.used=1;f.t=now;}};
   // Connected for the first time: what is in it was there before, so it is no profit of today.
   if(!was.q){cfg.flows.push({id:'e'+now+by,t:now,usd:worthOf(q,debt,pos),by});land(mine);return;}
@@ -3052,7 +3037,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const skip=[...was.skip,...unpriced],p=s=>price(s).p,after=worthOf(q,debt,pos,skip),all=after-worthOf(was.q,was.debt,was.pos,skip),since=last-120000,traded=cfg.legs.filter(x=>x.t>since).reduce((n,x)=>n+Math.abs(x.q)*(p(x.s)||0),0)+(pos?[...new Set([...pos,...(was.pos||[])].map(x=>x.s))].reduce((n,s)=>{const z=l=>(l||[]).filter(x=>x.s===s).reduce((a,x)=>a+x.q,0);return n+Math.abs(z(pos)-z(was.pos))*(p(s)||0);},0):0);
   // OKX: both sides are the same prices, so without a trade nothing but money moves the sum. Bybit's profit is by its own mark price, hence 0.3%.
   const sum=mine.reduce((n,f)=>n+f.usd,0),room=Math.max(20,pos?Math.abs(after)*.003:0)+traded*.03,ok=v=>Math.abs(v)<=room;
-  if(mine.length&&ok(all-sum)){land(mine);return;}if(ok(all))return;const one=mine.find(f=>ok(all-f.usd));if(one){land([one]);return;}
+  if(mine.length&&ok(all-sum)){land(mine);return;}if(ok(all))return;if(contracts){if(mine.length&&(Math.abs(all-sum)<Math.abs(all)||mine.some(f=>now-f.wait>600000)))land(mine);return;}const one=mine.find(f=>ok(all-f.usd));if(one){land([one]);return;}
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
@@ -3248,7 +3233,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   // Another account behind the key: trades and payments of the old one say nothing about it. The calendar and the recorded curve stay.
   who(a,id){if(!id)return;const old=cfg.uid?.[a];cfg.uid={...cfg.uid,[a]:id};if(old&&old!==id){if(a==='okx'){cfg.legs=[];cfg.legsKnown=0;}cfg.flows=cfg.flows.filter(f=>f.by!==a||f.id[0]==='e');flowsRead[a]=0;soon();}persist();},
   known(t){if(t)cfg.legsKnown=t;return cfg.legsKnown||0;},
- sync(q,debt,by,miss=[],skip=[]){const acct=by?'by':'okx',was=by?{q:cfg.byQ,debt:cfg.byDebt,pos:cfg.byPos,skip:cfg.bySkip||[]}:{q:cfg.okxQ,debt:cfg.okxDebt,skip:cfg.okxSkip||[]};unpriced=skip;if(cfg.auto&&!miss.length&&(was.q||cfg.okxQ||cfg.byQ))spot(acct,was,q,debt,by);cfg[acct+'Skip']=skip;cfg.priced=cfg.priced||{};for(const c of Object.keys(q))if(!stable(c))cfg.priced[c]=1;cfg[acct+'Hole']=skip.filter(c=>cfg.priced[c]);syncedAt[acct]=Date.now();const now=JSON.stringify(miss),k=by?'byMiss':'okxMiss',other=now!==JSON.stringify(cfg[k]||[]);if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}cfg[k]=miss;merge(other);},
+ sync(q,debt,by,miss=[],skip=[],contracts=false){const acct=by?'by':'okx',was=by?{q:cfg.byQ,debt:cfg.byDebt,pos:cfg.byPos,skip:cfg.bySkip||[]}:{q:cfg.okxQ,debt:cfg.okxDebt,skip:cfg.okxSkip||[]};unpriced=skip;if(cfg.auto&&!miss.length&&(was.q||cfg.okxQ||cfg.byQ))spot(acct,was,q,debt,by,contracts);cfg[acct+'Skip']=skip;cfg.priced=cfg.priced||{};for(const c of Object.keys(q))if(!stable(c))cfg.priced[c]=1;cfg[acct+'Hole']=skip.filter(c=>cfg.priced[c]);syncedAt[acct]=Date.now();const now=JSON.stringify(miss),k=by?'byMiss':'okxMiss',other=now!==JSON.stringify(cfg[k]||[]);if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}cfg[k]=miss;merge(other);},
   stop(by){if(!cfg.auto)return;{const a=by?'by':'okx',v=by?worthOf(cfg.byQ,cfg.byDebt,cfg.byPos):worthOf(cfg.okxQ,cfg.okxDebt);if(by?cfg.byQ:cfg.okxQ)cfg.flows.push({id:'e'+Date.now()+a,t:Date.now(),usd:-v,by:a});syncedAt[a]=0;}for(const k of by?['byQ','byDebt','byPos','byMiss','bySkip','byHole']:['okxQ','okxDebt','okxMiss','okxSkip','okxHole'])delete cfg[k];if(cfg.okxQ||cfg.byQ){merge(true);return;}const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','costFrom','costIds','costCheck','costLast','okxMiss','byMiss'])delete cfg[k];cfg.snaps={};persist();redo();}};
  document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
 })();
@@ -3340,7 +3325,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V65: OKX account, read-only. The secret is turned into a signing key that the browser can use but not show again, and
    stays in this device's IndexedDB. Each query is signed here; the server (server/okx.cjs) only passes it on. */
 (()=>{
- const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT',dep:'/api/v5/asset/deposit-history?limit=100',wd:'/api/v5/asset/withdrawal-history?limit=100'};
+ const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT',dep:'/api/v5/asset/deposit-history?limit=100',wd:'/api/v5/asset/withdrawal-history?limit=100',bills:'/api/v5/account/bills?instType=SWAP&limit=100'};
  const NAMES={loan:'借贷池',funding:'资金账户',trading:'交易账户',savings:'活期赚币',staking:'链上赚币'},ERR={50110:'IP 没对上，OKX 里要填 '+IP,50111:'API Key 不对',50119:'API Key 不对，或者已经删了',50113:'Secret Key 不对',50105:'Passphrase 不对',50102:'设备时间不准，打开自动校时再试',50120:'只读权限不够看这一项',50030:'只读权限不够看这一项',50114:'只读权限不够看这一项',50101:'这是模拟盘的密钥'};
  const DENIED=['50120','50030','50114'];
  let acc=null,note='',busy=false,id=0,round=0;const jobs=new Map(),got={},bad={};let summary=null;
@@ -3369,7 +3354,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
     try{const d=await ask(a,p);if(acc!==a)return;got[p]=d;times[p]=Date.now();delete bad[p];if(p==='loan')got.at=Date.now();}
     catch(e){if(acc!==a)return;bad[p]={text:e.message,denied:DENIED.includes(e.code)};if(['50110','50111','50119','50113','50105'].includes(e.code)){note=e.message;break;}}
    }
-   if(all){if(!dkPnl.uid('okx'))try{dkPnl.who('okx',String((await ask(a,'config'))[0]?.uid||''));}catch{}await costs(a);await paid(a);held=lent();}
+   if(all){if(!dkPnl.uid('okx'))try{dkPnl.who('okx',String((await ask(a,'config'))[0]?.uid||''));}catch{}await costs(a);await paid(a);try{got.bills=await ask(a,'bills');}catch{got.bills=[];}if(acc!==a)return;held=lent();}
    // Collateral or a loan has changed since everything was last read: the other parts are older, so they are read again first.
    else if(held&&lent().some((x,i)=>Math.abs(x-(held[i]||0))>Math.max(1e-9,Math.abs(held[i]||0)*.001))){tried=0;return;}
    await build();
@@ -3383,7 +3368,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   out.push({id:id+'b',t,s:b,q:buy?size+fb:-size+fb,usd:buy?usd-fq*usdQuote:usd,cash:dkPnl.stable(k)?(buy?-quoteSize:quoteSize)+fq:0});if(!dkPnl.stable(k))out.push({id:id+'q',t,s:k,q:buy?-quoteSize+fq:quoteSize+fq,usd});return out;
  }
  const dollars=c=>dkPnl.stable(coin(c))||c==='USD'?1:0;
- let held=null;const lent=()=>(got.loan||[]).flatMap(o=>[...(o.collateralData||[]),...(o.loanData||[])].sort((x,y)=>x.ccy<y.ccy?-1:1).map(x=>n(x.amt)));
+ let held=null,contracts=false,synced=Infinity;const lent=()=>(got.loan||[]).flatMap(o=>[...(o.collateralData||[]),...(o.loanData||[])].sort((x,y)=>x.ccy<y.ccy?-1:1).map(x=>n(x.amt)));
  // Deposits and withdrawals: not profit and not loss. The withdrawal fee is not part of the amount, so it stays a cost.
  async function paid(a){
   try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))if(n(x.state)>=0)l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:-n(x.amt)});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
@@ -3425,9 +3410,11 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    loan={ltv:n(o.curLTV),mc:n(o.marginCallLTV),liq:n(o.liqLTV),toMc:fall(n(o.marginCallLTV)),toLiq:fall(n(o.liqLTV)),coins:(o.collateralData||[]).filter(x=>n(x.amt)*px(x.ccy)>1&&x.ccy!=='USDT'&&x.ccy!=='USDC').map(x=>x.ccy)};}
   const day=(got.interest||[]).filter(x=>n(x.ts)>Date.now()-86400000),v=got.worth?.[0],T=n(v?.totalBal);
   summary={worth,debt,gross,loan,skipped:[...skipped],okx:T,okxBy:v?.details,interest:day.length?day.reduce((s,x)=>s+n(x.interest)*px(x.ccy),0):null,rate:n(day[0]?.interestRate)||null,
-   agree:!T||[gross,gross-debt,gross-worth.loan].some(x=>Math.abs(x-T)<Math.max(5,T*.02))};
+   agree:!T||[gross,gross-debt,gross-worth.loan].some(x=>Math.abs(x-T)<Math.max(5,T*.01))};
   // One part could not be read: the others are newer, and money moved between them would count twice or not at all. All wait for it.
-  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,undefined,miss,[...skipped]);
+  // Contracts at OKX, open now, at the last look or in between.
+  const T0=got.trading?.[0]||{},open=['notionalUsdForSwap','notionalUsdForFutures','notionalUsdForOption','upl','isoEq'].some(k=>n(T0[k]))||(T0.details||[]).some(x=>n(x.upl)||n(x.isoEq));
+  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied)){dkPnl.sync(q,debt,undefined,miss,[...skipped],open||contracts||(got.bills||[]).some(x=>n(x.ts)>synced-120000));contracts=open;synced=Date.now();}
  }
  // ---- LTV in the P&L window ----
  const level=l=>!l.mc?'':l.ltv>=l.mc*.9?'bad':l.ltv>=l.mc*.7?'warn':'';
@@ -3693,7 +3680,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
-<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
+<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
  };
  window.dkBoardClose=()=>{if(!el.hidden)show(false);};
  // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.

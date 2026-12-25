@@ -13,7 +13,7 @@ const isSym = s => typeof s === 'string' && /^[A-Z0-9]{2,20}USDT$/.test(s);
 const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? v : d; };
 const wan = v => v >= 1e8 ? (v / 1e8).toFixed(2) + ' 亿' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString('en-US') + ' 万' : Math.round(v).toLocaleString('en-US');
 const price = p => p.toLocaleString('en-US', { maximumFractionDigits: p >= 1000 ? 0 : p >= 10 ? 2 : p >= 1 ? 3 : 5 });
-const nameOf = s => ({ ZHIPU: '智谱', XAU: '黄金', SNDK: '闪迪', MU: '美光', NVDA: '英伟达' })[s.replace(/USDT$/, '')] || s.replace(/USDT$/, '');
+const nameOf = s => ({ ZHIPU: '智谱永续', XAU: '黄金', SNDK: '闪迪永续', MU: '美光永续', NVDA: '英伟达永续' })[s.replace(/USDT$/, '')] || s.replace(/USDT$/, '');
 
 function encrypt(sub, text) {
   const ua = un(sub.p), e = crypto.createECDH('prime256v1'), as = e.generateKeys(), salt = crypto.randomBytes(16);

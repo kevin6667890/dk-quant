@@ -4,6 +4,23 @@ set -e
 cd /opt/dk-quant
 git fetch -q --depth 1 origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] && exit 0
+# The tests on GitHub (.github/workflows/tests.yml) decide: passed, go on; failed, this version is never taken; running, look again in a
+# minute. Without a result after 20 minutes (GitHub down, tests never started) the check below has to do, so nobody is locked out.
+# Only commits that change server/ wait. GitHub answers 60 questions an hour, so a version that failed is remembered.
+new=$(git rev-parse FETCH_HEAD); mark=.git/dk-update-$new
+if ! git diff --quiet HEAD FETCH_HEAD -- server; then
+  [ -f "$mark" ] || date +%s > "$mark"
+  if [ "$(cat "$mark")" = failed ]; then exit 0; fi
+  age=$(( $(date +%s) - $(cat "$mark") ))
+  if [ "$age" -lt 1200 ]; then
+    r=$(curl -s -m 15 "https://api.github.com/repos/kevin6667890/dk-quant/commits/$new/check-runs?check_name=server-tests" | grep -o '"conclusion": *"[a-z_]*"' | head -1 | cut -d'"' -f4) || r=
+    case "$r" in
+      success) ;;
+      failure|timed_out) echo failed > "$mark"; echo "tests failed: staying on $(git rev-parse --short HEAD)"; exit 0;;
+      *) exit 0;;
+    esac
+  fi
+fi
 for f in liq flow home push okx hist oi board trades whales sync download journal hl hlread levels mem lag traders; do git show FETCH_HEAD:server/$f.cjs > /tmp/$f-new.cjs; node --check /tmp/$f-new.cjs; done
 git reset -q --hard FETCH_HEAD
 echo "updated to $(git rev-parse --short HEAD)"

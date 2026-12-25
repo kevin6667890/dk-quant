@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 48;
+const VERSION = 49;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -392,9 +392,10 @@ const server = http.createServer((req, res) => {
 });
 const wss = new WebSocket.Server({
   server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 4096 },
-  verifyClient: ({ origin }) => (!origin || ORIGINS.includes(origin)) && wss.clients.size < MAX_CLIENTS,
+  // Caddy writes the visitor's address; without one it is this machine itself. One address gets 12 places, so nobody can take all 50.
+  verifyClient: ({ origin, req }) => { const ip = String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim(); req.dkIp = ip; if (!ip) return (!origin || ORIGINS.includes(origin)) && wss.clients.size < MAX_CLIENTS; let n = 0; for (const c of wss.clients) if (c.dkIp === ip) n++; return ORIGINS.includes(origin) && n < 12 && wss.clients.size < MAX_CLIENTS; },
 });
-wss.on('connection', ws => {
+wss.on('connection', (ws, req) => { ws.dkIp = req.dkIp;
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
   ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || oi.message(ws, q) || traders.message(ws, q) || sync.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
   ws.on('close', () => { flow.watch(ws, null); home.closed(ws); sync.closed(ws); });
