@@ -26,7 +26,7 @@ function rounds(fills,funding=[]){
    }
    if(q>1e-12){
     const first=!r,under=!first&&r.entry&&(r.long?f.p<r.entry*.999:f.p>r.entry*1.001);if(first)r=begin(f.t,f.s>0,false);
-    const held=Math.abs(z);r.entry=!held?f.p:r.entry?(r.entry*held+f.p*q)/(held+q):0;r.in+=q;r.inUSD+=q*f.p;r.fee+=f.fee*q/f.z;z+=f.s*q;if(near(z,0))z=0;const s=r.steps.at(-1),starting=first||s?.act==='开'&&f.t-s.t1<MIN;if(!starting&&!(s?.act==='加'&&f.t-s.t1<MIN))r.adds++;step(f,starting?'开':'加',q,Math.abs(z));{const x=r.steps.at(-1);if(under&&!starting&&!x.under){x.under=1;r.down++;}}r.peak=Math.max(r.peak,Math.abs(z));r.top=Math.max(r.top,Math.abs(z)*f.p);
+    const held=Math.abs(z);r.entry=!held?f.p:r.entry?(r.entry*held+f.p*q)/(held+q):0;r.in+=q;r.inUSD+=q*f.p;r.fee+=f.fee*q/f.z;z+=f.s*q;if(near(z,0))z=0;const s=r.steps.at(-1),starting=first||s?.act==='开'&&f.t-s.t<MIN/* the first minute, not as long as it goes on */;if(!starting&&!(s?.act==='加'&&f.t-s.t1<MIN))r.adds++;step(f,starting?'开':'加',q,Math.abs(z));{const x=r.steps.at(-1);if(under&&!starting&&!x.under){x.under=1;r.down++;}}r.peak=Math.max(r.peak,Math.abs(z));r.top=Math.max(r.top,Math.abs(z)*f.p);
    }
   }
   if(r&&z){r.now=z;open.push(r);}
@@ -87,9 +87,9 @@ function favs(){
   const q=x.p[{day:'perpDay',week:'perpWeek',month:'perpMonth'}[want.w]],h=q?.pnlHistory||[],f=fall(q,x.p[want.w]),big=x.pos[0];return line([u,x.v,h.length?h.at(-1)[1]-h[0][1]:0,f?f.deep:null,+q?.vlm||0,0,...(big?[big.coin,+big.szi>0,+big.positionValue]:[])]);}).join('');
 }
 async function readKept(g){
- for(const u of dkFav.get()||[]){if(kept.get(u)?.at>Date.now()-6e4)continue;if(g!==turn||view.v!=='list'||want.part!=='fav')return;
+ for(const u of dkFav.get()||[]){if(kept.get(u)?.at>Date.now()-3e5)continue;if(g!==turn||view.v!=='list'||want.part!=='fav')return;
   try{const d={u};(await facts(d))();kept.set(u,{at:Date.now(),p:d.p,pos:d.pos.sort((a,b)=>b.positionValue-a.positionValue),v:d.total});}catch{if(!kept.has(u))kept.set(u,{error:1,at:0});}
-  if(g===turn&&view.v==='list'&&box)list();await rest(300);}
+  if(g===turn&&view.v==='list'&&box)list();await rest(dkFav.get().length>10?1000:300);}
 }
 function winners(){const q=got[want.w+want.lose];if(!q)return '<p class="ac-n">读取中…</p>';if(q.error)return `<p class="ac-n">${esc(q.error)}</p>`;if(!q.x.length)return `<p class="ac-n">${q.all?'服务器正在一个个核对，已核 '+q.done+' / '+q.all+'，过几分钟再看':'服务器还在读官方榜，过几分钟再看'}</p>`;
  return q.x.map(line).join('');}
@@ -124,8 +124,8 @@ async function account(u,back){
   if(!await head(d,on))return;
   const take=t=>{if(!on())return;d.from=t.from;d.fills=t.l;d.r=rounds(t.l);one();};d.more=true;const t=await trades(u,g,take);if(!t||!on())return;d.more=false;take(t);
   // Funding from the beginning of the oldest round that counts (90 days at most), as far as 16 pages go. How far that was is said.
-  const month=Date.now()-30*DAY,begin=Math.min(Date.now(),...[...d.r.done.filter(r=>r.t1>=month),...d.r.open].map(r=>r.t0)),a=Math.max(begin,Date.now()-90*DAY),fund=[];let at=a,b=a;
-  try{for(let k=0;k<16;k++){const l=await ask({type:'userFunding',user:u,startTime:at});if(!on())return;fund.push(...l);if(l.length<500){b=Infinity;break;}b=l.at(-1).time;at=b+1;await rest(500);}}catch{if(!on())return;}
+  const month=Date.now()-30*DAY,begin=Math.min(Date.now(),...[...d.r.done.filter(r=>r.t1>=month),...d.r.open].map(r=>r.t0)),a=Math.max(begin,Date.now()-90*DAY),fund=[],had=new Set();let at=a,b=a;
+  try{for(let k=0;k<16;k++){const l=await ask({type:'userFunding',user:u,startTime:at});if(!on())return;for(const x of l){const id=x.time+x.delta?.coin;if(!had.has(id)){had.add(id);fund.push(x);}}if(l.length<500){b=Infinity;break;}b=l.at(-1).time;at=l[0].time<b?b:b+1;/* all coins are paid in one millisecond: a page may end in the middle of it */await rest(500);}}catch{if(!on())return;}
   d.r=rounds(d.fills,fund);d.fills=null;d.fund={a,b};one();
 
  }catch(e){if(on()){d.error=e.name==='AbortError'?'交易所没有回应，点返回再进来一次':e.message;one();}}
@@ -153,7 +153,7 @@ function curve(d){
  plot={v,X,Y,w,h,span:d.span};
  return `<div class="ac-c"><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="账户净值">${s}<polygon points="58,${h-22} ${pts} ${X(b)},${h-22}" fill="rgba(200,210,235,.10)"/><polyline points="${pts}" fill="none" stroke="#d5dcf2" stroke-width="1.8"/></svg><i hidden></i><u hidden></u><span hidden></span></div>${(d.r?.done||[]).some(r=>r.liq)?'<p class="ac-n" style="margin:2px 0 0"><span style="color:#ffbe3c">▎</span>被强平的时间</p>':''}`;
 }
-const whole=(r,d)=>d.fund&&r.t0>=d.fund.a&&(r.t1||0)<=d.fund.b&&(r.t1||d.fund.b===Infinity),paidUp=d=>!d.fund?'资金费'+(d.error?'没读到':'读取中'):d.fund.b===Infinity?d.r.done.some(r=>r.t0<d.fund.a&&!r.part&&r.t1>Date.now()-30*DAY)?'资金费只算最近 90 天':'':d.fund.b<=d.fund.a?'资金费没读到，没扣':'资金费只读到 '+(t=>t.getMonth()+1+'/'+t.getDate())(new Date(d.fund.b))+'，之后的没扣';
+const whole=(r,d)=>d.fund&&r.t0>=d.fund.a&&(r.t1||0)<=d.fund.b&&(r.t1||d.fund.b===Infinity),paidUp=d=>!d.fund?'资金费'+(d.error?'没读到':'读取中'):d.fund.b===Infinity?d.r.done.some(r=>r.t0<d.fund.a&&!r.part)?'资金费从 '+(t=>t.getMonth()+1+'/'+t.getDate())(new Date(d.fund.a))+' 算起，更早的没扣':'':d.fund.b<=d.fund.a?'资金费没读到，没扣':'资金费只读到 '+(t=>t.getMonth()+1+'/'+t.getDate())(new Date(d.fund.b))+'，之后的没扣';
 const marks=r=>(r.steps.some(s=>s.liq)?'<i class="ac-g q">强平</i>':'')+(r.down?`<i class="ac-g">${r.long?'越跌越加':'越涨越加'} ${r.down} 次</i>`:'')+(r.part?'<i class="ac-g">开头不全</i>':'');
 // Step by step, and what has been earned or lost by it so far.
 function story(r,d,open){
@@ -179,7 +179,7 @@ function one(){
 // ---- around one liquidation ----
 async function review(x,back){ // [time, venue, coin, dollars, long]
  const g=++turn,d=view={v:'review',x,back:back||{v:'list'}},on=()=>g===turn&&view===d&&box,[t,venue,c,v,long]=x;event();box.closest('#liq-board')?.scrollTo?.(0,0);
- if(venue==='Hyperliquid')server({a:'who',t,usd:v,c:x[5]||c}).then(q=>{if(!on())return;d.who=q.x?.[5]||null;d.asked=true;event();if(d.who)trades(d.who,g).then(r=>{if(!on()||!r)return;const l=rounds(r.l);const y=[...l.done,...l.open].find(y=>y.coin===q.x[1]&&y.steps.some(s=>s.liq&&Math.abs(s.t-t)<12e4));if(!y){d.lost=true;event();return;}return ask({type:'userFunding',user:d.who,startTime:y.t0,endTime:y.t1||Date.now()}).then(p=>{for(const x of p)if(x.delta?.coin===y.coin){y.fund+=+x.delta.usdc;y.net+=+x.delta.usdc;}},()=>{y.bare=true;}).then(()=>{if(on()){d.round=y;event();}});}).catch(()=>{if(on()){d.lost=true;event();}});}).catch(()=>{if(on()){d.asked=true;event();}});
+ if(venue==='Hyperliquid')server({a:'who',t,usd:v,c:x[5]||c}).then(q=>{if(!on())return;d.who=q.x?.[5]||null;d.asked=true;event();if(d.who)trades(d.who,g).then(r=>{if(!on()||!r)return;const l=rounds(r.l);const y=[...l.done,...l.open].find(y=>y.coin===q.x[1]&&y.steps.some(s=>s.liq&&Math.abs(s.t-t)<12e4));if(!y){d.lost=true;event();return;}return ask({type:'userFunding',user:d.who,startTime:y.t0,endTime:y.t1||Date.now()}).then(p=>{if(p.length>=500){y.bare=true;return;}for(const x of p)if(x.delta?.coin===y.coin){y.fund+=+x.delta.usdc;y.net+=+x.delta.usdc;}},()=>{y.bare=true;}).then(()=>{if(on()){d.round=y;event();}});}).catch(()=>{if(on()){d.lost=true;event();}});}).catch(()=>{if(on()){d.asked=true;event();}});
  for(const s of [c+'USDT','1000'+c+'USDT','1000000'+c+'USDT'])try{const m=Math.floor(t/MIN)*MIN,l=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s)+'&interval=1m&startTime='+(m-10*MIN)+'&endTime='+(m+5*MIN)+'&limit=16',8000);if(!on())return;if(!Array.isArray(l)||!l.length)continue;d.k=l.map(k=>[+k[0],+k[1],+k[2],+k[3],+k[4],+k[7],+k[10],+k[5]]);d.a=around(d.k,t,long,v,Date.now());break;}catch{}
  if(on()){d.done=true;event();}
 }
