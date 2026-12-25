@@ -26,7 +26,7 @@ s3.listen(0, async () => {
   fs.writeFileSync(KEY, '{"id":"AKIATEST","secret":"x"}');
   // The newest hour is there, but only its first upload; the one before it is complete.
   put(top, block([F(top, '0xaa', 'BTC', 'A', 1, 1, 1, '0xaa')]), '"first"', top + H + 120000); put(top - H, body(top - H), '"b"');
-  await hl.tick(); is('first upload is left alone', asked, ['HEAD ' + pathOf(top)]); await hl.tick(); is('hour before it is read', hl.status().hours, 1);
+  await hl.tick(); is('first upload is left alone', asked, ['HEAD ' + pathOf(top)]); is('and says what it waits for', [hl.status().waits.hour, hl.status().waits.status], [new Date(top).toISOString().slice(0, 13), 200]); await hl.tick(); is('hour before it is read', hl.status().hours, 1);
   const rows = zlib.gunzipSync(fs.readFileSync(hl.files()[0][1])).toString().trim().split('\n').map(JSON.parse); const t1 = top - H;
   is('merged, one side only, no spot', rows, [[t1 + 1000, 'Hyperliquid', 'BTC', 'BTC', 'SELL', 49400, 5, 247000, 0], [t1 + 5000, 'Hyperliquid', 'xyz:GOLD', 'XAU', 'BUY', 4000, 10, 40000, 0], [t1 + 6000, 'Hyperliquid', 'kPEPE', 'PEPE', 'SELL', .01, 1e6, 10000, 0], [t1 + 200000, 'Hyperliquid', 'BTC', 'BTC', 'SELL', 49000, 1, 49000, 0]]);
   is('accounts with 100,000 dollars after their last trade', users.at(-1)[1], [['0xbb', '', 100000], ['0xcc', '', 5047000], ['0xee', 'xyz', 1960000]]);

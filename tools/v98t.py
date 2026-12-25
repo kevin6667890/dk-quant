@@ -1,4 +1,5 @@
 # V98: a level that is touched: waiting, triggered, or still there. An invented server answers; no exchange is needed.
+# Nothing from outside gets in: a real price near 49,390 once spoilt a run.
 # python3 tools/v98t.py   (PLAYWRIGHT_BROWSERS_PATH as usual)
 import os,sys,http.server,threading,functools,tempfile
 from playwright.sync_api import sync_playwright
@@ -20,7 +21,7 @@ try:
     b=p.webkit.launch()
     for n,w,h in(('ipad13',1366,1024),('ipad11',820,1180),('phone',440,956)):
       def fresh():
-        cx=b.new_context(viewport=dict(width=w,height=h),screen=dict(width=w,height=h),device_scale_factor=1,has_touch=True,is_mobile=True,timezone_id='America/Toronto');pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1500);pg.evaluate(JS);pg.wait_for_timeout(700);pg.evaluate('setup()');return cx,pg,er
+        cx=b.new_context(viewport=dict(width=w,height=h),screen=dict(width=w,height=h),device_scale_factor=1,has_touch=True,is_mobile=True,timezone_id='America/Toronto');cx.add_init_script("window.WebSocket=class extends EventTarget{constructor(){super();this.readyState=0}send(){}close(){}}");cx.route(lambda u:'127.0.0.1' not in u,lambda r:r.abort());pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1500);pg.evaluate(JS);pg.wait_for_timeout(700);pg.evaluate('setup()');return cx,pg,er
       cx,pg,er=fresh();E=pg.evaluate;ST="[[S(49390),2620,0,0]]"
       x=E(f"(say([],{ST}),look())");ok(n+' before',x.startswith('止损 262万') and '碰' not in x,x)
       x=E("(trade(49400),look())");ok(n+' touched: waits at once','碰到 · 确认中 262万' in x and '止损' not in x,x)

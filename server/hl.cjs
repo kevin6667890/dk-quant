@@ -10,7 +10,7 @@ const name = t => new Date(t).toISOString().slice(0, 13).replace('T', '-') + '.j
 // api: { dir, log, hour(t, file) -> counts a finished hour, seen(users, t) -> new accounts, now }
 module.exports = function createHl(api) {
   const { dir, log } = api, now = api.now || Date.now, have = new Set(), later = new Map(), again = new Map();
-  let busy = false, on = false, pause = 0, refused = 0, child = null, issue = '', last = null, added = 0, readAt = 0;
+  let busy = false, on = false, pause = 0, refused = 0, child = null, issue = '', last = null, added = 0, readAt = 0, waits = null;
   const say = s => { if (s && s !== issue) log('Hyperliquid files:', s); issue = s; };
   function read(t) {
     return new Promise((ok, no) => {
@@ -31,6 +31,7 @@ module.exports = function createHl(api) {
     try {
       const s = await fs.promises.statfs(dir); if (s.bavail * s.bsize < MIN_FREE) throw Error('disk nearly full'); const h = await head(k, t);
       // Without the right to list, a file that is not there is refused (403) just like a wrong key.
+      if (!old && age < 4 * HOUR) waits = { hour: new Date(t).toISOString().slice(0, 13), status: h.status, uploaded: h.modified ? new Date(h.modified).toISOString() : null };
       if (h.status !== 200) { wait(age < 4 * HOUR ? 5 * MIN : 6 * HOUR); if (age >= 4 * HOUR && ++refused >= 3) { refused = 0; pause = n + 30 * MIN; say('HTTP ' + h.status); } else if (h.status !== 403 && h.status !== 404) say('HTTP ' + h.status); }
       else if (old ? h.etag === old.etag : h.modified < t + HOUR + 30 * MIN && age < 3 * HOUR) { wait(5 * MIN); refused = 0; if (old) say(''); }
       else {
@@ -44,6 +45,6 @@ module.exports = function createHl(api) {
     tick, files: () => [...have].sort((a, b) => a - b).map(t => [t, path.join(dir, name(t))]),
     prepare() { try { fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) if (/^\d{4}-\d\d-\d\d-\d\d\.jsonl\.gz$/.test(f)) have.add(timeOf(f)); else if (f.endsWith('.tmp')) fs.unlinkSync(path.join(dir, f)); } catch (e) { say(e.message); } },
     start() { setInterval(tick, 15000); }, stop() { child?.kill('SIGKILL'); },
-    status: () => { const top = have.size ? Math.max(...have) : null; return { key: on, upto: top === null ? null : new Date(top + HOUR).toISOString(), hours: have.size, last, added, issue }; },
+    status: () => { const top = have.size ? Math.max(...have) : null; return { key: on, upto: top === null ? null : new Date(top + HOUR).toISOString(), hours: have.size, last, added, waits: waits && !have.has(Date.parse(waits.hour + ':00:00Z')) ? waits : null, issue }; },
   };
 };
