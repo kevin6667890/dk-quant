@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V107 · 全球行情终端</title>
+<title>V108 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -497,6 +497,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-calendar .pc-total{font-size:28px;font-weight:750;display:block;margin:5px 0 13px}
 #pnl-calendar .pc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
 #pnl-calendar .pc-cell{min-width:0;border:1px solid #302b21;border-radius:4px;min-height:44px;padding:4px 1px;background:#191712}
+#pnl-calendar .pc-cell b.est,#pnl-dialog .p-day b.est{opacity:.58}
 #pnl-calendar .pc-cell.today{border-color:#e9c883}
 #pnl-calendar .pc-cell small{display:block;color:#aaa;font-size:10px}
 #pnl-calendar .pc-cell b{font-size:10px;display:block;white-space:nowrap;letter-spacing:-.2px}
@@ -2893,7 +2894,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <header class="ph"><span class="logo">DK</span><strong id="pnl-title">个人 P&amp;L</strong><span class="p-grow"></span><span class="p-live" id="pnl-status">未配置</span><button id="pnl-minimize" type="button">迷你</button><button id="pnl-close" type="button" aria-label="关闭个人资产">关闭 ×</button></header>
 <div class="p-body">
 <div class="ph-hint" id="ph-hint" hidden>手机上还没连账户。OKX、Bybit 的密钥只存在各自的设备里，要在这台手机上也连一次只读密钥。<button type="button">去设置里连接</button></div>
-<div class="p-hero"><div><div class="p-label">账户净值 <span class="p-ccy"><button type="button" data-pnl-ccy="USD" aria-pressed="true">USD</button><button type="button" data-pnl-ccy="CNY" aria-pressed="false">CNY</button></span></div><div class="p-equity" data-pnl-v="eq">—</div><div class="p-alt" data-pnl-v="alt">—</div></div><div class="p-daily"><div class="p-label">今日 P&amp;L </div><b data-pnl-v="daily">—</b><span data-pnl-v="pct">—</span><div class="p-alt" data-pnl-v="dailyAlt">—</div></div></div>
+<div class="p-hero"><div><div class="p-label">账户净值 <span class="p-ccy"><button type="button" data-pnl-ccy="USD" aria-pressed="true">USD</button><button type="button" data-pnl-ccy="CNY" aria-pressed="false">CNY</button></span></div><div class="p-equity" data-pnl-v="eq">—</div><div class="p-alt" data-pnl-v="alt">—</div></div><div class="p-daily"><div class="p-label">今日 P&amp;L<em id="pnl-today-est"></em></div><b data-pnl-v="daily">—</b><span data-pnl-v="pct">—</span><div class="p-alt" data-pnl-v="dailyAlt">—</div></div></div>
 <section><div class="p-row"><strong>净值走势</strong><span class="p-range"><button type="button" data-pnl-days="1" aria-pressed="true">1日</button><button type="button" data-pnl-days="7" aria-pressed="false">1周</button><button type="button" data-pnl-days="30" aria-pressed="false">1月</button><button type="button" data-pnl-days="365" aria-pressed="false">1年</button></span></div><canvas id="pnl-canvas" role="img" aria-label="按当前持仓估算的历史净值走势"></canvas><div class="p-row p-muted"><span id="pnl-chart-start">—</span><span id="pnl-chart-note">历史按当前持仓回算</span><span>现在</span></div></section>
 <div class="p-stats"><div><span class="p-label">总资产</span><b data-pnl-v="gross">—</b></div><div><span class="p-label">持仓浮盈</span><b data-pnl-v="profit">—</b></div><div><span class="p-label">总负债<em id="pnl-ltv"></em></span><b data-pnl-v="debt">—</b></div></div>
 <section id="pnl-loan" hidden></section>
@@ -2901,7 +2902,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <div id="pnl-editor" hidden><div class="p-inputrow p-muted"><span>币种</span><span class="pq">数量</span><span>均价 USD</span></div><div id="pnl-fields"></div><div class="p-inputrow p-debt"><label for="pnl-debt-input">负债 USD</label><input id="pnl-debt-input" type="number" min="0" step="any"><span></span></div><div class="p-inputrow p-fx"><label for="pnl-fx-input">USD/CNY 汇率</label><input id="pnl-fx-input" type="number" min="0.01" max="100" step="any"><span class="p-muted">手动汇率</span></div><div class="p-row"><small class="p-muted" id="pnl-save-msg">仅保存于本机浏览器</small><button id="pnl-other" type="button">其他平台</button><button id="pnl-save" type="button">保存持仓</button></div></div></section>
 <section><div class="p-row"><strong>每日盈亏</strong><button id="pnl-cal-open" type="button" aria-expanded="false">盈亏日历</button></div><div class="p-days" id="pnl-daily-list"></div></section>
 </div><footer class="p-footer"><span id="pnl-source">永续报价估值 · USDT≈USD · USDC≈USD</span><span id="pnl-rate-label">—</span></footer>
-</section><section id="pnl-calendar" hidden aria-label="盈亏日历"><div class="pc-head"><strong>盈亏日历</strong><button id="pc-close" type="button">×</button></div><div class="pc-nav"><button id="pc-prev" type="button">‹</button><b id="pc-month">—</b><button id="pc-next" type="button">›</button></div><small style="color:#a7a093">本月累计盈亏 <span id="pc-covered"></span></small><b id="pc-total" class="pc-total">—</b><div class="pc-grid" id="pc-grid"></div><div class="pc-note">多伦多时间 · 按当前持仓回算 / 本机记录；没有记录的日期显示 —</div></section></div>
+</section><section id="pnl-calendar" hidden aria-label="盈亏日历"><div class="pc-head"><strong>盈亏日历</strong><button id="pc-close" type="button">×</button></div><div class="pc-nav"><button id="pc-prev" type="button">‹</button><b id="pc-month">—</b><button id="pc-next" type="button">›</button></div><small style="color:#a7a093">本月累计盈亏 <span id="pc-covered"></span></small><b id="pc-total" class="pc-total">—</b><div class="pc-grid" id="pc-grid"></div><div class="pc-note">多伦多时间 · 淡的是估算，亮的是真实记录 · 没有的显示 —</div></section></div>
 <script>
 /* Personal P&L: local-only portfolio, valuation from the existing quote state.
    No private API, no extra WebSocket, zero animation work while closed. */
@@ -2919,6 +2920,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
  const dotPatterns=new WeakMap();let lastLiveFrame=-Infinity,washCache=null;
+ let openingAt=0,openingReal=false;
  let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingAxis=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
  const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const fmt0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
@@ -2961,31 +2963,88 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   dialog.querySelector('#pnl-editor .p-inputrow.p-muted span:nth-child(2)').textContent=cfg.auto?'其他平台数量':'数量';dialog.querySelector('label[for=pnl-debt-input]').textContent=cfg.auto?'其他负债 USD':'负债 USD';function addField(s,r){const d=document.createElement('div');d.className='p-inputrow'+(due.includes(s)?' due':'');d.dataset.pnlSymbol=s;const label=document.createElement('b');label.textContent=s+(due.includes(s)?' · 待更新':'');const q=document.createElement('input'),c=document.createElement('input');for(const n of [q,c]){n.type='number';n.min='0';n.step='any';}q.className='pq';q.setAttribute('aria-label',s+' 数量');c.setAttribute('aria-label',s+' 均价 USD');q.value=cfg.auto?cfg.extra?.[s]||'':r?r.q:'';q.placeholder='0';c.value=r?r.c||'':stable(s)?'1':'';c.placeholder='选填';d.append(label,q,c);f.insertBefore(d,f.querySelector('select'));}}
  function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=dayAt(day,-i),e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
  async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
- function valueAt(rows,field,baseDebt){let v=-baseDebt;for(let i=0;i<cfg.rows.length;i++){const r=cfg.rows[i],p=stable(r.s)?1:rows[i]?.[field];if(!Number.isFinite(p))return null;v+=val(r,p);}return v}
+ // V108: the real net worth. With an account connected it is written down at Toronto's midnight and every five minutes. A day's result is
+ // the difference of two such midnights less what was paid in or taken out: trades, fees, interest and loans are in the net worth
+ // already and need no adding up. Where no record exists (the page was not running) the past is worked out backwards from today's
+ // holdings, undoing the trades and payments known since; that is an estimate and is shown as one.
+ // cfg.legs: trades { id, t, s, q, cash } · cfg.flows: payments { id, t, s, q, usd, by, guess } · cfg.snaps: { day: { v, t } } · real: [[t, v]]
+ const REAL='dk_eq_real_v1',syncedAt={},GAP=300000;let real=[],unpriced=[];try{const l=JSON.parse(safeStorage.get(REAL)||'[]');if(Array.isArray(l))real=l.filter(x=>Array.isArray(x)&&x[0]>0&&Number.isFinite(x[1]));}catch{}
+ for(const k of ['legs','flows'])if(!Array.isArray(cfg[k]))cfg[k]=[];if(!cfg.snaps||typeof cfg.snaps!=='object')cfg.snaps={};
+ // Payments between two times. Holdings typed in by hand (e) change the figure of the moment, not the past that is worked out from them.
+ const paid=(a,b,typed=true)=>cfg.flows.reduce((n,f)=>f.t>=a&&f.t<b&&(typed||f.id[0]!=='e')?n+f.usd:n,0);
+ function undo(t){const m=new Map();let cash=0;const add=(s,q)=>m.set(s,(m.get(s)||0)-q);for(const x of cfg.legs)if(x.t>t){add(x.s,x.q);cash-=x.cash;}for(const f of cfg.flows)if(f.t>t&&f.id[0]!=='e'){if(f.s&&!stable(f.s))add(f.s,f.q);else cash-=f.usd;}return {m,cash};}
+ const pastCoins=t=>[...new Set([...cfg.rows.filter(r=>!stable(r.s)).map(r=>r.s),...(cfg.auto?[...undo(t).m.keys()].filter(s=>!stable(s)&&/^[A-Z0-9]{2,20}$/.test(s)):[])])];
+ function valueAt(maps,t,field){
+  const {m,cash}=cfg.auto?undo(t):{m:new Map(),cash:0},p=s=>stable(s)?1:maps.get(s)?.get(t)?.[field];let v=cash-cfg.debt;
+  for(const x of cfg.rows){const px=p(x.s);if(!Number.isFinite(px))return null;v+=val(x,px);}
+  for(const [s,q] of m){if(Math.abs(q)<1e-9)continue;let px=p(s);if(!Number.isFinite(px)){const x=cfg.legs.filter(x=>x.s===s&&x.cash).at(-1);if(!x)return null;px=Math.abs(x.cash/x.q);}v+=q*px;} // a coin Binance does not list: at the price it was traded
+  return v;
+ }
+ const healthy=()=>!!cfg.auto&&!window.dkAccounts?.health()&&(!cfg.okxQ||syncedAt.okx>0)&&(!cfg.byQ||syncedAt.by>0);
+ function keepReal(){
+  if(!healthy()||document.hidden)return;const a=actual(),now=Date.now();if(!Number.isFinite(a.eq)||a.stale)return;
+  const d=startDay(now),k=dateKey(d);
+  if(!cfg.snaps[k]&&now-d<GAP){
+   cfg.snaps[k]={v:a.eq,t:now};const y=dateKey(dayAt(d,-1)),p=cfg.snaps[y];if(p)cfg.archive[y]={v:a.eq-p.v-paid(p.t,now),real:1};
+   for(const x of Object.keys(cfg.snaps).sort().slice(0,-3))delete cfg.snaps[x];persist();if(active()&&startDay(now)===day)loadHistory();
+  }
+  const last=real.at(-1);if(!last||Math.floor(last[0]/GAP)!==Math.floor(now/GAP)){
+   real.push([now,Math.round(a.eq*100)/100]);
+   // five minutes for two days, an hour for 60 days, then one a day
+   if(real.length%50===0||real.length===1){const seen=new Set();real=real.filter(([t])=>{const age=now-t,step=age<2*DAY?0:age<60*DAY?3600000:DAY;if(!step)return true;const id=step+'|'+Math.floor(t/step);if(seen.has(id))return false;seen.add(id);return true;}).slice(-4000);}
+   safeStorage.set(REAL,JSON.stringify(real));
+  }
+ }
+ setInterval(keepReal,1000);
+ // Payments the exchange lists. One that is new while the page watches counts from now on: a deposit's own time is when it was sent.
+ const flowsRead={};
+ // Newly known trades or payments change what the past looked like.
+ let soonAt=0;function soon(){clearTimeout(soonAt);soonAt=setTimeout(()=>{persist();if(active())loadHistory();},300);}
+ async function addFlows(by,list){
+  const now=Date.now(),watched=now-(flowsRead[by]||0)<200000,known=new Set(cfg.flows.map(f=>f.id));flowsRead[by]=now;let n=0;
+  for(const f of list){
+   if(known.has(f.id)||!(Math.abs(f.q)>0)||!(f.t>now-40*DAY)||n>=30)continue;let p=stable(f.s)?1:null;
+   if(p===null){n++;if(now-f.t<900000)p=price(f.s).p;else try{p=(await candles(f.s,'1h',1000)).filter(k=>k.t<=f.t).at(-1)?.o??null;}catch{}if(!(p>0))p=price(f.s).p;if(!(p>0))continue;}
+   const x={id:f.id,t:watched?now:f.t,s:f.s,q:f.q,usd:f.q*p,by},g=cfg.flows.findIndex(y=>y.guess&&y.by===by&&Math.abs(y.t-now)<3600000&&y.usd*x.usd>0&&Math.abs(y.usd-x.usd)<Math.max(5,Math.abs(x.usd)*.05));
+   if(g>=0){x.t=cfg.flows[g].t;x.used=1;cfg.flows.splice(g,1);}cfg.flows.push(x);soon();
+  }
+  cfg.flows=cfg.flows.filter(f=>f.t>now-45*DAY).slice(-400);
+ }
+ // The holdings changed at a moment's prices although nothing was traded: money came in or went out that the exchange does not list
+ // (or does not let this key see). It is no profit. Only while both answers are fresh; a repaid loan that cost collateral is a loss.
+ function spot(by,was,q,debt,pos){
+  const last=syncedAt[by];if(!last||Date.now()-last>200000||!was.q)return;const p=s=>price(s).p,worth=(q,debt,pos)=>Object.entries(q).reduce((n,[c,v])=>was.skip.includes(c)||unpriced.includes(c)?n:n+v*(p(c)||0),0)-(debt||0)+(pos||[]).reduce((n,x)=>n+(p(x.s)?val(x,p(x.s)):0),0);
+  const all=worth(q,debt,pos)-worth(was.q,was.debt,was.pos),since=last-120000,traded=cfg.legs.filter(x=>x.t>since).reduce((n,x)=>n+Math.abs(x.q)*(p(x.s)||0),0)+(pos?[...new Set([...pos,...(was.pos||[])].map(x=>x.s))].reduce((n,s)=>{const z=l=>(l||[]).filter(x=>x.s===s).reduce((a,x)=>a+x.q,0);return n+Math.abs(z(pos)-z(was.pos))*(p(s)||0);},0):0);
+  // Listed payments explain it, or are listed a moment before the balance shows them; then they wait for the next answer.
+  const open=cfg.flows.filter(f=>f.by===by&&f.t>since&&!f.used),sum=open.reduce((n,f)=>n+f.usd,0),jump=all-sum,room=Math.max(20,Math.abs(worth(q,debt,pos))*.003)+traded*.03;
+  if(Math.abs(jump)>room&&Math.abs(all)<=room)return;for(const f of open)f.used=1;
+  if(Math.abs(jump)<=room||jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
+  cfg.flows.push({id:'j'+Date.now()+by,t:Date.now(),usd:jump,by,guess:1,used:1});soon();
+ }
  async function loadHistory(){const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length||owing().length){historyStatus=rows.length?'负债没有报价，先不算':'录入持仓后显示';historyLoading=false;return;}
  const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
  // Hourly candles: Toronto's midnight is not a boundary of Binance's daily ones. 1000 hours are 41 days; older ones are in the archive.
- const names=[...new Set(held.map(r=>r.s))],hours=new Map(names.map(s=>[s,candles(s,'1h',1000)])),dayJobs=held.map(r=>hours.get(r.s));
- const chartJobs=held.map(r=>candles(r.s,interval,limit));
+ const back=startDay(Date.now()-40*DAY),names=pastCoins(back),dayJobs=names.map(s=>candles(s,'1h',1000)),chartJobs=names.map(s=>candles(s,interval,limit));
  try{
   const [ds,hs]=await Promise.all([Promise.allSettled(dayJobs),Promise.allSettled(chartJobs)]);
   if(g!==generation||!active())return;
-  const maps=(rs)=>new Map(held.map((r,i)=>[r.s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
-  const dm=maps(ds),hm=maps(hs),get=(m,t)=>rows.map(r=>stable(r.s)?{o:1,c:1}:m.get(r.s)?.get(t));
-  const todayRows=get(dm,day);opening=valueAt(todayRows,'o',cfg.debt);
+  const maps=(rs)=>new Map(names.map((s,i)=>[s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
+  const dm=maps(ds),hm=maps(hs),snap=cfg.auto?cfg.snaps[dateKey(day)]:null;opening=snap?snap.v:valueAt(dm,day,'o');openingAt=snap?snap.t:day;openingReal=!!snap;
   const oldest=startDay(cfg.since||day);
-  for(let i=-40;i<0;i++){const t=dayAt(day,i),o=valueAt(get(dm,t),'o',cfg.debt),c=valueAt(get(dm,dayAt(day,i+1)),'o',cfg.debt);if(o!==null&&c!==null){const result=c-o;daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
+  for(let i=-40;i<0;i++){const t=dayAt(day,i),next=dayAt(day,i+1),o=valueAt(dm,t,'o'),c=valueAt(dm,next,'o');if(o!==null&&c!==null){const result=c-o-(cfg.auto?paid(t,next,false):0);daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
   if(cfg.since)persist();
   const now=Date.now(),step=range===1?300000:range===7?3600000:range===30?14400000:DAY,first=range===1?day:Math.floor((now-range*DAY)/step)*step;
   chartFirst=first;chartEnd=Math.max(first+step,Math.ceil(now/step)*step);
-  for(let t=first;t<=now;t+=step){const rr=get(hm,t),v=valueAt(rr,'o',cfg.debt);if(v!==null)history.push({t,v});}
-  historyStatus=history.length?'按当前持仓回算':'历史数据不可用';if(opening===null)historyStatus+=' · 今日基准缺失';
+  for(let t=first;t<=now;t+=step){const v=valueAt(hm,t,'o');if(v!==null)history.push({t,v});}
+  // The record takes the place of the estimate from where it starts; a hole in it is filled with the estimate again.
+  const own=cfg.auto?real.filter(x=>x[0]>=first).map(([t,v])=>({t,v,r:1})):[];if(own.length){const thin=[];for(const p of own)if(!thin.length||Math.floor(p.t/step)!==Math.floor(thin.at(-1).t/step)||p===own.at(-1))thin.push(p);const hole=Math.max(3*step,3*GAP),out=history.filter(p=>p.t<thin[0].t);thin.forEach((p,i)=>{const q=thin[i-1];if(q&&p.t-q.t>hole){out.push(...history.filter(x=>x.t>q.t&&x.t<p.t));p={...p,gap:1};}out.push(p);});history=out;}
+  historyStatus=!history.length?'历史数据不可用':history.every(p=>p.r)?'真实记录':history.some(p=>p.r)?'实线是真实记录，虚线是倒推':cfg.auto?'虚线是按成交倒推的，不是真实记录':'按当前持仓倒推，不是真实记录';if(opening===null)historyStatus+=' · 今日基准缺失';
  }catch{if(g===generation)historyStatus='历史数据不可用'}finally{if(g===generation)historyLoading=false;}
  }
  // Stable time domain: historical points do not slide on each tick. Chart extends only at interval boundaries.
  function renderChart(eq,now){const compact=mode==='mini',cv=el(compact?'pm-canvas':'pnl-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(compact?1.5:2,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const live=false,pts=history.slice();if(Number.isFinite(eq)&&(live||pts.length))pts.push({t:now,v:eq});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
+ const live=false,pts=history.slice();if(Number.isFinite(eq)&&(live||pts.length))pts.push({t:now,v:eq,r:pts.at(-1)?.r});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
  const interval=range===1?300000:range===7?3600000:range===30?14400000:DAY; if(now>chartEnd)chartEnd=Math.ceil(now/interval)*interval;
  let low=pts[0],high=pts[0];for(const p of pts){if(p.v<low.v)low=p;if(p.v>high.v)high=p;}const min=low.v,max=high.v,pad=Math.max(live?.01:1,(max-min)*.09),lo=min-pad,hi=max+pad,top=compact?16:22,bt=h-(compact?17:23),right=w-6;
  const first=live?Math.max(now-120000,pts[0].t):chartFirst||pts[0].t,end=live?Math.max(first+1000,now):chartEnd||now;const x=t=>5+Math.max(0,Math.min(1,(t-first)/Math.max(1,end-first)))*(right-5),y=v=>bt-(v-lo)/(hi-lo)*(bt-top);
@@ -2993,18 +3052,19 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const gold='#e9c883',last=pts.at(-1);ctx.save();ctx.beginPath();line();ctx.lineTo(x(last.t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.clip();
  const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fillRect(0,top,w,bt-top);
  let pattern=dotPatterns.get(ctx);if(!pattern){const tile=document.createElement('canvas');tile.width=compact?5:6;tile.height=tile.width;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pattern=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pattern);}ctx.fillStyle=pattern;ctx.fillRect(0,top,w,bt-top);ctx.restore();
- ctx.beginPath();line();ctx.lineWidth=compact?1.25:2.2;ctx.lineJoin='round';ctx.strokeStyle=gold;ctx.stroke();
+ // Recorded: solid. Worked out backwards: dashed and paler.
+ for(const own of [false,true]){ctx.beginPath();for(let i=1;i<pts.length;i++){if((!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)!==own)continue;ctx.moveTo(x(pts[i-1].t),y(pts[i-1].v));while(i<pts.length&&(!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)===own){ctx.lineTo(x(pts[i].t),y(pts[i].v));i++;}}ctx.lineWidth=compact?1.25:own?2.2:1.6;ctx.lineJoin='round';ctx.setLineDash(own?[]:compact?[3,2]:[5,4]);ctx.strokeStyle=own?gold:'#b39a68';ctx.stroke();}ctx.setLineDash([]);
  ctx.fillStyle=gold;ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
  {const fs=compact?10:12;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';const boxes=[],clampLabel=(n,a,b)=>Math.max(a,Math.min(b,n)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
- const label=(p,dy,current=false)=>{const v=money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
+ const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
  if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
  }
  // Floating time windows: cached historical raster, shifted with time; live tail is drawn separately.
  function resetRolling(){rollingLoads++;rollingLoaded=false;rollingLoading=false;rollingNote='';livePts=[];longPts=[];lastLiveSample=0;lastLongSample=0;rollingCache=null;rollingAxis=null;rollingEq=null;rollingRev++;}
- async function loadRollingHistory(){if(rollingLoaded||rollingLoading||!cfg.rows.length||owing().length)return;const token=++rollingLoads,rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));rollingLoading=true;rollingNote='加载近4小时历史…';
- try{const results=await Promise.allSettled(held.map(r=>candles(r.s,'1m',242)));if(token!==rollingLoads||!active())return;
- const maps=new Map(held.map((r,i)=>[r.s,new Map(results[i].status==='fulfilled'?results[i].value.map(k=>[k.t,k]):[])]));const now=Date.now(),end=Math.floor(now/60000)*60000,back=[];
- for(let t=end-14400000;t<end;t+=60000){const q=rows.map(r=>stable(r.s)?{c:1}:maps.get(r.s)?.get(t)),v=valueAt(q,'c',cfg.debt);if(Number.isFinite(v))back.push({t:t+60000,v});}
+ async function loadRollingHistory(){if(rollingLoaded||rollingLoading||!cfg.rows.length||owing().length)return;const token=++rollingLoads,names=pastCoins(Date.now()-14400000);rollingLoading=true;rollingNote='加载近4小时历史…';
+ try{const results=await Promise.allSettled(names.map(s=>candles(s,'1m',242)));if(token!==rollingLoads||!active())return;
+ const maps=new Map(names.map((s,i)=>[s,new Map(results[i].status==='fulfilled'?results[i].value.map(k=>[k.t,k]):[])]));const now=Date.now(),end=Math.floor(now/60000)*60000,back=[];
+ for(let t=end-14400000;t<end;t+=60000){const v=valueAt(maps,t,'c');if(Number.isFinite(v))back.push({t:t+60000,v});}
  const first=longPts[0]?.t??Infinity;longPts=back.filter(p=>p.t<first).concat(longPts).filter(p=>p.t>=now-14520000).slice(-245);rollingLoaded=back.length>0;rollingNote=rollingLoaded?'':'历史不可用 · 仅显示本次记录';rollingRev++;rollingCache=null;
  }catch{if(token===rollingLoads)rollingNote='历史不可用 · 仅显示本次记录';}finally{if(token===rollingLoads)rollingLoading=false;}}
  // Use one geometry for line + fill; stipple pattern stays in screen coordinates.
@@ -3056,7 +3116,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  }
  // Selected-window P&L uses a complete start reference, never a fabricated value.
  function rollingWindowPL(eq,now){const label=floatSpan===120000?'近2分':floatSpan===3600000?'近1小时':floatSpan===14400000?'近4小时':({1:'日内',7:'近1周',30:'近1月',365:'近1年'}[range]||'历史');paint(el('pm-window-label'),label+' P&L');
- let base=null;if(floatSpan===0){if(history.length&&history[0].t<=chartFirst+(range===1?300000:range===7?3600000:range===30?14400000:86400000))base=history[0].v;}
+ let base=null;if(floatSpan===0&&range===1){paint(el('pm-window-pl'),signed(lastDayPL),lastDayPL);return;}
+ if(floatSpan===0){if(history.length&&history[0].t<=chartFirst+(range===1?300000:range===7?3600000:range===30?14400000:86400000))base=history[0].v+(cfg.auto?paid(history[0].t,now+1,!!history[0].r):0);}
  else{const pts=floatSpan===120000?livePts:longPts,cut=now-floatSpan;let lo=0,hi=pts.length;while(lo<hi){const mid=(lo+hi)>>1;if(pts[mid].t<cut)lo=mid+1;else hi=mid;}const i=lo;if(i<pts.length&&pts[i].t===cut)base=pts[i].v;else if(i>0&&i<pts.length){const a=pts[i-1],b=pts[i],gap=b.t-a.t;if(gap>0&&gap<=(floatSpan===120000?1200:120000))base=a.v+(b.v-a.v)*(cut-a.t)/gap;}}
  const v=Number.isFinite(eq)&&Number.isFinite(base)?eq-base:null;paint(el('pm-window-pl'),signed(v),v);}
  function step(t){frame=0;if(!active()||document.hidden)return;
@@ -3066,13 +3127,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
  cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs((target-prev)*r.q)<.005?target:prev+(target-prev)*.42;gross+=val(r,shown[i]);if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(r.perp||shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':(r.perp?'名义 ':'')+money(Math.abs(p*r.q)));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100*(r.q<0?-1:1)):'—');}});
- const entered=cfg.since>0,owed=owing(),eq=complete&&entered&&!owed.length?gross-cfg.debt:null,dayPL=eq!==null&&opening!==null?eq-opening:null,other=cfg.ccy==='USD'?'CNY':'USD';
+ const entered=cfg.since>0,owed=owing(),eq=complete&&entered&&!owed.length?gross-cfg.debt:null,flowed=cfg.auto&&opening!==null?paid(openingAt,now+1,openingReal):0,dayPL=eq!==null&&opening!==null?eq-opening-flowed:null,other=cfg.ccy==='USD'?'CNY':'USD';
  if(covered){rollingEq=eq;}else if(mode==='mini'){paint(el('pm-eq'),money(eq));paint(el('pm-alt'),eq===null?'—':money(eq,2,other));paint(el('pm-daily'),signed(dayPL),dayPL);paint(el('pm-daily-alt'),dayPL===null?'—':signed(dayPL,2,other),dayPL);paint(el('pm-pct'),dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);}else{paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered&&!owed.length?money(cfg.debt):'—');
  paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':owed.length?'负债 '+owed.join('、')+' 没报价':a.stale?'报价较旧':(cfg.auto&&window.dkAccounts?.health()?.text)||'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · '+fxNote());
- for(const d of dailyEls){const k=dateKey(d.t),v=d.t===day?dayPL:cfg.archive[k]?.v??daily[k]??null;paint(d.v,signed(v,0),v);}
+ for(const d of dailyEls){const k=dateKey(d.t),v=d.t===day?dayPL:cfg.archive[k]?.v??daily[k]??null;paint(d.v,signed(v,0),v);d.v.classList.toggle('est',Number.isFinite(v)&&!(d.t===day?openingReal:cfg.archive[k]?.real));}
+ {const typed=Math.abs(flowed)>=1?(flowed>0?'今天转入 ':'今天转出 ')+money(Math.abs(flowed))+'，没算进盈亏':'永续报价估值 · USDT≈USD · USDC≈USD';if(!covered&&mode==='full'){paint(el('pnl-source'),typed);paint(el('pnl-today-est'),dayPL!==null&&!openingReal?'估算':'');}}
  lastDayPL=dayPL;if(!calendar.hidden&&now-lastCalendarPaint>250){lastCalendarPaint=now;paintCalendar();}}
  if(Number.isFinite(a.eq)&&entered&&!a.stale){if(now-lastLiveSample>=200){lastLiveSample=now;livePts.push({t:now,v:a.eq});while(livePts.length>602||livePts[0]?.t<now-120400)livePts.shift();if(floatSpan===120000)rollingRev++;}if(now-lastLongSample>=60000){lastLongSample=now;longPts.push({t:now,v:a.eq});while(longPts.length>245||longPts[0]?.t<now-14520000)longPts.shift();if(floatSpan>120000)rollingRev++;}}
- if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>=60000){const prev=history.at(-1),spacing=range===1?300000:range===7?3600000:range===30?14400000:DAY;if(prev&&now-prev.t>=spacing){history.push({t:now,v:a.eq});}lastHist=now;}
+ if(Number.isFinite(a.eq)&&entered&&!a.stale&&now-lastHist>=60000){const prev=history.at(-1),spacing=range===1?300000:range===7?3600000:range===30?14400000:DAY;if(prev&&now-prev.t>=spacing){history.push({t:now,v:a.eq,r:healthy()?1:undefined});}lastHist=now;}
  if(covered){frame=requestAnimationFrame(step);return}if(mode==='mini'&&floating)rollingWindowPL(eq,now);rollingEq=eq;if(!(mode==='mini'&&floating&&floatSpan)&&now-lastDraw>=100&&(changed||now-lastDraw>=1000)){lastDraw=now;renderChart(eq,now);}
  }if(!covered&&mode==='mini'&&floating&&floatSpan&&t-rollingPaintAt>=15){rollingPaintAt=t;renderRolling(rollingEq,Date.now());}frame=requestAnimationFrame(step);}
  const phone=()=>phoneMQ.matches; // on a phone P&L is a page of its own: no small window
@@ -3080,7 +3142,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function open(){if(active()){if(mode==='mini')show('full');else show('mini');return;}show(cfg.since?'mini':'full');}
  function close(){mode='closed';mini.hidden=true;modal.hidden=true;hideCalendar();el('pnl-open').setAttribute('aria-expanded','false');generation++;cancelAnimationFrame(frame);frame=0;history=[];resetRolling();shown=null;}
  function hideCalendar(){calendar.hidden=true;modal.classList.remove('calendar-open');el('pnl-cal-open').setAttribute('aria-expanded','false');}
- function paintCalendar(){let total=0,count=0;for(const c of calendarCells){const k=dateKey(c.t),v=c.t===day?lastDayPL:cfg.archive[k]?.v??daily[k]??null;if(Number.isFinite(v)){total+=v;count++;}paint(c.b,signed(v,0),v);}paint(el('pc-total'),count?signed(total):'—',count?total:null);paint(el('pc-covered'),count?'· '+count+' 日有数据':'');}
+ function paintCalendar(){let total=0,count=0,est=0;for(const c of calendarCells){const k=dateKey(c.t),v=c.t===day?lastDayPL:cfg.archive[k]?.v??daily[k]??null;const own=c.t===day?openingReal:cfg.archive[k]?.real;if(Number.isFinite(v)){total+=v;count++;if(!own)est++;}paint(c.b,signed(v,0),v);c.b.classList.toggle('est',Number.isFinite(v)&&!own);}paint(el('pc-total'),count?signed(total):'—',count?total:null);paint(el('pc-covered'),count?'· '+count+' 日有数据'+(est?'，'+est+' 日是估算':''):'');}
  function buildCalendar(){const d=new Date(calendarMonth),yy=d.getUTCFullYear(),mm=d.getUTCMonth(),first=Date.UTC(yy,mm,1),days=new Date(Date.UTC(yy,mm+1,0)).getUTCDate(),host=el('pc-grid');el('pc-month').textContent=yy+' 年 '+(mm+1)+' 月';el('pc-next').disabled=first>=monthOf(day);host.replaceChildren();calendarCells=[];for(const name of ['日','一','二','三','四','五','六']){const n=document.createElement('small');n.textContent=name;host.append(n);}for(let i=0;i<d.getUTCDay();i++)host.append(document.createElement('div'));for(let i=1;i<=days;i++){const t=marketMidnight(yy,mm+1,i),e=document.createElement('div'),label=document.createElement('small'),b=document.createElement('b');e.className='pc-cell'+(t===day?' today':'');label.textContent=i;e.append(label,b);host.append(e);calendarCells.push({t,b});}paintCalendar();}
  el('pnl-cal-open').onclick=()=>{if(!calendar.hidden){hideCalendar();return;}calendarMonth=monthOf(day);calendar.hidden=false;modal.classList.add('calendar-open');el('pnl-cal-open').setAttribute('aria-expanded','true');buildCalendar();};
  el('pc-close').onclick=hideCalendar;for(const [id,delta] of [['pc-prev',-1],['pc-next',1]])el(id).onclick=()=>{const d=new Date(calendarMonth);calendarMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+delta,1);buildCalendar();};
@@ -3098,8 +3160,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  window.addEventListener('resize',()=>{if(floating&&mode==='mini')fitFloat();lastDraw=0;});
  el('pnl-edit').onclick=()=>{const ed=el('pnl-editor');if(ed.hidden)buildEditor();ed.hidden=!ed.hidden;};
  el('pnl-save').onclick=()=>{const list=[];for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),qty=finite(q.value),cost=finite(c.value);if(qty>0)list.push({s:d.dataset.pnlSymbol,q:qty,c:Math.max(0,cost)});}const fx=Number(el('pnl-fx-input').value),debt=Number(el('pnl-debt-input').value);if(!Number.isFinite(fx)||fx<=0||fx>100||!Number.isFinite(debt)||debt<0){el('pnl-save-msg').textContent='请输入有效汇率和负债';return;}
-  if(cfg.auto){cfg.fx=fx;cfg.xdebt=debt;cfg.extra={...cfg.extra};const kept=cfg.cost||{},flagged=new Set(cfg.rows.filter(costOld).map(r=>r.s));cfg.cost={...kept};for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),x=d.dataset.pnlSymbol,n=Math.max(0,finite(q.value)),v=Math.max(0,finite(c.value));if(n)cfg.extra[x]=n;else delete cfg.extra[x];delete cfg.cost[x];if(v){const k=kept[x],total=(cfg.okxQ?.[x]||0)+(cfg.byQ?.[x]||0)+n;cfg.cost[x]=k&&k.c===v&&!flagged.has(x)&&Math.abs(total/k.q-1)<=.01?k:{c:v,q:total,at:Date.now()};}}
-   merge(true);costDot();el('pnl-save-msg').textContent='已保存至本机';el('pnl-editor').hidden=true;return;}
+  if(cfg.auto){const was=actual();cfg.fx=fx;cfg.xdebt=debt;cfg.extra={...cfg.extra};const kept=cfg.cost||{},flagged=new Set(cfg.rows.filter(costOld).map(r=>r.s));cfg.cost={...kept};for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),x=d.dataset.pnlSymbol,n=Math.max(0,finite(q.value)),v=Math.max(0,finite(c.value));if(n)cfg.extra[x]=n;else delete cfg.extra[x];delete cfg.cost[x];if(v){const k=kept[x],total=(cfg.okxQ?.[x]||0)+(cfg.byQ?.[x]||0)+n;cfg.cost[x]=k&&k.c===v&&!flagged.has(x)&&Math.abs(total/k.q-1)<=.01?k:{c:v,q:total,at:Date.now()};}}
+   {const old=was.eq;merge(true);const now=actual().eq;if(Number.isFinite(old)&&Number.isFinite(now)&&Math.abs(now-old)>=.01){cfg.flows.push({id:'e'+Date.now(),t:Date.now(),usd:now-old});persist();}}costDot();el('pnl-save-msg').textContent='已保存至本机';el('pnl-editor').hidden=true;return;}
   cfg.rows=list;cfg.fx=fx;cfg.debt=debt;resetRolling();cfg.since=Date.now();const ok=persist();el('pnl-save-msg').textContent=ok?'已保存至本机':'本机存储不可用，关闭页面会丢失';el('pnl-editor').hidden=ok;buildRows();shown=null;lastDraw=0;loadHistory();};
  dialog.querySelectorAll('[data-pnl-ccy]').forEach(b=>b.onclick=()=>{cfg.ccy=b.dataset.pnlCcy;dialog.querySelectorAll('[data-pnl-ccy]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));persist();lastDraw=0;});
  dialog.querySelectorAll('[data-pnl-days]').forEach(b=>b.onclick=()=>{range=Number(b.dataset.pnlDays);dialog.querySelectorAll('[data-pnl-days]').forEach(k=>k.setAttribute('aria-pressed',String(k===b)));loadHistory();lastDraw=0;});
@@ -3136,6 +3198,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   // V68: average cost from OKX's own trade history. Only trades after the cost was last typed in count, each once.
   costState:()=>({from:cfg.costFrom||0,check:cfg.costCheck||0,last:cfg.costLast||null}),
   trades(legs){
+   {const old=new Set(cfg.legs.map(x=>x.id)),from=Date.now()-45*DAY;let more=0;for(const x of legs)if(!old.has(x.id)&&x.t>from&&!stable(x.s)){more++;cfg.legs.push({id:x.id,t:x.t,s:x.s,q:x.q,cash:x.cash||0});}if(more)soon();cfg.legs=cfg.legs.filter(x=>x.t>from).sort((a,b)=>a.t-b.t).slice(-1500);}
    if(!cfg.auto)return;if(!cfg.costFrom)cfg.costFrom=Date.now();const seen=new Set(cfg.costIds||[]);cfg.cost=cfg.cost||{};
    for(const x of legs.sort((a,b)=>a.t-b.t)){
     if(seen.has(x.id)||x.t<=cfg.costFrom||stable(x.s))continue;seen.add(x.id);const k=cfg.cost[x.s]||{c:0,q:0};if(x.t<=(k.at||0))continue;
@@ -3144,8 +3207,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    }
    cfg.costIds=[...seen].slice(-600);cfg.costCheck=Date.now();persist();
   },
-  sync(q,debt,by,miss=[]){const now=JSON.stringify(miss),k=by?'byMiss':'okxMiss',other=now!==JSON.stringify(cfg[k]||[]);if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}cfg[k]=miss;merge(other);},
-  stop(by){if(!cfg.auto)return;for(const k of by?['byQ','byDebt','byPos','byMiss']:['okxQ','okxDebt','okxMiss'])delete cfg[k];if(cfg.okxQ||cfg.byQ){merge(true);return;}const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','costFrom','costIds','costCheck','costLast','okxMiss','byMiss'])delete cfg[k];persist();redo();}};
+  flows:addFlows,
+ sync(q,debt,by,miss=[],skip=[]){const acct=by?'by':'okx',was=by?{q:cfg.byQ,debt:cfg.byDebt,pos:cfg.byPos,skip:cfg.bySkip||[]}:{q:cfg.okxQ,debt:cfg.okxDebt,skip:cfg.okxSkip||[]};unpriced=skip;if(cfg.auto&&!miss.length)spot(acct,was,q,debt,by);cfg[acct+'Skip']=skip;syncedAt[acct]=Date.now();const now=JSON.stringify(miss),k=by?'byMiss':'okxMiss',other=now!==JSON.stringify(cfg[k]||[]);if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}cfg[k]=miss;merge(other);},
+  stop(by){if(!cfg.auto)return;for(const k of by?['byQ','byDebt','byPos','byMiss','bySkip']:['okxQ','okxDebt','okxMiss','okxSkip'])delete cfg[k];if(cfg.okxQ||cfg.byQ){merge(true);return;}const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','costFrom','costIds','costCheck','costLast','okxMiss','byMiss'])delete cfg[k];persist();redo();}};
  document.addEventListener('visibilitychange',()=>{if(!active())return;if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{if(startDay(Date.now())!==day)loadHistory();if(!frame)frame=requestAnimationFrame(step);}});
 })();
 </script>
@@ -3236,7 +3300,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V65: OKX account, read-only. The secret is turned into a signing key that the browser can use but not show again, and
    stays in this device's IndexedDB. Each query is signed here; the server (server/okx.cjs) only passes it on. */
 (()=>{
- const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT'};
+ const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT',dep:'/api/v5/asset/deposit-history?limit=100',wd:'/api/v5/asset/withdrawal-history?limit=100'};
  const NAMES={loan:'借贷池',funding:'资金账户',trading:'交易账户',savings:'活期赚币',staking:'链上赚币'},ERR={50110:'IP 没对上，OKX 里要填 '+IP,50111:'API Key 不对',50119:'API Key 不对，或者已经删了',50113:'Secret Key 不对',50105:'Passphrase 不对',50102:'设备时间不准，打开自动校时再试',50120:'只读权限不够看这一项',50030:'只读权限不够看这一项',50114:'只读权限不够看这一项',50101:'这是模拟盘的密钥'};
  const DENIED=['50120','50030','50114'];
  let acc=null,note='',busy=false,id=0,round=0;const jobs=new Map(),got={},bad={};let summary=null;
@@ -3265,7 +3329,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
     try{const d=await ask(a,p);if(acc!==a)return;got[p]=d;times[p]=Date.now();delete bad[p];if(p==='loan')got.at=Date.now();}
     catch(e){if(acc!==a)return;bad[p]={text:e.message,denied:DENIED.includes(e.code)};if(['50110','50111','50119','50113','50105'].includes(e.code)){note=e.message;break;}}
    }
-   if(all)await costs(a);
+   if(all){await costs(a);await paid(a);held=lent();}
+   // Collateral or a loan has changed since everything was last read: the other parts are older, so they are read again first.
+   else if(held&&lent().some((x,i)=>Math.abs(x-(held[i]||0))>Math.max(1e-9,Math.abs(held[i]||0)*.001))){tried=0;return;}
    await build();
   }finally{busy=false;if(acc===a){paintLoan();if($('settings').classList.contains('visible')&&!box.querySelector('input'))render();}}
  }
@@ -3274,9 +3340,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function legs(id,t,base,quote,buy,size,quoteSize,usdQuote,feeCcy,fee){
   const b=coin(base),k=coin(quote),out=[],usd=quoteSize*usdQuote,fb=feeCcy===base?fee:0,fq=feeCcy===quote?fee:0; // fee < 0 is a cost
   if(!(size>0&&usd>0&&t>0))return out;
-  out.push({id:id+'b',t,s:b,q:buy?size+fb:-size+fb,usd:buy?usd-fq*usdQuote:usd});if(!dkPnl.stable(k))out.push({id:id+'q',t,s:k,q:buy?-quoteSize+fq:quoteSize+fq,usd});return out;
+  out.push({id:id+'b',t,s:b,q:buy?size+fb:-size+fb,usd:buy?usd-fq*usdQuote:usd,cash:dkPnl.stable(k)?(buy?-quoteSize:quoteSize)+fq:0});if(!dkPnl.stable(k))out.push({id:id+'q',t,s:k,q:buy?-quoteSize+fq:quoteSize+fq,usd});return out;
  }
  const dollars=c=>dkPnl.stable(coin(c))||c==='USD'?1:0;
+ let held=null;const lent=()=>(got.loan||[]).flatMap(o=>[...(o.collateralData||[]),...(o.loanData||[])].sort((x,y)=>x.ccy<y.ccy?-1:1).map(x=>n(x.amt)));
+ // Deposits and withdrawals: not profit and not loss. The withdrawal fee is not part of the amount, so it stays a cost.
+ async function paid(a){
+  try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))if(n(x.state)>=0)l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:-n(x.amt)});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
+ }
  async function costs(a){
   try{
    const {check}=dkPnl.costState();let rows=await ask(a,'fills');
@@ -3314,7 +3385,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   summary={worth,debt,gross,loan,skipped:[...skipped],okx:T,okxBy:v?.details,interest:day.length?day.reduce((s,x)=>s+n(x.interest)*px(x.ccy),0):null,rate:n(day[0]?.interestRate)||null,
    agree:!T||[gross,gross-debt,gross-worth.loan].some(x=>Math.abs(x-T)<Math.max(5,T*.02))};
   // One part could not be read: the others are newer, and money moved between them would count twice or not at all. All wait for it.
-  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,undefined,miss);
+  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,undefined,miss,[...skipped]);
  }
  // ---- LTV in the P&L window ----
  const level=l=>!l.mc?'':l.ltv>=l.mc*.9?'bad':l.ltv>=l.mc*.7?'warn':'';
@@ -3339,7 +3410,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const f=v=>'$'+Math.round(v).toLocaleString('en-US'),s=summary;
   box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):s?f(s.worth[p]):got[p]?'已读到':'读取中…'}</span>`).join('')}${s?`<b>负债</b><span>${f(s.debt)}</span>`:''}${s?.okx?`<b>OKX 自己的估值</b><span${s.agree?'':' class="no"'}>${f(s.okx)}${s.okxBy?` <small style="color:#999">资金 ${f(n(s.okxBy.funding))} · 交易 ${f(n(s.okxBy.trading))} · 赚币 ${f(n(s.okxBy.earn))}</small>`:''}</span>`:''}</div>`
    +(s&&!s.agree?'<p class="push-msg">和上面加起来对不上，可能有一份被算了两次，或者有东西没读到。把这一页截图给 Claude。</p>':'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
-   +`<p class="push-msg">${bad.costs?'<span style="color:#e9a23b">成本没法自动算：'+esc(bad.costs.text)+'。</span>':costText()}别的平台的币，在 P&amp;L 的“成本 → 其他平台”里填。</p><div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
+   +`<p class="push-msg">${bad.costs?'<span style="color:#e9a23b">成本没法自动算：'+esc(bad.costs.text)+'。</span>':costText()}${bad.paid?'充提记录读不到（'+esc(bad.paid.text)+'），改看余额变化。':''}别的平台的币，在 P&amp;L 的“成本 → 其他平台”里填。</p><div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
   box.querySelector('[data-now]').onclick=()=>{note='';read(true);};
   box.querySelector('[data-del]').onclick=async()=>{acc=null;summary=null;note='';for(const o of [got,bad,times])for(const k of Object.keys(o))delete o[k];try{await store('readwrite',s=>s.delete('a'));note='已删除。OKX 里的那个 API 也记得删掉。';}catch(e){note='本机删除失败：'+e.message;}dkPnl.stop();paintLoan();render();};
  }
@@ -3353,7 +3424,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    await store('readwrite',s=>s.put(a,'a'));acc=a;busy=false;note=String(c.ip||'').includes(IP)?'连上了，只读，IP 也绑好了':'连上了，只读。但是没绑 IP，建议去 OKX 加上 '+IP;render();read(true);
   }catch(e){tell(e.message);}
  }
- setInterval(()=>{if(acc){round++;read(round%4===0||!summary||Date.now()-tried>75000);paintLoan();}},15000);
+ setInterval(()=>{if(acc){round++;read(round%4===0||!summary||Date.now()-tried>75000);paintLoan();}},15000);setInterval(()=>{if(acc&&!tried&&!busy)read(true);},1000);
  $('settings-open').addEventListener('click',()=>{note='';if(!busy||acc)render();});
  store('readonly',s=>s.get('a')).then(a=>{if(a?.sign){acc=a;const go=(k=0)=>{if(homeLinked()&&HOME.last)read(true);else if(k<30)setTimeout(go,500,k+1);};go();}}).catch(()=>{});
 })();
@@ -3362,9 +3433,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V67: Bybit account, read-only, the same way as OKX. The account's equity (cash plus unrealised profit) is what counts:
    each contract is a row whose value is its unrealised profit, the rest of the equity is cash or coins. */
 (()=>{
- const box=$('bybit-box'),IP='52.196.236.117',WINDOW='10000',QUERY={info:'',wallet:'accountType=UNIFIED',fund:'accountType=FUND',usdt:'category=linear&settleCoin=USDT&limit=200',usdc:'category=linear&settleCoin=USDC&limit=200'};
+ const box=$('bybit-box'),IP='52.196.236.117',WINDOW='10000',QUERY={info:'',wallet:'accountType=UNIFIED',fund:'accountType=FUND',usdt:'category=linear&settleCoin=USDT&limit=200',usdc:'category=linear&settleCoin=USDC&limit=200',dep:'limit=50',inner:'limit=50',wd:'limit=50&withdrawType=2'};
  const NAMES={wallet:'统一账户',fund:'资金账户',usdt:'USDT 合约',usdc:'USDC 合约'},ERR={10002:'设备时间不准，打开自动校时再试',10003:'API Key 不对，或者已经删了',10004:'Secret 不对',10005:'这一项没有读取权限',10010:'IP 没对上，Bybit 里要填 '+IP,33004:'密钥过期了，重建一个并绑定 IP'};
- let acc=null,note='',busy=false,round=0,got={},bad={},sum=null;const {store,relay,oldest}=dkAccounts,times={};let tried=0;dkAccounts.parts.push(()=>acc?['Bybit',oldest(NAMES,times,bad)]:null);const n=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
+ let acc=null,note='',note2='',busy=false,round=0,got={},bad={},sum=null;const {store,relay,oldest}=dkAccounts,times={};let tried=0;dkAccounts.parts.push(()=>acc?['Bybit',oldest(NAMES,times,bad)]:null);const n=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
  async function ask(a,p){
   // Bybit refuses a time even slightly ahead of its own, so the clock is taken from the server's last messages.
   const ts=String(Math.round(Date.now()-(HOME.lates.length?Math.min(...HOME.lates):1000))),sig=await crypto.subtle.sign('HMAC',a.sign,new TextEncoder().encode(ts+a.key+WINDOW+QUERY[p]));
@@ -3374,8 +3445,13 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  async function read(all){
   if(!acc||busy||document.hidden||!homeLinked())return;busy=true;const a=acc;if(all)tried=Date.now();
   try{for(const p of all?['wallet','usdc','usdt','fund']:['wallet','usdc','usdt'])try{const d=await ask(a,p);if(acc!==a)return;got[p]=d;times[p]=Date.now();delete bad[p];}catch(e){if(acc!==a)return;bad[p]={text:e.message,denied:e.code===10005};if([10003,10004,10010,33004].includes(e.code)){note=e.message;break;}}
+   if(all)await paid(a);
    await build();
   }finally{busy=false;if(acc===a&&$('settings').classList.contains('visible')&&!box.querySelector('input'))render();}
+ }
+ async function paid(a){
+  const l=[],no=[];for(const [p,f] of [['dep',x=>x.status===3&&{id:'D'+x.txID+(x.txIndex||''),t:n(x.successAt),q:n(x.amount)}],['inner',x=>x.status===2&&{id:'I'+x.id,t:n(x.createdTime)*(n(x.createdTime)<1e11?1000:1),q:n(x.amount)}],['wd',x=>!/cancel|reject|fail/i.test(x.status)&&{id:'W'+x.withdrawId,t:n(x.createTime),q:-n(x.amount)}]])try{for(const x of (await ask(a,p)).rows||[]){const y=f(x);if(y)l.push({...y,s:x.coin});}}catch(e){no.push(e.message);}
+  if(acc!==a)return;note2=no[0]||'';if(l.length||!no.length)await dkPnl.flows('by',l);
  }
  async function build(){
   if(Object.keys(NAMES).some(p=>!got[p]&&!bad[p]?.denied))return;
@@ -3391,7 +3467,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const q={},miss=[];let debt=0;const skipped=[];for(const m of [cash,fund])for(const [c,v] of Object.entries(m)){if(v<0){const p=px(c)||ex[c]||0;if(p)debt-=v*p;else miss.push(c);continue;}if(!px(c)){if(Math.abs(v)>0)skipped.push(c);continue;}q[c]=(q[c]||0)+v;}
   for(const c of Object.keys(q))if(q[c]*px(c)<.5&&!dkPnl.stable(c))delete q[c];
   const w=got.wallet?.list?.[0]||{};sum={equity:n(w.totalEquity)||(w.coin||[]).reduce((s,c)=>s+n(c.usdValue),0),fund:Object.entries(fund).reduce((s,[c,v])=>s+v*px(c),0),usdt:(got.usdt?.list||[]).filter(x=>n(x.size)>0).length,usdc:(got.usdc?.list||[]).filter(x=>n(x.size)>0).length,mm:w.accountMMRate,skipped:[...new Set(skipped)]};
-  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,pos,miss);
+  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,pos,miss,skipped);
  }
  function render(){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
@@ -3402,7 +3478,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   }
   const f=v=>'$'+v.toLocaleString('en-US',{maximumFractionDigits:v<100?2:0}),s=sum,show={wallet:s&&f(s.equity)+' 权益，已含浮盈亏',fund:s&&f(s.fund),usdt:s&&s.usdt+' 个持仓',usdc:s&&s.usdc+' 个持仓'},x=dkPnl.others();
   box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):show[p]||'读取中…'}</span>`).join('')}${s?.mm&&n(s.mm)>0?`<b>维持保证金率</b><span>${(n(s.mm)*100).toFixed(1)}%，到 100% 强平</span>`:''}</div>`
-   +(x.length?`<p class="push-msg">“其他平台数量”里还填着 ${x.map(esc).join('、')}。要是那就是 Bybit 的，去 P&amp;L 的“成本”里清掉，不然算两遍。</p>`:'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
+   +(x.length?`<p class="push-msg">“其他平台数量”里还填着 ${x.map(esc).join('、')}。要是那就是 Bybit 的，去 P&amp;L 的“成本”里清掉，不然算两遍。</p>`:'')+(note2?`<p class="push-msg">充提记录读不到（${esc(note2)}），改看余额变化。</p>`:'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
    +`<div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
   box.querySelector('[data-now]').onclick=()=>{note='';read(true);};
   box.querySelector('[data-del]').onclick=async()=>{acc=null;sum=null;got={};bad={};for(const k of Object.keys(times))delete times[k];try{await store('readwrite',s=>s.delete('b'));note='已删除。Bybit 里的那个 API 也记得删掉。';}catch(e){note='本机删除失败：'+e.message;}dkPnl.stop(true);render();};
