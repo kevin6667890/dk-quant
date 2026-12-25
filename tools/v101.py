@@ -17,7 +17,7 @@ o=f'http://localhost:{B.server_port}';src=open(R+'/index.html',encoding='utf-8')
 with sync_playwright() as p:
   b=p.webkit.launch()
   for n,w,tc,want in(('quick answers',.1,'var v_x="";',None),('answers after 6 s',6,'var v_x="";',None),('broken outside script: stays in its frame (V111)',.1,'nothere();',None)):
-    mode.update(wait=w,tc=tc);pg=b.new_page();pg.route('**/index.html',lambda r:r.fulfill(body=src,content_type='text/html; charset=utf-8'));pg.goto(f'http://127.0.0.1:{A.server_port}/index.html',wait_until='commit');pg.wait_for_timeout(20000)
+    mode.update(wait=w,tc=tc);pg=b.new_page();pg.add_init_script("window.WebSocket=class extends EventTarget{constructor(){super();this.readyState=0}send(){}close(){}}");pg.route(lambda u:'127.0.0.1' not in u and 'localhost' not in u,lambda r:r.abort());pg.route('**/index.html',lambda r:r.fulfill(body=src,content_type='text/html; charset=utf-8'));pg.goto(f'http://127.0.0.1:{A.server_port}/index.html',wait_until='commit');pg.wait_for_timeout(20000)
     l=[x[1:3] for x in pg.evaluate('dkErr.take()') if 'access control' not in x[1]];g=l==[] if want is None else l==[['外部脚本报错，不是网页自己的代码',want]];bad+=not g;print('PASS' if g else 'FAIL',n,l,flush=True);pg.close()
   b.close()
 print('bad',bad);sys.exit(bad>0)
