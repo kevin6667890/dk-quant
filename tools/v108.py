@@ -13,12 +13,13 @@ WS="""(()=>{const real=Date.now.bind(Date),t0=real(),D=Date;let T=Date.parse('20
 JS=r'''()=>{
  window.MID=Date.parse('2026-12-25T05:00:00Z');window.px=45000;window.mid=43000; // BTC: 43,000 until midnight, then px
  window.D={loan:[],interest:[],funding:[{ccy:'USDT',bal:'0'}],trading:[{details:[]}],savings:[],staking:[],fills:[],older:[],convert:[],worth:[{totalBal:'0',details:{}}],config:[{perm:'read_only',ip:'52.196.236.117'}],dep:[],wd:[]};window.fail={};
- dkPnl.lookup=async()=>{};window.wire={readyState:1,close(){},send(t){const q=JSON.parse(t);if(q.op==='okx')setTimeout(()=>dkOkx({i:q.i,d:fail[q.p]?{code:'50120',msg:'x'}:{code:'0',data:D[q.p]}}),5);}};
+ dkPnl.lookup=async()=>{};window.wire={readyState:1,close(){},send(t){const q=JSON.parse(t);if(q.op==='okx'){asksOf.n++;asksOf.at=performance.now();if(q.p==='worth')asksOf.all++;}if(q.op==='okx')setTimeout(()=>dkOkx({i:q.i,d:fail[q.p]?{code:'50120',msg:'x'}:{code:'0',data:D[q.p]}}),5);}};
  binanceFetch=async p=>{const u=new URL('http://x'+p),i={'1m':6e4,'5m':3e5,'1h':36e5,'4h':144e5,'1d':864e5}[u.searchParams.get('interval')],n=+u.searchParams.get('limit');if(!i||!/BTC|USDT/.test(p))throw Error('HTTP 400');const e=Math.floor(Date.now()/i)*i;return Array.from({length:n},(_,k)=>{const t=e-(n-1-k)*i,o=t<=MID?mid:px;return [t,o,o,o,px];});};
  window.quote=()=>{for(const [id,p] of [['btc',px],['eth',1500]])Object.assign(state[id],{price:p,readAt:Date.now(),error:''});};quote();const hold=()=>{SV.ready=true;SV.ws=wire;SV.trouble=0;HOME.last=Date.now();};hold();setInterval(()=>{quote();hold();},100);
  const g=k=>$('pnl-dialog').querySelector('[data-pnl-v='+k+']').textContent;window.net=()=>({eq:g('eq'),day:g('daily'),est:$('pnl-today-est').textContent,src:$('pnl-source').textContent,note:$('pnl-chart-note').textContent,st:$('pnl-status').textContent});
  window.num=t=>+t.replace(/[^0-9.\-−]/g,'').replace('−','-');window.cfg=()=>JSON.parse(localStorage.dk_quant_personal_pnl_v1||safeStorage.get('dk_quant_personal_pnl_v1'));
- window.again=async()=>{$('settings-open').click();document.querySelector('#okx-box [data-now]').click();await new Promise(r=>setTimeout(r,1100));$('settings').classList.remove('visible');await new Promise(r=>setTimeout(r,500));};
+ window.asksOf={n:0,all:0,at:0}; // a click while the page is just asking is lost, and a slow machine takes longer: until the whole round was asked and is over
+ window.again=async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));$('settings-open').click();for(let k=0;k<12;k++){const n=asksOf.all;document.querySelector('#okx-box [data-now]')?.click();await w(350);if(asksOf.all>n)break;}for(let k=0;k<40&&performance.now()-asksOf.at<700;k++)await w(100);await w(300);$('settings').classList.remove('visible');await w(500);};
  window.fill=(id,t,side,sz,p,fee,ccy)=>({instId:'BTC-USDT',tradeId:id,billId:id,side,fillSz:String(sz),fillPx:String(p),fee:String(fee),feeCcy:ccy,ts:String(t),fillTime:String(t),fillIdxPx:''});}'''
 try:
   with sync_playwright() as p:
