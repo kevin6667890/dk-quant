@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V115 · 全球行情终端</title>
+<title>V116 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3058,6 +3058,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   }
   cfg.flows=cfg.flows.filter(f=>f.t>now-100*DAY).slice(-600);if(more)soon();
  }
+ // Amounts that came in without an explanation (guess), up to a month old, each looked up five times at most: bills can come late.
+ const strange=by=>cfg.flows.some(f=>f.guess&&f.by===by&&f.usd>0&&(f.look||0)<5&&f.t>Date.now()-30*DAY);
+ // They were rewards (one, or several between two looks): profit, so no payment.
+ function gifts(by,list){
+  const dollar=x=>stable(x.s)?x.q:x.q*(price(x.s).p||0),used=new Set(cfg.gifts||[]);let hit=false;
+  cfg.flows=cfg.flows.filter(f=>{if(!(f.guess&&f.by===by&&f.usd>0&&(f.look||0)<5))return true;f.look=(f.look||0)+1;const l=list.filter(x=>!used.has(x.id)&&x.t>f.t-300000&&x.t<f.t+60000&&dollar(x)>0),fit=v=>Math.abs(v-f.usd)<=Math.max(1,f.usd*.03),one=l.find(x=>fit(dollar(x))),m=one?[one]:l.length&&fit(l.reduce((n,x)=>n+dollar(x),0))?l:null;if(!m)return true;for(const x of m)used.add(x.id);hit=true;return false;});
+  cfg.gifts=[...used].slice(-200);if(hit)soon();else persist();
+ }
  // The holdings changed at a moment's prices although nothing was traded: money came in or went out that the exchange does not list
  // (or does not let this key see). It is no profit. Only while both answers are fresh; a repaid loan that cost collateral is a loss.
  const worthOf=(q,debt,pos,skip=[])=>Object.entries(q||{}).reduce((n,[c,v])=>skip.includes(c)?n:n+v*(price(c).p||0),0)-(debt||0)+(pos||[]).reduce((n,x)=>n+(price(x.s).p?val(x,price(x.s).p):0),0);
@@ -3275,7 +3283,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    }
    cfg.costIds=[...seen].slice(-600);cfg.costCheck=Date.now();persist();
   },
-  flows:addFlows,uid:a=>cfg.uid?.[a],
+  flows:addFlows,strange,gifts,uid:a=>cfg.uid?.[a],
   // Another account behind the key: trades and payments of the old one say nothing about it. The calendar and the recorded curve stay.
   who(a,id){if(!id)return;const old=cfg.uid?.[a];cfg.uid={...cfg.uid,[a]:id};if(old&&old!==id){if(a==='okx'){cfg.legs=[];cfg.legsKnown=0;}cfg.flows=cfg.flows.filter(f=>f.by!==a||f.id[0]==='e');flowsRead[a]=0;soon();}persist();},
   known(t){if(t)cfg.legsKnown=t;return cfg.legsKnown||0;},
@@ -3371,7 +3379,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 /* V65: OKX account, read-only. The secret is turned into a signing key that the browser can use but not show again, and
    stays in this device's IndexedDB. Each query is signed here; the server (server/okx.cjs) only passes it on. */
 (()=>{
- const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT',dep:'/api/v5/asset/deposit-history?limit=100',wd:'/api/v5/asset/withdrawal-history?limit=100',bills:'/api/v5/account/bills?instType=SWAP&limit=100'};
+ const box=$('okx-box'),IP='52.196.236.117',PATHS={config:'/api/v5/account/config',loan:'/api/v5/finance/flexible-loan/loan-info',interest:'/api/v5/finance/flexible-loan/interest-accrued',funding:'/api/v5/asset/balances',trading:'/api/v5/account/balance',savings:'/api/v5/finance/savings/balance',staking:'/api/v5/finance/staking-defi/orders-active',fills:'/api/v5/trade/fills?instType=SPOT&limit=100',older:'/api/v5/trade/fills-history?instType=SPOT&limit=100',convert:'/api/v5/asset/convert/history?limit=100',worth:'/api/v5/asset/asset-valuation?ccy=USDT',dep:'/api/v5/asset/deposit-history?limit=100',wd:'/api/v5/asset/withdrawal-history?limit=100',bills:'/api/v5/account/bills?instType=SWAP&limit=100',gifts:'/api/v5/asset/bills?limit=100'};
  const NAMES={loan:'借贷池',funding:'资金账户',trading:'交易账户',savings:'活期赚币',staking:'链上赚币'},ERR={50110:'IP 没对上，OKX 里要填 '+IP,50111:'API Key 不对',50119:'API Key 不对，或者已经删了',50113:'Secret Key 不对',50105:'Passphrase 不对',50102:'设备时间不准，打开自动校时再试',50120:'只读权限不够看这一项',50030:'只读权限不够看这一项',50114:'只读权限不够看这一项',50101:'这是模拟盘的密钥'};
  const DENIED=['50120','50030','50114'];
  let acc=null,note='',busy=false,id=0,round=0;const jobs=new Map(),got={},bad={};let summary=null;
@@ -3403,7 +3411,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    if(all){if(!dkPnl.uid('okx'))try{dkPnl.who('okx',String((await ask(a,'config'))[0]?.uid||''));}catch{}await costs(a);await paid(a);try{got.bills=await ask(a,'bills');}catch{got.bills=[];}if(acc!==a)return;held=lent();}
    // Collateral or a loan has changed since everything was last read: the other parts are older, so they are read again first.
    else if(held&&changed(held,lent())){tried=0;return;}
-   await build();
+   await build();if(all&&dkPnl.strange('okx'))await gifts(a);
   }finally{busy=false;if(acc===a){paintLoan();if($('settings').classList.contains('visible')&&!box.querySelector('input'))render();}}
  }
  const coin=c=>String(c||'').toUpperCase().replace(/^BETH$/,'ETH').replace(/^X(NVDA|MU|QQQ|SPY|TSLA|AAPL|GOOGL|META|MSFT|AMZN|SNDK|COIN|MSTR|CRCL|HOOD)$/,'$1');
@@ -3420,6 +3428,13 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Deposits and withdrawals: not profit and not loss. The withdrawal fee is not part of the amount, so it stays a cost.
  async function paid(a){
   try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:n(x.state)>=0?-n(x.amt):0});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
+ }
+ // Money that came in although the exchange lists no deposit counts as paid in. The funding account's bills say what it was: rewards,
+ // airdrops, rebates and commissions, by OKX's own numbers for them, are profit. Asked only while there is such an amount, a few times.
+ // What has no such number stays as it is: nothing is guessed.
+ const GIFTS={28:1,48:1,68:1,150:1,151:1,172:1,173:1,189:1,229:1,232:1,299:1,300:1,354:1};
+ async function gifts(a){
+  try{const l=[];for(const x of await ask(a,'gifts'))if(GIFTS[x.type]&&n(x.balChg)>0)l.push({id:'g'+x.billId,t:n(x.ts),s:coin(x.ccy),q:n(x.balChg)});if(acc===a)dkPnl.gifts('okx',l);}catch{} // not readable: as before
  }
  async function costs(a){
   try{

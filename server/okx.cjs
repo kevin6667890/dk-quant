@@ -8,7 +8,7 @@ const PATHS = {
   config: '/api/v5/account/config', loan: '/api/v5/finance/flexible-loan/loan-info', interest: '/api/v5/finance/flexible-loan/interest-accrued',
   funding: '/api/v5/asset/balances', trading: '/api/v5/account/balance', savings: '/api/v5/finance/savings/balance',
   staking: '/api/v5/finance/staking-defi/orders-active', fills: '/api/v5/trade/fills?instType=SPOT&limit=100', older: '/api/v5/trade/fills-history?instType=SPOT&limit=100', convert: '/api/v5/asset/convert/history?limit=100', value: '/api/v5/asset/asset-valuation', worth: '/api/v5/asset/asset-valuation?ccy=USDT',
-  dep: '/api/v5/asset/deposit-history?limit=100', wd: '/api/v5/asset/withdrawal-history?limit=100', bills: '/api/v5/account/bills?instType=SWAP&limit=100', // lists only: nothing here can pay out
+  dep: '/api/v5/asset/deposit-history?limit=100', wd: '/api/v5/asset/withdrawal-history?limit=100', bills: '/api/v5/account/bills?instType=SWAP&limit=100', gifts: '/api/v5/asset/bills?limit=100', // lists only: nothing here can pay out
 };
 const BASE = process.env.OKX_REST || 'https://www.okx.com';
 const BYBIT = process.env.BYBIT_REST || 'https://api.bybit.com', WINDOW = '10000';

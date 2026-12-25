@@ -1,6 +1,8 @@
-# DK Quant 交接（2026-12-25 中午，V115）
+# DK Quant 交接（2026-12-25 中午，V116，封版）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
+
+> **V116 起封版（2026-12-25，他定的）。**现阶段是实际使用和长期稳定观察。除非他用的时候真碰到问题，否则不再审计、不再打磨极端情况，也别主动找边界问题来修。后面的重心是：交易员筛选、账户研究、模拟跟单（见第 8 节，动手前先讨论方案）。
 
 ## 1. 这是什么
 
@@ -8,7 +10,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页是 `index.html`，加上点开才加载的 `accounts.js`（账户页）
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 51 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 52 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -129,12 +131,15 @@
 - 港股节假日表只到 2027 年底（2028 年的约 2027 年 6 月公布），美股、黄金、伦敦到 2028 年底，到时要补（`HK_SHUT`、`US_SHUT`、`GOLD_SHUT`、`UK_SHUT`）。
 - OpenAI 在美国上市后，从 `NOT_US` 名单里拿掉；Moonshot 递的是香港，上市后除了拿掉，还要加进 `HK_CODES`，不然会当成美股。
 
+- **OKX 奖励**（V116）：编号表在 `index.html` 的 `GIFTS`，出处是 OKX 官方文档“Asset bills details”。他要是说某笔奖励还是被算成转入，先看那笔账单的 `type`，官方写明是奖励才加进表，别猜。
+- **顶部太挤**：他想把“榜”和“P&L”移到右边爆仓金额那一栏，方案和效果图 12-25 给了，等他定。
+
 ## 9. 测试工具（`tools/`）
 
 路径写死在 `/home/claude/...`，用前要改。需要 Playwright 的 WebKit、Node、`ws`。
 
 - **常用**：`v96.py` 单位、股票、手机、下载 · `v92.py` 拖动、穿过价位 · `v91.py` 时段 · `v90.py` 同步 · `v89.py` 爆仓和结构 · `v97.py` 网页报错 · `v75.py` 手机版 · `v68.py` 账户和净值 · `v63e.py` 推送
-- `v115.py` 顶上指数栏
+- `v116.py` 奖励、剩余资金、爆仓是谁的 · `v115.py` 顶上指数栏
 - **V114 起**：`v114.py`、`v114r.py`（后面可以跟 `money`、`gap`、`box`、`gold` 等只跑一部分），路径不写死 · `sync-test.cjs` 收藏合并 · `room-test.cjs` 名单满了 · `quiet-test.cjs` 漏抓的爆仓
 - `hl-test.cjs` 假亚马逊（加 `big` 测整个大小）· `v99.py` 爆仓榜和整个服务器，路径不写死
 - **服务器**：`whales-test.cjs` 假 Hyperliquid · `unsure-test.cjs` 查不到时怎么说 · `raw-test.cjs` 原始数据和一对一核对 · `whales-check.cjs` 跟官方对账 · `journal-test.cjs` 日志 · `download-test.cjs` 下载
