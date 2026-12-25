@@ -4,7 +4,7 @@
 // file per UTC hour, hl/2026-12-24-18.jsonl.gz, apart from hist.cjs: that packs a day once it is over, and a line that came later
 // would replace the packed day. Without a key (/etc/dk-quant/aws.json) nothing happens at all; a key is noticed within a minute.
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process'), { key, head, HOUR } = require('./hlread.cjs');
-const MIN = 60000, BACK = 14 * 24, PACE = 2 * MIN, MIN_FREE = 3e9;
+const MIN = 60000, BACK = 14 * 24, PACE = MIN, MIN_FREE = 3e9;
 const name = t => new Date(t).toISOString().slice(0, 13).replace('T', '-') + '.jsonl.gz', timeOf = f => Date.parse(f.slice(0, 10) + 'T' + f.slice(11, 13) + ':00:00Z');
 
 // api: { dir, log, hour(t, file) -> counts a finished hour, seen(users, t) -> new accounts, now }

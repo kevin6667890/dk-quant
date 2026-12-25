@@ -10,8 +10,10 @@ const J = JSON.stringify, URL_ = 'https://api.hyperliquid.xyz/info', MIN = 60000
 // and its coins are called xyz:NVDA. The page uses Binance's names (ALIAS).
 const POINTS = 900, ORDERS = 220, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
 
-// api: { connect, tap(coin, trade), log, dir }
+// api: { connect, tap(coin, trade), log, dir, liq(x) a confirmed liquidation of 25,000 dollars or more, seconds old }
 const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', BZ: 'BRENTOIL', SKHYNIX: 'SKHX', SAMSUNG: 'SMSN' };
+// Names as the other venues have them: kPEPE is PEPE, xyz:GOLD is XAU.
+const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), baseOf = c => { const [a, b] = c.split(':'); return b ? BACK[b] || b : a.replace(/^k(?=[A-Z])/, ''); };
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {};
@@ -67,12 +69,15 @@ module.exports = function createWhales(api) {
     a.dull = stays ? Math.min(5 * MIN, (a.dull || 7500) * 2) : 0; a.quiet = now + a.dull;
   }
   // The price went through a liquidation price and the position is gone: were its fills liquidations?
+  const told = new Set(); // fills already counted: a position can be liquidated in several steps
   async function verify(u, c, from, level, lost) {
     if (points < 24) { tell(c, level, 'g', lost); return; } points -= 20;
     try {
-      const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let n = 0, sum = 0;
-      for (const f of l) if (f.coin === c && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { n++; sum += f.px * f.sz; }
-      if (!n) tell(c, level, 'g', lost); else { stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + sum); tell(c, level, 'l', sum); note({ t: Date.now(), u, c, liquidated: Math.round(sum), fills: n }); }
+      const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let n = 0, sum = 0, z = 0, old = 0, end = null;
+      for (const f of l) if (f.coin === c && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = c + f.tid; if (told.has(id)) { old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); n++; sum += f.px * f.sz; z += +f.sz; if (!end || f.time >= end.time) end = f; }
+      if (!n) { if (!old) tell(c, level, 'g', lost); } else {
+        if (sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: c, base: baseOf(c), side: end.side === 'A' ? 'SELL' : 'BUY', t: end.time, price: sum / z, qty: z, amount: sum, id: 'w' + end.tid, part: true });
+         stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + sum); tell(c, level, 'l', sum); note({ t: Date.now(), u, c, liquidated: Math.round(sum), fills: n }); }
     } catch { stat.failed++; tell(c, level, 'g', lost); }
   }
   const stale = o => o[7] > 0 && Date.now() - o[7] > 2 * MIN;
@@ -167,4 +172,4 @@ module.exports = function createWhales(api) {
     status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
-module.exports.ALIAS = ALIAS;
+module.exports.baseOf = baseOf;

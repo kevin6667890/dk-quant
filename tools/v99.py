@@ -1,6 +1,6 @@
 # V99: the whole server with invented Hyperliquid files, and the leaderboard on iPad, phone and computer. Needs lz4 and ws (NODE_PATH).
 # python3 tools/v99.py <node 18> <old index.html, to compare the layouts>
-import os,sys,subprocess,time,tempfile,json,urllib.request
+import gzip,os,sys,subprocess,time,tempfile,json,urllib.request
 from playwright.sync_api import sync_playwright
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));N=sys.argv[1];D=tempfile.mkdtemp(prefix='v99-');os.makedirs(D+'/st/liq')
 def page(src,out):open(D+'/'+out,'w',encoding='utf-8').write(open(src,encoding='utf-8').read().replace("wss://52-196-236-117.sslip.io/liq","ws://127.0.0.1:8791/liq"))
@@ -13,17 +13,20 @@ now=time.time()*1000;day=lambda t:time.strftime('%Y-%m-%d',time.gmtime(t/1000));
 for k in range(400):
   t=t0+k*18e4*.99;open(D+'/st/liq/'+day(t)+'.jsonl','a').write((json.dumps({'t':t0,'start':30})+'\n' if k==0 else '')+json.dumps([int(t),['Binance','OKX','Bybit','Gate'][k%4],'BTCUSDT','BTC',['SELL','BUY'][k%2],49000,1,49000.0*(1+k%5),0])+'\n')
 env=dict(os.environ,PORT='8791',STATE_DIRECTORY=D+'/st',ORIGINS='http://127.0.0.1:9189',DK_AWS=D+'/aws.json',DK_S3='http://127.0.0.1:8795');log=open(D+'/log','w')
-P=[subprocess.Popen(['node','-e',S3]),subprocess.Popen([N,'--max-old-space-size=400',R+'/server/liq.cjs'],env=env,stdout=log,stderr=log),subprocess.Popen(['python3','-m','http.server','9189','--bind','127.0.0.1','-d',D],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)]
+# V100: a confirmed liquidation of a watched account, every 5 s from a stand-in for whales.cjs's answer
+open(D+'/pre.cjs','w').write("const f=require.resolve('"+R+"/server/whales.cjs'),m=require(f),w=api=>{let n=0;setInterval(()=>api.liq({venue:'Hyperliquid',symbol:'xyz:NVDA',base:'NVDA',side:'SELL',t:Date.now()-900,price:190,qty:1000,amount:190000,id:'w'+n++,part:true}),5000).unref();return m(api);};require.cache[f].exports=Object.assign(w,m);")
+P=[subprocess.Popen(['node','-e',S3]),subprocess.Popen([N,'-r',D+'/pre.cjs','--max-old-space-size=400',R+'/server/liq.cjs'],env=env,stdout=log,stderr=log),subprocess.Popen(['python3','-m','http.server','9189','--bind','127.0.0.1','-d',D],stderr=subprocess.DEVNULL,stdout=subprocess.DEVNULL)]
 st=lambda:json.load(urllib.request.urlopen('http://127.0.0.1:8791/status'));bad=0
 def ok(n,c,x=''):
   global bad;bad+=not c;print('PASS' if c else 'FAIL',n,x,flush=True)
 try:
-  time.sleep(20);s=st();ok('without a key the server runs and reads nothing',s['ok'] and s['version']==31 and not s['hl']['key'] and s['hl']['hours']==0 and not s['hl']['issue'],s['hl'])
+  time.sleep(20);s=st();ok('without a key the server runs and reads nothing',s['ok'] and s['version']>=31 and not s['hl']['key'] and s['hl']['hours']==0 and not s['hl']['issue'],s['hl'])
   with sync_playwright() as p:
     b=p.webkit.launch();V=(('ipad13',1366,1024,1),('ipad11',820,1180,1),('phone',440,956,1),('pc',1920,1000,0))
     def go(n,w,h,t,f='new.html'):
       cx=b.new_context(viewport=dict(width=w,height=h),screen=dict(width=w,height=h),device_scale_factor=1,has_touch=bool(t),is_mobile=bool(t),timezone_id='America/Toronto');pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto('http://127.0.0.1:9189/'+f);pg.wait_for_timeout(3000);return cx,pg,er
     # The small trend lines need Binance; without it they come and go, also between two runs of the same page.
+    cx,pg,er=go('ipad13',1366,1024,1);pg.wait_for_timeout(9000);n=pg.evaluate("[...document.querySelectorAll('.liq-row')].filter(e=>/NVDA/.test(e.textContent)&&/Hyperliquid 多/.test(e.textContent)).map(e=>e.textContent.trim())");kept=''.join((gzip.open if f.endswith('.gz') else open)(D+'/st/liq/'+f,'rt').read() for f in os.listdir(D+'/st/liq'));ok('confirmed ones are in the live list, not in the kept history',len(n)>0 and 'Hyperliquid' not in kept and st()['hl']['live']>0,n[:2]);cx.close()
     BOX="[...document.querySelectorAll('body *')].filter(e=>!e.closest('#liq-board,svg,canvas')&&e.offsetParent&&e.id&&!/^(trend|point|hint|chart-from|chart-to|toppct)-/.test(e.id)).map(e=>{const r=e.getBoundingClientRect();return e.id+[r.x,r.y,r.width].map(Math.round)}).join('|')"
     for v in V:
       l=[]
