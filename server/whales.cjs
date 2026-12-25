@@ -17,7 +17,7 @@ const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), 
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
-  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, issue: '' };
+  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, hot: 0, forgotten: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation, g position gone
   const done = {}, tell = (c, price, kind, v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v]); if (l.length > 3000) l.splice(0, 1000); };
   // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed.
@@ -50,7 +50,14 @@ module.exports = function createWhales(api) {
   // How far the nearest liquidation of any position worth showing is, as a share of the price.
   function near(a) { let d = 9; for (const c in a.p) { const p = a.p[c]; if (p[2] > 0 && mids[c] && usd(c, p) >= 2.5e4) d = Math.min(d, Math.abs(p[2] / mids[c] - 1)); } return d; }
   const size = a => { let s = 0; for (const c in a.p) s += usd(c, a.p[c]); return s; };
-  function wait(a) { const s = size(a); if (s < 1000) return a.n > 3 ? 12 * 60 * MIN : 3 * 60 * MIN; const d = near(a); if (d < .03) return s >= BIG ? MIN : 4 * MIN; if (d < .1) return s >= BIG ? 5 * MIN : 15 * MIN; return s >= BIG ? 25 * MIN : 90 * MIN; }
+  // How often an account is asked. Empty ones once a day: they are asked at once when they trade (traded).
+  function wait(a, s = size(a), d = s < 1000 ? 9 : near(a)) { if (s < 1000) return a.n > 1 ? 24 * 60 * MIN : 3 * 60 * MIN; const big = s >= BIG; if (d < .03) return big ? MIN : 4 * MIN; if (d < .1) return big ? 5 * MIN : 15 * MIN; if (d < .2) return big ? 25 * MIN : 90 * MIN; return big ? 60 * MIN : 180 * MIN; }
+  // Who goes first among those that are due: price reached, close to it, large and new or just traded, large, small, never asked, empty.
+  function rank(a) { if (a.hit) return a.hit >= 2.5e4 ? -2 : -1; if (!a.p) return a.v >= BIG ? 2 : 5; const s = size(a); if (s < 1000) return a.hot ? 2 : 6; const d = near(a); return d < .03 ? 0 : d < .1 ? 1 : a.hot ? 2 : s >= BIG ? 3 : 4; }
+  // A known account trades: once it adds up to 25,000 dollars (for a holder also a tenth of what it holds) its position is asked again.
+  function traded(a, v) { a.tr = (a.tr || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10)) return; a.hot = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + (s < 1000 ? 2 : 5) * MIN)); }
+  // Found through a trade, without a position on four days: forgotten until it trades again. Those of the leaderboard stay.
+  function tidy() { for (const [u, a] of accounts) if (!a.v && a.at && a.n > 4 && !a.o && !a.hot && size(a) < 1000) { accounts.delete(u); stat.forgotten++; } }
   const note = x => { lines.push(J(x)); if (lines.length > 50000) lines = lines.slice(-50000); };
   async function ask(u, a) {
     a.due = Date.now() + 10 * MIN; let d;
@@ -58,7 +65,7 @@ module.exports = function createWhales(api) {
     const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, gone = Object.keys(old).filter(c => crossed(c, old[c], prev)); stat.asked++;
     for (const x of d.assetPositions || []) { const q = x.position, z = +q.szi; if (!z) continue; const c = q.coin, row = [z, +q.entryPx, +q.liquidationPx || 0, old[c]?.[3] || now, old[c]?.[4] || 0]; if (Math.abs(z) * (mids[c] || +q.entryPx) >= 1000) p[c] = row; }
     for (const c in p) { const x = p[c], w = old[c]; if (usd(c, x) < BIG || now - x[4] < 10 * MIN) continue; if (!w || Math.abs(x[0] / w[0] - 1) > .02 || Math.abs((x[2] || 1) / (w[2] || 1) - 1) > .003 || !x[4]) { x[4] = now; note([now, u, c, x[0], x[1], x[2]]); } }
-    a.p = p; a.at = now; a.hit = 0; a.n = Object.keys(p).length ? 0 : a.n + 1;
+    a.p = p; a.at = now; a.hit = 0; a.hot = 0; a.tr = 0; a.n = Object.keys(p).length ? 0 : a.n + 1;
     for (const c in old) if (old[c][4] && !p[c]) note([now, u, c, 0, 0, 0]);
     a.due = now + wait(a) * (.9 + Math.random() * .2);
     let stays = false; for (const c of gone) { // the price went through these; what is left of the position?
@@ -101,7 +108,7 @@ module.exports = function createWhales(api) {
   function work() {
     const now = Date.now(); if (now < pause) return; points = Math.min(POINTS / 6, points + (POINTS - ORDERS) / 60 / 4); orderPoints = Math.min(80, orderPoints + ORDERS / 60 / 4);
     if (now - turnAt > 2000) { // who is due: price reached first, then the closest to it, then the longest overdue
-      turnAt = now; turn = []; for (const [u, a] of accounts) if (a.due <= now) turn.push([a.hit ? a.hit >= 2.5e4 ? -2 : -1 : a.p ? near(a) < .03 ? 0 : near(a) < .1 ? 1 : 3 : a.v >= BIG ? 2 : 4, a.due, u, a]);
+      turnAt = now; turn = []; for (const [u, a] of accounts) if (a.due <= now) turn.push([rank(a), a.due, u, a]);
       stat.waiting = turn.length; turn.sort((x, y) => x[0] - y[0] || x[1] - y[1]); turn.length = Math.min(turn.length, 60);
     }
     if (!turn.length && points > POINTS / 12 && now - idleAt > 1000) { // nothing is due: the largest positions that were asked longest ago
@@ -134,7 +141,7 @@ module.exports = function createWhales(api) {
       handle(q) {
         if (q.channel === 'allMids') { const m = q.data?.mids || {}; for (const c of coins) if (m[c]) move(c, mids[c] = +m[c]); }
         else if (q.channel === 'activeAssetCtx') { const x = q.data?.ctx; if (+x?.markPx > 0) marks[q.data.coin] = { mark: +x.markPx, oracle: +x.oraclePx || null, oi: +x.openInterest || null, at: Date.now() }; } // the price that liquidations and stops follow
-        else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) if (stock) { if (!accounts.has(u + '@xyz')) add(u + '@xyz', BIG); } else if (!accounts.has(u)) add(u); }
+        else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) { const k = stock ? u + '@xyz' : u, a = accounts.get(k); if (a) traded(a, t.px * t.sz); else add(k, stock ? BIG : 0); } }
       } });
   }
   // --- kept on disk ---
@@ -167,10 +174,12 @@ module.exports = function createWhales(api) {
   const cache = new Map();
   return {
     seen, levels, mark: c => marks[c],
-    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
+    start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
-    status() { let held = 0, big = 0, stops = 0, never = 0; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0; if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } return { accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
+    // need: questions a minute that the rules above add up to, of `can`; late: of the large positions, how many are more than ten minutes overdue
+    status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
+      const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', over = now - a.due; if (a.p) need[r] += MIN / wait(a); if (over > 0) line[r]++; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, over); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
 module.exports.baseOf = baseOf;
