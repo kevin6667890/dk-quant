@@ -20,14 +20,21 @@ module.exports = function createWhales(api) {
   const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation, g position gone
   const done = {}, tell = (c, price, kind, v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v]); if (l.length > 3000) l.splice(0, 1000); };
-  // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed.
-  const track = new Map(), ends = new Map(), SLOT = 15000;
-  function move(c, m) { const s = Math.floor(Date.now() / SLOT); let l = track.get(c); if (!l) track.set(c, l = []); const e = l.at(-1); if (e?.[0] === s) { if (m < e[1]) e[1] = m; if (m > e[2]) e[2] = m; } else { l.push([s, m, m]); if (l.length > 500) l.splice(0, 20); } }
+  // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed. Fixed arrays
+  // per coin, never copied: until V38 the whole record of each coin was copied every 0.9 s, more with every minute that passed.
+  // s, lo, hi: the quarters; from, fromHi: lowest and highest from a quarter up to the last finished one, worked out once a quarter.
+  const track = new Map(), SLOT = 15000, SLOTS = 500;
+  const record = c => { let t = track.get(c); if (!t) track.set(c, t = { n: 0, done: 0, s: new Float64Array(SLOTS), lo: new Float64Array(SLOTS), hi: new Float64Array(SLOTS), from: new Float64Array(SLOTS), fromHi: new Float64Array(SLOTS) }); return t; };
+  function move(c, m) {
+    const s = Math.floor(Date.now() / SLOT), t = record(c), i = t.n - 1; if (i >= 0 && t.s[i] === s) { if (m < t.lo[i]) t.lo[i] = m; if (m > t.hi[i]) t.hi[i] = m; return; }
+    if (t.n === SLOTS) { for (const a of [t.s, t.lo, t.hi]) a.copyWithin(0, 20); t.n -= 20; } t.s[t.n] = s; t.lo[t.n] = t.hi[t.n] = m; t.n++; t.done = 0;
+  }
   // Lowest and highest price since a moment (from the first full slot after it, and the price now).
   function since(c, at) {
-    const m = mids[c]; if (!m) return null; const now = Math.floor(Date.now() / 900); let e = ends.get(c);
-    if (e?.now !== now) { const l = track.get(c) || [], n = l.length, lo = Array(n), hi = Array(n); let a = Infinity, b = 0; for (let k = n - 1; k >= 0; k--) { a = Math.min(a, l[k][1]); b = Math.max(b, l[k][2]); lo[k] = a; hi[k] = b; } ends.set(c, e = { now, s: l.map(x => x[0]), lo, hi }); }
-    const s = Math.floor(at / SLOT) + 1; let a = 0, b = e.s.length; while (a < b) { const k = (a + b) >> 1; if (e.s[k] < s) a = k + 1; else b = k; } return a < e.s.length ? [Math.min(m, e.lo[a]), Math.max(m, e.hi[a])] : [m, m];
+    const m = mids[c]; if (!m) return null; const t = track.get(c); if (!t || !t.n) return [m, m]; const last = t.n - 1;
+    if (!t.done) { let a = Infinity, b = 0; for (let k = last - 1; k >= 0; k--) { if (t.lo[k] < a) a = t.lo[k]; if (t.hi[k] > b) b = t.hi[k]; t.from[k] = a; t.fromHi[k] = b; } t.done = 1; }
+    const s = Math.floor(at / SLOT) + 1; if (s > t.s[last]) return [m, m]; let a = 0, b = last; while (a < b) { const k = (a + b) >> 1; if (t.s[k] < s) a = k + 1; else b = k; }
+    let lo = Math.min(m, t.lo[last]), hi = Math.max(m, t.hi[last]); if (a < last) { if (t.from[a] < lo) lo = t.from[a]; if (t.fromHi[a] > hi) hi = t.fromHi[a]; } return [lo, hi];
   }
   const crossed = (c, p, at) => { if (!(p[2] > 0)) return false; const r = since(c, at); return !!r && (p[0] > 0 ? r[0] <= p[2] : r[1] >= p[2]); };
   let pause = 0, points = 0, orderPoints = 0, busy = 0, lines = [], writing = false, saving = false, sent = 0;
@@ -208,7 +215,7 @@ module.exports = function createWhales(api) {
   function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; } else m.set(k + kind, [t, k, kind, v]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000))]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
   const cache = new Map();
   return {
-    seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, l) => a + l.length, 0), ends: ends.size, done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
+    seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, t) => a + t.n, 0), done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
