@@ -1,6 +1,6 @@
 # V105: only what is known is said. Chart: closed, reduced by how much, not known. Profit window: a borrowed coin without a price,
 # an account that cannot be read. An invented server answers. python3 tools/v105.py   (PLAYWRIGHT_BROWSERS_PATH as usual)
-import os,http.server,threading,functools
+import os,sys,http.server,threading,functools
 from playwright.sync_api import sync_playwright
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));bad=0
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -30,6 +30,7 @@ try:
       cx,pg,er=fresh();E=pg.evaluate;E(CH);pg.wait_for_timeout(700);E('setup()')
       x=E("see([[49390,'g',2650],[49300,'r',2650,20]])");ok(n+' closed and reduced','已平仓 265万' in x and '减仓 20% 265万' in x and '不明' not in x,x)
       x=E("see([[49390,'u',2650,100],[49280,'u',2650,20]])");ok(n+' unknown','仓位没了 265万' in x and '减仓 20% 265万' in x and x.count('原因不明')==2 and '已平仓' not in x,x);pg.screenshot(path=f'/tmp/v105_{n}_chart.png')
+      x=E("see([[49390,'u',980000,98],[49280,'r',990000,99]])");ok(n+' 98% is not gone','减仓 98%' in x and '减仓 99%' in x and '没了' not in x,x)
       x=E("see([[49390,'v',2650]])");ok(n+' order unknown','挂单没了 265万' in x and '触发' not in x,x)
       e1=list(er);cx.close();cx,pg,er=fresh();E=pg.evaluate;E(JS)
       if n=='phone':E("$('ph-pnl')?.click?.()")
@@ -50,3 +51,4 @@ try:
       ok(n+' no errors',not er and not e1,(e1+er)[:3]);cx.close()
     b.close()
 finally:H.shutdown();print('bad',bad)
+sys.exit(1 if bad else 0)

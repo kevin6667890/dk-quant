@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V105 · 全球行情终端</title>
+<title>V106 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2292,7 +2292,7 @@ function markUnder(c,g,k){
   // liquidations of the exchanges (bigLiq) are added at the price they happened.
   const past=new Map(),add=(i,kind,v,venue,part=100)=>{const id=Math.round(i/m)+kind,q=past.get(id)||{i:0,v:0,was:0,kind,by:new Set()};q.v+=v;q.was+=v*100/part;q.i+=i*v;if(venue)q.by.add(venue);past.set(id,q);};
   for(const [at,i,kind,v,part] of D.done||[])if(Date.now()-at<600000)add(i,kind,v,kind==='l'?'Hyperliquid':'',part);for(const x of bigLiq)if(x.base===mlBase(c.sym)&&Date.now()-x.t<600000)add(Math.log(x.price)*2000,'l',x.amount/1000,x.venue==='Binance'?'币安':x.venue);
-  const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>{const n=Math.round(100*q.v/q.was);return n<98?'减仓 '+Math.max(1,n)+'%':'仓位没了';};
+  const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
   // V105: only what is known is said. g and r were looked up and are no liquidations; u and v could not be found out.
   for(const q of past.values()){q.p=Math.exp(q.i/q.v/2000);if(q.p<=lo||q.p>=hi)continue;const yy=y(q.p);if(gone(q)||q.kind==='l'&&q.v<100)ghost(yy,q.v);else if(q.v>=least[q.kind]){const w=wide*.6;g.strokeStyle=q.kind==='l'?'#ff9d5c':'#8a9aa3';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}if(q.v>=least[q.kind])shown.push(q);}
   for(const q of shown.sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.phone?2:k.dual?3:5))k.amounts.push([q.v,pw-(gone(q)?wd(q.v):wide*.6)-5,y(q.p),{s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓',r:less(q),u:less(q),v:'挂单没了'}[q.kind],q.p,q.kind==='l'?'#ff9d5c':gone(q)?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):'uv'.includes(q.kind)?' · 原因不明':'']);
