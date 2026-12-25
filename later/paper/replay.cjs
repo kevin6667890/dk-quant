@@ -4,7 +4,7 @@
 //   node replay.cjs SAMPLE [picked, 60] [others, 60]     SAMPLE: the folder of ../pick/crawl.py with picked.json (choose.py)  -> result.json
 // Prices: the leader's own, made worse by what the delay costs. That is measured where Binance's single trades are at hand (BTC, ETH; see
 // drift.py) and three times as much is taken for other coins. Everything asked is kept in SAMPLE/cache.
-const fs = require('fs'), path = require('path'), Paper = require('./engine.cjs'), DAY = 864e5, HOUR = 36e5, dir = process.argv[2], N = [+(process.argv[3] || 60), +(process.argv[4] || 60)], cache = path.join(dir, 'cache'); fs.mkdirSync(cache, { recursive: true });
+const fs = require('fs'), path = require('path'), Paper = require('../../server/engine.cjs'), DAY = 864e5, HOUR = 36e5, dir = process.argv[2], N = [+(process.argv[3] || 60), +(process.argv[4] || 60)], cache = path.join(dir, 'cache'); fs.mkdirSync(cache, { recursive: true });
 const DRIFT = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'drift.json'), 'utf8')).slip; } catch { return { BTC: .0003, ETH: .0004 }; } })(), major = c => c === 'BTC' ? DRIFT.BTC : c === 'ETH' ? DRIFT.ETH : 3 * Math.max(DRIFT.BTC, DRIFT.ETH);
 let spent = 0, since = Date.now(); async function ask(body, cost = 20) { // 1,000 points a minute, of the 1,200 allowed
   spent += cost; const ahead = since + spent / 1000 * 6e4 - Date.now(); if (ahead > 0) await new Promise(r => setTimeout(r, ahead)); else if (ahead < -6e4) { since = Date.now(); spent = 0; }

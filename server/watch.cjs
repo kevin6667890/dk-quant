@@ -1,10 +1,9 @@
 'use strict';
 // Watches up to 10 Hyperliquid accounts (the exchange allows 10 users per address in its live feed) and says what they do: opened,
 // added, reduced, closed, turned round, liquidated. Read-only: it knows addresses, no keys, and places nothing.
-// WRITTEN AND TESTED, NOT RUNNING: nothing in server/ loads this file. How to put it on the server: ../connect/apply.cjs.
 //
 // api: { connect(key, name, options) and drop(key) as in server/liq.cjs, log, file (state), event(e, text) called for every step,
-//   fill(u, f) every fill as it comes (for ../paper/live.cjs, may be left out), now() for tests }
+//   fill(u, f) every fill as it comes (for live.cjs, may be left out), now() for tests }
 // A step: { u, coin, act, long, usd, px, before, after, pnl, liq, t, n } sizes in coins, signed: + long, - short.
 const fs = require('fs');
 const LIMIT = 10, QUIET = 20000, LONGEST = 5 * 60000, LATE = 60 * 60000, BUSY = 40; // more than 40 steps an hour: a machine, only counted

@@ -25,7 +25,7 @@ module.exports = function createPaper({ start = 10000, fee = .00045, slip = .000
     fund(c, rate) { const p = z(c); if (!p) return; const v = -p * (mark.get(c) ?? pos.get(c).px) * rate; cash += v; stat.funding += v; },
     // He is out of a coin and we did not see it happen: out as well, at this price.
     out(c, px) { const p = pos.get(c); if (p) { mark.set(c, px); trade(c, -p.z, px * (1 - Math.sign(p.z) * slip)); } before.delete(c); },
-    dump: () => ({ cash, pos: [...pos], before: [...before], mark: [...mark], stat }), start,
+    knows: c => mark.has(c) || before.has(c), dump: () => ({ cash, pos: [...pos], before: [...before], mark: [...mark], stat }), start,
     price(c, px) { if (px > 0) mark.set(c, px); }, worth, broke: () => worth() <= start * .02, positions: () => [...pos].map(([c, p]) => [c, p.z, p.px]), coins: () => [...pos.keys()], status: () => ({ ...stat, worth: worth(), cash }),
   };
 };

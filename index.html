@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V116 · 全球行情终端</title>
+<title>V117 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -660,7 +660,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .okx-st{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:13px;margin:8px 0;color:#ccc}.okx-st b{font-weight:500;color:#999}.okx-st .no{color:#e9a23b}
 /* ===== V75: phones only. Both the window and the device screen must be at most 600 px wide, so an iPad (also in split view) or a computer never matches.
    Four pages with a bar at the bottom: body[data-tab] = home / liq / pnl / set. The page's own elements are only laid out differently. ===== */
-.phone-nav,.ph-seg,.ph-tf,.ph-tabs,.ph-hint,.ph-top{display:none}
+.phone-nav,.ph-seg,.ph-tf,.ph-hint,.ph-top{display:none}
 @media (max-width:600px) and (max-device-width:600px){
  :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--nav:calc(54px + max(4px,var(--sab) - 8px));--gold:#f3d08a}
  body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);background:#000;z-index:90}
@@ -672,7 +672,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .phone-nav button[aria-current=page]{color:#e9c883}
  .phone-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
  .modal-open .phone-nav{display:none}
- .ph-seg,.ph-tf,.ph-tabs{display:grid}
+ .ph-seg,.ph-tf{display:grid}
  .ph-seg button,.ph-tf button{border:0!important;background:transparent!important;color:#b0b0b0!important;border-radius:9px!important;padding:0!important;font-weight:650!important}
  .ph-seg button[aria-pressed=true],.ph-tf button[aria-pressed=true]{background:#33291a!important;color:var(--gold)!important}
  /* Header */
@@ -799,17 +799,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .ph-tf button{height:38px;min-height:0;font-size:15px}
  .ph-cross{position:absolute;inset:0;z-index:2;display:flex;align-items:center;padding:0 12px;background:#0c0c0c;color:#e4e4e4;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}.ph-cross[hidden]{display:none}
  .native-live .lc-canvas{min-height:0;height:0}
- .ph-tabs{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:7px 10px;border-top:1px solid #1c1c1c}
- .ph-tabs button{height:42px;min-height:0;border:1px solid #2c2c2c;border-radius:10px;background:#141414;color:#c4c4c4;font-size:15px;font-weight:650}
- .ph-tabs button[aria-pressed=true]{border-color:#7a643f;background:#33291a;color:var(--gold)}
- .lc-work[data-ph=ind] .ph-tabs{padding-bottom:max(7px,var(--sab) - 14px);background:#0c0c0c;border-top-color:#242424}
- .native-live .lc-side{display:block;width:100%;height:calc(min(326px,42dvh) + var(--sab));flex:none!important;padding:0;border:0;overflow:hidden}
- .native-live .lc-work[data-ph=ind] .lc-side,.lc-work[data-ph=book] .lc-side>section:last-child,.lc-work[data-ph=tape] .lc-side>section:first-child{display:none!important}
- .native-live .lc-side>section{height:100%;padding:0 10px;border:0;border-radius:0;background:#000}
- .lc-bookpanel .lc-bookscroll{--bk:4.8cqw;--bk-max:18px;--bk-cash:3.6cqw;--bk-cash-max:13px;--book-row-h:calc((min(326px,42dvh) + max(0px,var(--sab) - 14px) - 62px)/var(--book-rows,7))}
- .lc-bookgrip{display:none}
- .lc-bookratio{font-size:15px}.lc-bookhead{font-size:13px}
- .lc-side .lc-taperow:not(.lc-tapegap){font-size:18px;height:24.8px;line-height:24.8px;grid-template-columns:4.35em minmax(0,1.25fr) minmax(0,1fr);gap:3px}
+ /* V117: no order book and no trades on the phone, the chart has the whole height. */
+ .native-live .lc-work{padding-bottom:max(4px,var(--sab) - 14px)}
+ .native-live .lc-side{display:none!important}
 }
 </style>
 </head>
@@ -2796,6 +2788,7 @@ function mlServer(){
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
   else if(q.k==='p')window.dkPush?.(q);
   else if(q.k==='y')window.dkSync?.(q);
+  else if(q.k==='w')window.dkFollow?.(q);
   else if(q.k==='x')window.dkOkx?.(q);
   else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board'||q.k==='whales'||q.k==='oi'||q.k==='traders')homeMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
@@ -3688,13 +3681,11 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Saving the settings closes them, and an alert or a notification opens a chart from any page.
  new MutationObserver(()=>{if(tab==='set'&&!$('settings').classList.contains('visible'))go('home');}).observe($('settings'),{attributes:true,attributeFilter:['class']});
  new MutationObserver(()=>{if($('chart-modal').classList.contains('visible')&&(tab==='set'||tab==='pnl'))go('home');}).observe($('chart-modal'),{attributes:true,attributeFilter:['class']});
- // ---- chart: price in the header, a row of intervals, and one of book / tape / indicators below ----
- let part=['book','tape','ind'].includes(safeStorage.get('dk_ph_part'))?safeStorage.get('dk_ph_part'):'book';
+ // ---- chart: price in the header, a row of intervals, all three indicators below ----
  const make=(cls,items,pick)=>{const d=document.createElement('div');d.className=cls;for(const [k,n] of items){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=n;b.onclick=()=>pick(k);d.append(b);}return d;};
  const press=(d,k)=>{for(const b of d.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.k===k));};
- window.dkPhIv=()=>{for(const p of livePanels)if(p.phTf)press(p.phTf,p.interval);};
  window.dkPhoneChart=c=>{
-  if(!phoneMQ.matches)return;const p=c.chart,work=c.host.querySelector('.lc-work'),head=p.host.querySelector('.lc-quotehead');
+  if(!phoneMQ.matches)return;const p=c.chart,head=p.host.querySelector('.lc-quotehead');
   head.querySelector('.lc-bookquote')?.remove();head.append(c.host.querySelector('.lc-side .lc-bookquote'));
   if(!p.phTf){
    const pick=p.host.querySelector('[data-interval]');p.phTf=make('ph-tf',Object.keys(chartIntervals).map(i=>[i,i]),i=>{if(p.interval===i)return;pick.value=i;pick.onchange();press(p.phTf,i);});
@@ -3704,10 +3695,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    const mk=document.createElement('div');mk.className='ph-mk';mk.append(...p.host.querySelectorAll('.lc-mk,.mk-menu'));p.phTf.after(mk);
   }
   press(p.phTf,p.interval);
-  let tabs=work.querySelector('.ph-tabs');
-  const use=k=>{part=k;safeStorage.set('dk_ph_part',k);work.dataset.ph=k;press(tabs,k);for(const x of livePanels)if(x.ind){for(const i of ['stoch','oi','cvd'])x.ind[i]=k==='ind';queueLive(x);}};
-  if(!tabs){tabs=make('ph-tabs',[['book','订单簿'],['tape','逐笔'],['ind','指标']],use);work.insertBefore(tabs,work.querySelector('.lc-side'));}
-  use(part);
+  for(const x of livePanels)if(x.ind){for(const i of ['stoch','oi','cvd'])x.ind[i]=true;queueLive(x);}
  };
  setInterval(()=>{const p=liveChart?.chart;if(!p?.phRange||!p.range||document.hidden)return;const f=v=>digits(v,precisionFor(p.id,String(v))),t='高 '+f(p.range[3])+' · 低 '+f(p.range[2]);if(p.phRange.textContent!==t)p.phRange.textContent=t;},1000);
 })();
@@ -3789,11 +3777,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const FIELDS={ // read: the present value · write: checks and applies one from elsewhere
   symbols:[()=>Object.fromEntries(perps().map(a=>[a.id,a.binance]).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{const l=perps().map(a=>v[a.id]);if(l.some(s=>typeof s!=='string'||!/^[A-Z0-9]{2,20}USDT$/.test(s))||new Set(l).size!==l.length)return;changeSymbols(Object.fromEntries(perps().map(a=>[a.id,v[a.id]])));window.dkPushCoins?.();}],
   move:[()=>alertSettings.move,v=>{if(!(v>=.05&&v<=30))return;config.move=alertSettings.move=v;saveConfig();}],
-  period:[()=>$('period').value,v=>{const p=$('period');if(![...p.options].some(o=>o.value===v))return;p.value=v;p.onchange();}],
-  liqw:[()=>String(mlWindow),v=>{const w={'60':60,'240':240,day:'day'}[v];if(w)mlSetWindow($('market-liq'),w);}],
+  // V117: the intervals (home, liquidations, charts) are each device's own.
   bookoff:[()=>bookOff,v=>{if(BOOK_OFFS.includes(v))setBookOff(v);}],
   marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set(MARK_KEY,J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
-  iv:[()=>Object.fromEntries(Object.entries(coinIv).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{for(const [id,i] of Object.entries(v))if(map[id]&&Object.hasOwn(chartIntervals,i)&&coinIv[id]!==i){coinIv[id]=i;const l=livePanels.filter(c=>c.id===id);if(l.length===1&&l[0].interval!==i){loadLive(l[0],i);noteLayout();window.dkPhIv?.();}}safeStorage.set('dk_iv',J(coinIv));}],
   // Accounts kept in the board. Nothing until the first one is kept here: an empty list must not wipe another device's.
   // Each device's own additions and removals since they last agreed are kept, so nobody's list replaces another's.
   fav:[()=>dkFav.get()||undefined,v=>{let was=[];try{was=JSON.parse(S.known.fav||'[]')||[];}catch{}const mine=dkFav.get()||[],add=mine.filter(u=>!was.includes(u)),gone=was.filter(u=>!mine.includes(u));dkFav.put([...add,...v.filter(u=>!add.includes(u)&&!gone.includes(u))]);}],
@@ -3825,8 +3811,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function join(){const v=box.querySelector('input').value.replace(/\D/g,'');if(v.length!==6){note='配对码是 6 位数字';return render(v);}note='正在配对…';post({a:'join',code:v});render(v);}
  function render(text=''){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
-  if(!S){box.innerHTML='<p class="push-msg">币种、K 线周期这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
-  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
+  if(!S){box.innerHTML='<p class="push-msg">币种、收藏的账户这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
   if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
  }
  box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=null;on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};

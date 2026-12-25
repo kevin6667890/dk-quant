@@ -1,8 +1,0 @@
-// follow.cjs (watcher, paper copying, messages) with real accounts, nothing sent to a phone: node later/connect/try.cjs MINUTES ADDRESS ...
-// Runs only in the copy that test.sh made (its last line says where), in the folder server/: there follow.cjs finds its neighbours.
-const WS = require('ws'), fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'follow-try-')); let link, asked = 0, last;
-const connect = (k, v, o) => { link?.terminate(); const w = link = new WS(o.url); w.on('open', () => o.subs().forEach((m, i) => setTimeout(() => w.send(m), i * o.pace))); w.on('message', m => o.handle(JSON.parse(m))); w.on('error', e => console.log(e.message)); const t = setInterval(() => w.readyState === 1 ? w.send(o.ping()) : clearInterval(t), 20000); };
-const ask = async b => { asked++; const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); };
-const f = require('./follow.cjs')({ connect, drop() { }, ask, dir, log: console.log, tell: (a, b) => console.log(new Date().toISOString().slice(11, 19), '通知：' + a + ' | ' + b), clients: () => [], sendTo: (w, t) => { last = JSON.parse(t); } }), ws = { syncId: 'me' };
-f.message(ws, { op: 'follow', a: 'set', users: process.argv.slice(3).map(u => ({ u, paper: true })) });
-setTimeout(() => { f.message(ws, { op: 'follow', a: 'get' }); setTimeout(() => { console.log(last.steps.length, 'steps,', asked, 'questions', JSON.stringify(f.status())); for (const b of last.books) console.log(b.u.slice(0, 8), b.worth, b.trades, 'trades', JSON.stringify(b.positions)); process.exit(); }, 300); }, process.argv[2] * 60000);

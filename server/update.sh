@@ -21,6 +21,6 @@ if ! git diff --quiet HEAD FETCH_HEAD -- server; then
        if [ "$age" -lt 2400 ] && echo "$d" | grep -q '"status": *"\(in_progress\|queued\)"'; then exit 0; fi;;
   esac
 fi
-for f in liq flow home push okx hist oi board trades whales sync download journal hl hlread levels mem lag traders; do git show FETCH_HEAD:server/$f.cjs > /tmp/$f-new.cjs; node --check /tmp/$f-new.cjs; done
+for f in liq flow home push okx hist oi board trades whales sync download journal hl hlread levels mem lag traders follow watch live engine; do git show FETCH_HEAD:server/$f.cjs > /tmp/$f-new.cjs; node --check /tmp/$f-new.cjs; done
 git reset -q --hard FETCH_HEAD
 echo "updated to $(git rev-parse --short HEAD)"

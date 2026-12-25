@@ -285,7 +285,8 @@ const low = body => new Promise((ok, no) => { lows.push([body, ok, no]); });
   // The largest position of an account: [coin, long or short, dollars].
   function holding(u) { let best = null; for (const k of [u, u + '@xyz']) { const p = accounts.get(k)?.p; for (const c in p) { const v = usd(c, p[c]); if (!best || v > best[2]) best = [c, p[c][0] > 0 ? 1 : 0, Math.round(v)]; } } return best; }
   return {
-    low, holding, ages, note, // Was the account known before the time t? Its own liquidation puts it on the list. b is not kept over a restart: then it counts as known.
+    low, ask: post, holding, ages, note, // ask: at once, counted in the minute like all the others
+    // Was the account known before the time t? Its own liquidation puts it on the list. b is not kept over a restart: then it counts as known.
     knows: (u, c, t = 0) => { const a = accounts.get(c.startsWith('xyz:') ? u + '@xyz' : u); return !!a && !(t && a.b > t - 2000); },
     // Why a liquidation of a known account was not seen: price (the position was known, its price never seen there), old (not asked since),
     // position (asked before and after, the position was not known or smaller).
