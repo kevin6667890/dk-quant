@@ -47,7 +47,9 @@ module.exports = function createHome(api) {
 
   // ---- Live candles ----
   function candle(s, i) {
-    const key = s + '|' + i; let c = candles.get(key); if (c) return c; if (candles.size >= MAX_CANDLES) return null;
+    const key = s + '|' + i; let c = candles.get(key); if (c) return c; if (candles.size >= MAX_CANDLES) { // the one that nobody has watched for longest goes
+      const all = [...api.clients()], idle = [...candles].filter(([k]) => !all.some(w => w.homeCandles?.includes(k))).sort((a, b) => a[1].usedAt - b[1].usedAt)[0]; if (!idle) return null; const r = links.get(idle[1].key); if (r) drop(r); candles.delete(idle[0]);
+    }
     c = { key: 'k:' + key, name: key, usedAt: Date.now(), last: null, opened: false }; candles.set(key, c);
     const to = t => { for (const ws of api.clients()) if (ws.homeCandles?.includes(key) && ws.bufferedAmount < 262144) sendTo(ws, t); };
     connect(c.key, c.key, {
@@ -61,6 +63,7 @@ module.exports = function createHome(api) {
     const now = Date.now(), all = [...api.clients()], held = api.held?.() || new Set(); for (const s of held) coin(s); // coins the phones are waiting for
     for (const [s, c] of coins) if (held.has(s) || all.some(w => w.homeSyms?.includes(s))) c.usedAt = now; else if (now - c.usedAt > WARM_MS) { const r = links.get(c.key); if (r) drop(r); coins.delete(s); }
     for (const [k, c] of candles) if (all.some(w => w.homeCandles?.includes(k))) c.usedAt = now; else if (now - c.usedAt > WARM_MS) { const r = links.get(c.key); if (r) drop(r); candles.delete(k); }
+    for (const [k, e] of cache) if (e.at && now - e.at > 600000) cache.delete(k);
   }, 5000);
   function watch(ws, syms, list) {
     ws.homeSyms = [...new Set((Array.isArray(syms) ? syms : []).filter(isSym))].slice(0, 30); ws.homeKey = J(ws.homeSyms);

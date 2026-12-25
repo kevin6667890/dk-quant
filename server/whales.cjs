@@ -53,11 +53,12 @@ module.exports = function createWhales(api) {
     if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } const d = await r.json(); if (body.type === 'userFillsByTime' && Array.isArray(d) && d.length >= 20) pay(Math.floor(d.length / 20)); return d;
   };
   // An account: v value on the leaderboard, at last answer, due next question, p { coin: [size, entry, liquidation, first seen] }, o [orders], oat
-  // When the list is full, a tenth of it makes room: accounts found without a position at least twice, those without a value first.
+  // When the list is full, a tenth of it makes room: accounts found without a position, those without a value first. Not those that
+  // the hourly file or their own trades say hold something again (hot).
   let cleared = 0;
   function room() {
     if (accounts.size < MAX) return true; const now = Date.now(); if (now - cleared < 10 * MIN) return false; cleared = now;
-    const l = []; for (const [u, a] of accounts) if (a.at && a.n > 1 && !a.o) l.push([a.v, a.at, u]); l.sort((x, y) => x[0] - y[0] || x[1] - y[1]); for (const x of l.slice(0, MAX / 10)) accounts.delete(x[2]); return accounts.size < MAX;
+    const l = []; for (const [u, a] of accounts) if (a.at && a.n > 0 && !a.o && !a.hot) l.push([a.v, a.at, u]); l.sort((x, y) => x[0] - y[0] || x[1] - y[1]); for (const x of l.slice(0, MAX / 10)) accounts.delete(x[2]); return accounts.size < MAX;
   }
   function add(u, v = 0, later = 0) {
     u = u.toLowerCase(); const a = accounts.get(u); if (a) { if (v) a.v = v; return; }
@@ -91,8 +92,8 @@ module.exports = function createWhales(api) {
   }
   // A known account trades: once it adds up to 25,000 dollars (for a holder also a tenth of what it holds) its position is asked again.
   function traded(a, v) { a.tr = (a.tr || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10)) return; a.hot = 1; a.oh = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + 2 * MIN)); }
-  // Without a position on four days: forgotten until it trades again or the leaderboard, read once a day, names it again.
-  function tidy() { for (const [u, a] of accounts) if (a.at && a.n > 4 && !a.o && !a.hot && size(a) < 1000) { accounts.delete(u); stat.forgotten++; } }
+  // Without a position on four days, or not asked for four days since (with a full list the empty ones get no turn): forgotten until it trades again or the leaderboard, read once a day, names it again.
+  function tidy() { for (const [u, a] of accounts) if (a.at && (a.n > 4 || a.n && Date.now() - a.at > 5760 * MIN) && !a.o && !a.hot && size(a) < 1000) { accounts.delete(u); stat.forgotten++; } }
   const note = x => { lines.push(J(x)); if (lines.length > 50000) lines = lines.slice(-50000); };
   async function ask(u, a) {
     a.due = Date.now() + 10 * MIN; let d;
@@ -188,7 +189,7 @@ module.exports = function createWhales(api) {
   }
   // Holders of 100,000 dollars or more in an hour that ended at t (hl.cjs): asked within 20 minutes unless they were asked since.
   function seen(users, t) {
-    let n = 0; const now = Date.now(); for (const [u, dex, v] of users) { const k = (u + (dex ? '@' + dex : '')).toLowerCase(), a = accounts.get(k), soon = Math.random() * 20 * MIN; if (!a) { add(k, v, soon); if (accounts.has(k)) n++; } else if (a.at && a.at < t && !size(a)) a.due = Math.min(a.due, now + soon); } return n;
+    let n = 0; const now = Date.now(); for (const [u, dex, v] of users) { const k = (u + (dex ? '@' + dex : '')).toLowerCase(), a = accounts.get(k), soon = Math.random() * 20 * MIN; if (!a) { add(k, v, soon); if (accounts.has(k)) n++; } else if (a.at && a.at < t && !size(a)) { a.hot = 1; a.due = Math.min(a.due, now + soon); } } return n;
   }
   let turn = [], turnAt = 0, idleAt = 0, lowAt = 0; const lows = []; // questions of traders.cjs, one every 12 s at most
   function work() {
@@ -223,7 +224,7 @@ module.exports = function createWhales(api) {
   }
   async function daily() { for (; ;) { let next = 24 * 60 * MIN; try { stat.board = await leaderboard(); } catch (e) { stat.issue = 'leaderboard ' + e.message; log('Hyperliquid leaderboard:', e.message); next = 10 * MIN; } await new Promise(r => setTimeout(r, next)); } }
   let coins = [], midAt = 0;
-  async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (!coins.length) { coins = l; feed(); } } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
+  async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (l.length && J(l) !== J(coins)) { coins = l; feed(); } /* a new coin is subscribed too */ } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
   function feed() {
     connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, stale: 30000, alive: q => q.channel === 'allMids' || q.channel === 'trades', subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), J({ method: 'subscribe', subscription: { type: 'allMids', dex: 'xyz' } }), ...['BTC', 'ETH'].map(coin => J({ method: 'subscribe', subscription: { type: 'activeAssetCtx', coin } })), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
       handle(q) {

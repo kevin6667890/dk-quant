@@ -45,6 +45,10 @@ try:
         api(route)
       cx.route('https://api.hyperliquid.xyz/**',hl);pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1300);E=pg.evaluate;E(SETUP);E("window.paid=0;const P=Array.prototype.push;window.seenFund=[]");pg.click('#board-open');pg.wait_for_timeout(200);pg.click('.lb-tabs [data-d=acc]');pg.wait_for_timeout(1200);pg.locator('.ac-r').filter(visible=True).last.click();pg.wait_for_timeout(9000);t=E("document.querySelector('.lb-body').innerText")
       ok('funding in pages that end in the middle of a millisecond: read to the end',len(asks)==7 and asks[-1]<500 and '只读到' not in t,[asks,t[:400]]);ok('old rounds without funding: from which day it counts',bool(re.search(r'资金费从 \d+/\d+ 算起，更早的没扣',t)) and '和资金费' not in t,t[:900]);ok('fund: no errors',not er,er);cx.close()
+    if part('push'):
+      # a price that rang is gone from the server's list; coins that change through another device must not send the old list
+      cx,pg,er=page9(b);E=pg.evaluate;src=E("[...document.scripts].map(x=>x.textContent).find(t=>t.includes('dkPushCoins=()=>'))");i=src.index('dkPushCoins=()=>');f=src[i+len('dkPushCoins='):src.index('};',i)+2 if src[src.index('};',i)-1]!='}' else src.index('};',i)+1]
+      x=E("f=>{let sent=[];const sub={},set={own:0},send=()=>sent.push('old list'),post=o=>sent.push(o.a);let resent=true;eval('('+f+')')();return [sent,resent]}",f);ok('coins changed elsewhere: the server is asked first',x==[['key'],False],[x,f]);ok('push: no errors',not er,er);cx.close()
     if part('gap'):
       # every minute +20; away for 20 minutes, 3 hours and 9 hours (over midnight), at first with 500 candles on the page
       cx,pg,er=page9(b);E=pg.evaluate;E("coinIv.btc='1m';openTileChart('btc')");pg.wait_for_timeout(900)
