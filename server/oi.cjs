@@ -46,8 +46,18 @@ module.exports = function createOI(api) {
     } catch (e) { stat.failed++; stat.issue = e.message; log('open interest:', e.message); }
     busy = false;
   }
+  // A page asks for what is older than Binance's 30 days: one value per step, at most 1,000. Files are read again after ten minutes.
+  const read = new Map(); const STEPS = [STEP, 3 * STEP, 12 * STEP, 48 * STEP, 288 * STEP];
+  async function rows(s) {
+    const c = read.get(s); if (c && Date.now() - c.at < 600000) return c.l; const l = (async () => { try { return (await fs.promises.readFile(file(s), 'utf8')).split('\n').map(x => x.split(',')).filter(x => x.length === 3).map(x => [+x[0], +x[1]]); } catch { return []; } })();
+    if (read.size >= 4) read.delete(read.keys().next().value); read.set(s, { at: Date.now(), l }); return l;
+  }
   return {
     round,
+    message(ws, q) {
+      if (q.op !== 'oi') return false; if (typeof q.s !== 'string' || !/^[A-Z0-9]{1,20}USDT$/.test(q.s) || !STEPS.includes(q.p) || !(q.from > 0) || !(q.to > q.from)) return true;
+      rows(q.s).then(l => { const x = l.filter(r => r[0] % q.p === 0 && r[0] >= q.from && r[0] <= q.to).slice(-1000); if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify({ k: 'oi', s: q.s, p: q.p, x })); }).catch(() => { }); return true;
+    },
     start() { try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { stat.issue = e.message; log('open interest folder:', e.message); } setTimeout(round, 30000); setInterval(round, STEP); },
     status: () => ({ coins: last.size, newest: Math.max(0, ...last.values()) || null, mb: Math.round(mb * 100) / 100, ...stat }),
   };
