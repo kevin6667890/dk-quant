@@ -97,8 +97,8 @@ module.exports = function createWhales(api) {
   async function ask(u, a) {
     a.due = Date.now() + 10 * MIN; let d;
     try { d = await post({ type: 'clearinghouseState', ...whose(u) }); } catch (e) { stat.failed++; stat.issue = e.message; a.due = Date.now() + (e.message === 'HTTP 422' ? 24 * 60 : 2) * MIN; return; }
-    const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, gone = Object.keys(old).filter(c => crossed(c, old[c], prev)); stat.asked++;
-    for (const x of d.assetPositions || []) { const q = x.position, z = +q.szi; if (!z) continue; const c = q.coin, row = [z, +q.entryPx, +q.liquidationPx || 0, old[c]?.[3] || now, old[c]?.[4] || 0]; if (Math.abs(z) * (mids[c] || +q.entryPx) >= 1000) p[c] = row; }
+    const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, real = {}, gone = Object.keys(old).filter(c => crossed(c, old[c], prev)); stat.asked++;
+    for (const x of d.assetPositions || []) { const q = x.position, z = +q.szi; if (!z) continue; const c = q.coin; real[c] = z; const row = [z, +q.entryPx, +q.liquidationPx || 0, old[c]?.[3] || now, old[c]?.[4] || 0]; if (Math.abs(z) * (mids[c] || +q.entryPx) >= 1000) p[c] = row; }
     for (const c in p) { const x = p[c], w = old[c]; if (usd(c, x) < BIG || now - x[4] < 10 * MIN) continue; if (!w || Math.abs(x[0] / w[0] - 1) > .02 || Math.abs((x[2] || 1) / (w[2] || 1) - 1) > .003 || !x[4]) { x[4] = now; note([now, u, c, x[0], x[1], x[2]]); } }
     a.p = p; a.at = now; a.hit = 0; a.hot = 0; a.tr = 0; a.n = Object.keys(p).length ? 0 : a.n + 1;
     for (const c in old) if (old[c][4] && !p[c]) note([now, u, c, 0, 0, 0]);
@@ -106,8 +106,8 @@ module.exports = function createWhales(api) {
     if (a.o && !a.ohit) { const l = a.o.filter(x => p[x[0]] && p[x[0]][0] * x[1] < 0 || passed(x, a.oat)); a.o = l.length ? l : null; }
     a.due = now + wait(a) * (.9 + Math.random() * .2);
     let stays = false; for (const c of gone) { // the price went through these; what is left of the position?
-      const w = old[c], left = p[c] ? Math.max(0, p[c][0] / w[0]) : 0; if (left >= .9) { stays = true; continue; } const lost = (1 - left) * Math.abs(w[0]) * w[2]; stat.gone++;
-      note({ t: now, u, c, was: w.slice(0, 3), left: +left.toFixed(3) }); if (lost >= 2.5e4) { doubt.push({ u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, t: now }); doubts(); } else tell(c, w[2], 'u', lost, lost / (1 - left)); // too small to look up
+      const w = old[c], left = Math.max(0, (real[c] || 0) / w[0]); if (left >= .9) { stays = true; continue; } const lost = (1 - left) * Math.abs(w[0]) * w[2]; stat.gone++;
+      note({ t: now, u, c, was: w.slice(0, 3), left: +left.toFixed(3) }); if (lost >= 2.5e4) { doubt.push({ u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, size: w[0], now: real[c] || 0, since: prev, t: now }); doubts(); } else tell(c, w[2], 'u', lost, lost / (1 - left)); // too small to look up
     }
     // Liquidations follow the mark price: a position the last price has passed can still be there. Asked again after 15 s, 30 s ... 5 min.
     a.dull = stays ? Math.min(5 * MIN, (a.dull || 7500) * 2) : 0; a.quiet = now + a.dull;
@@ -126,13 +126,23 @@ module.exports = function createWhales(api) {
   // What is not known is called unknown: no answer, no fill of this coin to be seen, or more fills than one answer holds. Asked three times.
   function unsure(x, why) { stat.unsure++; tell(x.c, x.level, 'u', x.lost, x.lost / (1 - x.left)); note({ t: Date.now(), u: x.u, c: x.c, unknown: why }); }
   function again(x, why) { x.tries = (x.tries || 0) + 1; if (x.tries > 2) unsure(x, why); else setTimeout(() => { doubt.push(x); doubts(); }, 5000 * x.tries); }
+  // Do this coin's fills lead from the size it had to the size it has now? Direction and amount, to one percent. The exchange says with
+  // each fill what the position was before it, so an earlier fill or a later one does not matter.
+  function addsUp(l, x) {
+    const f = l.filter(f => f.coin === x.c).sort((a, b) => a.time - b.time), slack = Math.max(1e-9, Math.abs(x.size - x.now) * .01), same = (a, b) => Math.abs(a - b) <= slack;
+    for (let i = 0; i < f.length; i++) {
+      if (f[i].startPosition === undefined ? f[i].time < x.since || i && f[i - 1].time >= x.since : !same(+f[i].startPosition, x.size)) continue;
+      for (let k = i, z = x.size; k < f.length; k++) { z += (f[k].side === 'B' ? 1 : -1) * f[k].sz; if (same(z, x.now)) return true; }
+    }
+    return false;
+  }
   async function verify(x) {
     const { u, c, from, level, lost, left } = x; try {
       const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let old = 0; const by = new Map();
       // Only what was really taken: large positions are liquidated a fifth at a time. An account with one margin for all its coins can lose
       // some of another coin too, whose own price reached nothing: those of the last ten minutes count as well.
       for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f }); q.n++; q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; }
-      if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!l.some(f => f.coin === c)) again(x, 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
+      if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!addsUp(l, x)) again(x, l.some(f => f.coin === c) ? 'fills do not add up' : 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
       for (const [k, q] of by) {
         if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true });
         stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n }); }
@@ -230,15 +240,15 @@ module.exports = function createWhales(api) {
     const out = m => [...m].filter(([, r]) => r[0] + r[1] + r[2] >= 1).sort((x, y) => x[0] - y[0]).map(([k, r]) => [k, ...r.map(Math.round)]);
     return { px, cover: cover(c), liq: out(liq), stops: out(st), done: lately(c) };
   }
-  function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v, was] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; q[4] += was; } else m.set(k + kind, [t, k, kind, v, was]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000)), ...(q[2] === 'r' || q[2] === 'u' ? [Math.max(1, Math.round(100 * q[3] / q[4]))] : [])]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
+  function lately(c) { const l = done[c], from = Date.now() - 10 * MIN, m = new Map(); if (!l) return []; while (l.length && l[0][0] < from) l.shift(); for (const [t, k, kind, v, was] of l) { const q = m.get(k + kind); if (q) { q[0] = t; q[3] += v; q[4] += was; } else m.set(k + kind, [t, k, kind, v, was]); } return [...m.values()].map(q => [q[0], q[1], q[2], Math.max(1, Math.round(q[3] / 1000)), ...(q[2] === 'r' || q[2] === 'u' ? [q[4] > q[3] * (1 + 1e-9) ? Math.max(1, Math.min(99, Math.round(100 * q[3] / q[4]))) : 100] : [])]).sort((a, b) => b[3] - a[3]).slice(0, 80); }
   const cache = new Map();
   return {
     seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, t) => a + t.n, 0), done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), d: { k: 'whales', s, ...(levels(c) || { none: true }) } }; if (cache.size > 60) cache.clear(); cache.set(c, r); }
-      // Pages up to V104 do not know r, u and v: they get the first two as g, as before, and v not at all.
-      const k = q.v >= 2 ? 'text' : 'early'; r[k] ||= J(k === 'text' || !r.d.done ? r.d : { ...r.d, done: r.d.done.filter(x => x[2] !== 'v').map(x => x[2] === 'r' || x[2] === 'u' ? [x[0], x[1], 'g', x[3]] : x) }); if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r[k]); return true; },
+      // Pages up to V104 have no words for r, u and v: they do not get them. Until server 41 they were told g, closed, which was wrong.
+      const k = q.v >= 2 ? 'text' : 'early'; r[k] ||= J(k === 'text' || !r.d.done ? r.d : { ...r.d, done: r.d.done.filter(x => !'ruv'.includes(x[2])) }); if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r[k]); return true; },
     // need: questions a minute that the rules above add up to, of `can`; late: how many large positions are more than ten minutes overdue, worstMinutes: the longest since one was asked
     status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }, stopsOf = { with: 0, withLate: 0, others: 0, othersLate: 0, can: (ORDERS + spare) / 20 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
       const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', w = a.p ? wait(a) : 0; if (a.o && s >= 1000 || s >= 5e5) { const k = a.o ? 'with' : 'others'; stopsOf[k]++; if (now - a.oat > orderWait({ o: a.o }) * 1.25) stopsOf[k + 'Late']++; } if (a.p) need[r] += MIN / w; if (a.due < now) line[r]++; const over = now - a.at - w * 1.1; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, now - a.at); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), spent: Math.round(spentNow()), priceAge: midAt ? Math.round((now - midAt) / 1000) : null, toCheck: doubt.length + looking, stopsOf, need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },

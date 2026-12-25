@@ -52,3 +52,4 @@ try:
   print(open(D+'/log').read()[-600:]);print('shots',D,'bad',bad)
 finally:
   for q in P:q.terminate()
+sys.exit(1 if bad else 0)
