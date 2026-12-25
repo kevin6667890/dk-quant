@@ -32,6 +32,16 @@ try:
       for m in(20,180,540):
         E(f'off+={m}*6e4');E('fillLive(livePanels[0])');pg.wait_for_timeout(900);x=E(look);ok(f'{m} minutes in the background: no hole, the right CVD',x['holes']==0 and x['late']<=1 and abs(x['cvd']-x['should'])<=20 and x['n']<=600,x)
       E("livePanels[0].bars=livePanels[0].bars.filter((b,i,l)=>i<l.length-300||i>l.length-200)");E('fillLive(livePanels[0])');pg.wait_for_timeout(700);x=E(look);ok('a hole further back is filled too',x['holes']==0 and x['cvd']==x['should'],x);ok('gap: no errors',not er,er);cx.close()
+    if part('box'):
+      # the owner's picture of 25 December: 42 liquidated, 34 closed and 30 unknown at one price, another price with one of 71, one with
+      # some still there. One box and one number for each price, box and rest side by side
+      CH=re.search(r"CH=r'''(.*?)'''",open(R+'/tools/v105.py',encoding='utf-8').read(),re.S).group(1)
+      for n,w,h in(('ipad13',1366,1024),('phone',440,956),('pc',1600,900)):
+        cx,pg,er=page9(b,w,h,n!='pc');E=pg.evaluate;E(CH);pg.wait_for_timeout(700);E('setup()')
+        E("(()=>{const P=CanvasRenderingContext2D.prototype,f=P.strokeRect;P.strokeRect=function(x,y,w,h){if(this.getLineDash().length)boxes.push([Math.round(x),Math.round(y),Math.round(w)]);return f.call(this,x,y,w,h)}})()")
+        x=E("(markMessage({k:'whales',s:'BTC',px:49340,liq:[[S(49440),0,300],[S(49100),2000,0],[S(48900),900,0]],stops:[],done:[[49242,'l',42],[49242,'g',34],[49242,'u',30],[49217,'u',71],[49440,'g',250],[49390,'g',400],[49390,'u',500],[49290,'l',420],[49290,'g',60]].map(x=>[Date.now(),S(x[0]),...x.slice(1)])}),words=[],window.boxes=[],drawLive(c),{boxes,words:words.filter(w=>/万|千|亿/.test(w))})")
+        ys=[q[1] for q in x['boxes']];gap=min([abs(a-c) for i,a in enumerate(ys) for c in ys[:i]] or [99]);ok(f'{n}: one box for each price, none over another',len(ys)==5 and gap>=8,x)
+        t=' | '.join(x['words']);ok(f'{n}: the words','仓位没了 90万' in t and '已爆仓 42万' in t and '还剩 30万' in t and (n=='phone' or '10.6万' in x['words'] or '11万' in x['words']) and '4.2万' not in t and '3.4万' not in t,t);pg.screenshot(path=f'/tmp/v114r_{n}_box.png');ok(f'{n}: box, no errors',not er,er);cx.close()
     b.close()
 except Exception as e:bad+=1;print('FAIL stopped',str(e)[:900],flush=True)
 finally:print('bad',bad);H.shutdown();os._exit(1 if bad else 0)
