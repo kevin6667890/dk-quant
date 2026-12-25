@@ -12,6 +12,19 @@ part=lambda k:len(sys.argv)<2 or k in sys.argv[1:]
 try:
   with sync_playwright() as p:
     b=p.webkit.launch()
+    if part('fund'):
+      cx=b.new_context(viewport=dict(width=1366,height=1024),timezone_id='America/Toronto');cx.add_init_script(WS);cx.route(lambda u:'127.0.0.1' not in u,lambda r:r.abort());asks=[]
+      NOW=int(time.time()*1000);HR=36e5;pay=[(NOW-20*864e5+i*HR,c) for i in range(479) for c in 'ABCDEFG'];fl=[dict(coin='BTC',time=int(NOW-d*864e5),side=sd,sz='1',px='100',startPosition=st,closedPnl='0',fee='0',tid=int(d*10),dir='') for d,sd,st in((130,'B','0'),(120,'A','1'),(20,'B','0'),(.1,'A','1'))]
+      def hl(route):
+        q=route.request
+        if q.method!='OPTIONS':
+          j=json.loads(q.post_data);t=j['type'];x=None
+          if t in('userFills','userFillsByTime'):x=[f for f in fl if f['time']>=j.get('startTime',0)];x=x[::-1] if t=='userFills' else x
+          if t=='userFunding':x=[dict(time=int(t0),delta=dict(type='funding',coin=c,usdc='-1')) for t0,c in pay if t0>=j['startTime']][:500];asks.append(len(x))
+          if x is not None:return route.fulfill(status=200,headers={'access-control-allow-origin':'*','content-type':'application/json'},body=json.dumps(x))
+        api(route)
+      cx.route('https://api.hyperliquid.xyz/**',hl);pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1300);E=pg.evaluate;E(SETUP);E("window.paid=0;const P=Array.prototype.push;window.seenFund=[]");pg.click('#board-open');pg.wait_for_timeout(200);pg.click('.lb-tabs [data-d=acc]');pg.wait_for_timeout(1200);pg.locator('.ac-r').filter(visible=True).last.click();pg.wait_for_timeout(9000);t=E("document.querySelector('.lb-body').innerText")
+      ok('funding in pages that end in the middle of a millisecond: read to the end',len(asks)==7 and asks[-1]<500 and '只读到' not in t,[asks,t[:400]]);ok('old rounds without funding: from which day it counts',bool(re.search(r'资金费从 \d+/\d+ 算起，更早的没扣',t)) and '和资金费' not in t,t[:900]);ok('fund: no errors',not er,er);cx.close()
     exec(compile('if 1:\n'+FRESH,'fresh','exec'))
     N=lambda pg:pg.evaluate("num(net().day)");F=lambda pg:pg.evaluate("cfg().flows.map(f=>[f.id[0],Math.round(f.usd),f.wait?1:0])");go=lambda pg,s,js='1':(pg.evaluate(js),pg.evaluate(f'off+={s}*1e3'),pg.wait_for_timeout(150),pg.evaluate('again()'))
     dep=lambda i,v,c='USDT':"D.dep.push({depId:'%s',ts:String(Date.now()-6e4),ccy:'%s',amt:'%s',state:'2'})"%(i,c,v);bal=lambda v,c=0:"D.funding=[{ccy:'USDT',bal:'%s'},{ccy:'BTC',bal:'%s'}]"%(v,c)
@@ -32,19 +45,6 @@ try:
       pg.evaluate("binanceFetch=async p=>{tries++;throw Error('off')};off+=24*36e5;tries=0");
       for i in range(40):pg.evaluate("off+=3e5");pg.wait_for_timeout(120)
       n=pg.evaluate('tries');ok('without any answer it does not ask for ever',0<n<60,n);ok('base: no errors',not er,er);cx.close()
-    if part('fund'):
-      cx=b.new_context(viewport=dict(width=1366,height=1024),timezone_id='America/Toronto');cx.route(lambda u:'127.0.0.1' not in u,lambda r:r.abort());asks=[]
-      NOW=int(time.time()*1000);HR=36e5;pay=[(NOW-20*864e5+i*HR,c) for i in range(479) for c in 'ABCDEFG'];fl=[dict(coin='BTC',time=int(NOW-d*864e5),side=sd,sz='1',px='100',startPosition=st,closedPnl='0',fee='0',tid=int(d*10),dir='') for d,sd,st in((130,'B','0'),(120,'A','1'),(20,'B','0'),(.1,'A','1'))]
-      def hl(route):
-        q=route.request
-        if q.method!='OPTIONS':
-          j=json.loads(q.post_data);t=j['type'];x=None
-          if t in('userFills','userFillsByTime'):x=[f for f in fl if f['time']>=j.get('startTime',0)];x=x[::-1] if t=='userFills' else x
-          if t=='userFunding':x=[dict(time=int(t0),delta=dict(type='funding',coin=c,usdc='-1')) for t0,c in pay if t0>=j['startTime']][:500];asks.append(len(x))
-          if x is not None:return route.fulfill(status=200,headers={'access-control-allow-origin':'*','content-type':'application/json'},body=json.dumps(x))
-        api(route)
-      cx.route('https://api.hyperliquid.xyz/**',hl);pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1300);E=pg.evaluate;E(SETUP);E("window.paid=0;const P=Array.prototype.push;window.seenFund=[]");pg.click('#board-open');pg.wait_for_timeout(200);pg.click('.lb-tabs [data-d=acc]');pg.wait_for_timeout(1200);pg.locator('.ac-r').filter(visible=True).last.click();pg.wait_for_timeout(9000);t=E("document.querySelector('.lb-body').innerText")
-      ok('funding in pages that end in the middle of a millisecond: read to the end',len(asks)==7 and asks[-1]<500 and '只读到' not in t,[asks,t[:400]]);ok('old rounds without funding: from which day it counts',bool(re.search(r'资金费从 \d+/\d+ 算起，更早的没扣',t)) and '和资金费' not in t,t[:900]);ok('fund: no errors',not er,er);cx.close()
     if part('push'):
       # a price that rang is gone from the server's list; coins that change through another device must not send the old list
       cx,pg,er=page9(b);E=pg.evaluate;src=E("[...document.scripts].map(x=>x.textContent).find(t=>t.includes('dkPushCoins=()=>'))");i=src.index('dkPushCoins=()=>');f=src[i+len('dkPushCoins='):src.index('};',i)+2 if src[src.index('};',i)-1]!='}' else src.index('};',i)+1]
