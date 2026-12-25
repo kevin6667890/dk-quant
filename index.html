@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V112 · 全球行情终端</title>
+<title>V113 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -490,7 +490,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 #pnl-mini.pm-float .pm-drag{cursor:grab;touch-action:none;user-select:none}
 #pnl-dialog .p-daily b{font-size:clamp(20px,3.7vw,32px)}
 #pnl-dialog .p-daily span{font-size:17px}
-#pnl-dialog #pnl-canvas{height:220px}
+#pnl-dialog #pnl-canvas{height:220px;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pnl-modal.calendar-open{display:flex;align-items:center;justify-content:center;gap:10px}
 #pnl-calendar{width:min(450px,100%);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid #625338;border-radius:12px;background:#11110f;color:#f4f0e7;padding:14px;box-shadow:0 15px 48px #000b;font-variant-numeric:tabular-nums}
 #pnl-calendar .pc-head,#pnl-calendar .pc-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
@@ -2931,7 +2931,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
  const dotPatterns=new WeakMap();let lastLiveFrame=-Infinity,washCache=null;
  let openingAt=0,openingReal=false;
- let rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingAxis=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
+ let probe=null,rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingAxis=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
  const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  const fmt0=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
  // V74: a day runs from 00:00 in Toronto, like the change on the home page. dayAt: the day n days from the one t is in.
@@ -3077,6 +3077,11 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Recorded: solid. Worked out backwards: dashed and paler.
  for(const own of [false,true]){ctx.beginPath();for(let i=1;i<pts.length;i++){if((!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)!==own)continue;ctx.moveTo(x(pts[i-1].t),y(pts[i-1].v));while(i<pts.length&&(!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)===own){ctx.lineTo(x(pts[i].t),y(pts[i].v));i++;}}ctx.lineWidth=compact?1.25:own?2.2:1.6;ctx.lineJoin='round';ctx.setLineDash(own?[]:compact?[3,2]:[5,4]);ctx.strokeStyle=own?gold:'#b39a68';ctx.stroke();}ctx.setLineDash([]);
  ctx.fillStyle=gold;ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
+ if(probe!==null&&!compact){const t=first+(probe-5)/Math.max(1,right-5)*(end-first);let p=pts[0];for(const q of pts)if(Math.abs(q.t-t)<Math.abs(p.t-t))p=q;
+ const z=marketLocalParts(p.t),two=n=>String(n).padStart(2,'0'),px=x(p.t),py=y(p.v),a=p===last?'现在':(range===1?'':(range===365?z.year+'/':'')+z.month+'/'+z.day)+(range===365?'':(range===1?'':' ')+two(z.hour)+':'+two(z.minute)),b=money(p.v)+(p.r||p===last?'':' 估');
+ ctx.strokeStyle='#8b8579';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,4);ctx.lineTo(px,bt);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fill();
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='13px Arial';const wa=ctx.measureText(a).width;ctx.font='700 17px Arial';const bw=Math.max(wa,ctx.measureText(b).width)+18,bx=px<w/2?Math.min(px+12,w-bw-2):Math.max(2,px-12-bw),by=py<h/2?h-23-50:4;
+ ctx.fillStyle='#242019';ctx.fillRect(bx,by,bw,46);ctx.fillStyle='#fff';ctx.fillText(b,bx+9,by+38);ctx.font='13px Arial';ctx.fillStyle='#bcb7ad';ctx.fillText(a,bx+9,by+17);return;}
  {const fs=compact?10:12;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';const boxes=[],clampLabel=(n,a,b)=>Math.max(a,Math.min(b,n)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
  const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
  if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
@@ -3171,6 +3176,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  el('pnl-open').onclick=open;el('pnl-close').onclick=close;el('pnl-minimize').onclick=()=>show('mini');el('pm-expand').onclick=()=>show('full');el('pm-close').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)show('mini')});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mode==='full'){if(!calendar.hidden)hideCalendar();else show('mini');}});
  // Resizable floating window, pointer capture for mouse, pen and iPad touch.
  let gesture=null,floatRect=null;
+ // V113: a finger or the mouse on the line shows time and amount there; up and down still scrolls the page.
+ {const cv=el('pnl-canvas'),at=e=>{probe=e.clientX-cv.getBoundingClientRect().left;lastDraw=0;},off=()=>{probe=null;lastDraw=0;};
+ cv.addEventListener('pointerdown',at);cv.addEventListener('pointermove',at);for(const k of ['pointerup','pointercancel','pointerleave'])cv.addEventListener(k,e=>{if(k!=='pointerup'||e.pointerType!=='mouse')off();});}
  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
  function setFloat(x,y,w,h){const vw=innerWidth,vh=innerHeight,minW=Math.min(270,vw),maxW=Math.max(minW,vw-8);w=clamp(w,minW,maxW);const narrow=w<425,wide=w>=760;mini.classList.toggle('pm-narrow',narrow);mini.classList.toggle('pm-wide',wide);const minH=Math.min(vh,wide?205:265);h=clamp(h,minH,Math.max(minH,vh-8));x=clamp(x,0,Math.max(0,vw-w));y=clamp(y,0,Math.max(0,vh-h));mini.style.width=w+'px';mini.style.height=h+'px';mini.style.left=x+'px';mini.style.top=y+'px';floatRect={x,y,w,h};}
  function fitFloat(){if(!floating||mini.hidden)return;const r=floatRect||{x:7,y:55,w:Math.min(620,innerWidth*.88),h:innerWidth<490?330:320};setFloat(r.x,r.y,r.w,r.h);lastDraw=0;}
@@ -3607,13 +3615,15 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 (()=>{
  const nav=$('phone-nav'),seg=$('ph-seg');let tab='home';
  function go(t){
-  if(!phoneMQ.matches)return;const old=tab;window.dkBoardClose?.();
-  if(t===old){({home:$('grid'),liq:document.querySelector('[data-ml-rows]'),pnl:$('pnl-dialog'),set:document.querySelector('.settings-box')})[t]?.scrollTo({top:0,behavior:'smooth'});return;}
+  if(!phoneMQ.matches)return;const old=tab;
+  // V113: the board waits as it is while another page is looked at; the same button once more closes it.
+  if(t===old){if(t==='liq'&&window.dkBoardClose?.())return;({home:$('grid'),liq:document.querySelector('[data-ml-rows]'),pnl:$('pnl-dialog'),set:document.querySelector('.settings-box')})[t]?.scrollTo({top:0,behavior:'smooth'});return;}
   tab=document.body.dataset.tab=t;for(const b of nav.children)if(b.dataset.tab===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   if(old==='pnl')dkPnl.page(false);if(t==='pnl')dkPnl.page(true);
   if(t==='set')$('settings-open').click();else if(old==='set')$('settings').classList.remove('visible');
   if(t==='home'){for(const a of assets){schedulePaint(a.id);drawSpark(a.id);}}
-  if(t==='liq'){dkSeg();mlPaint($('market-liq'),Date.now());}
+  if(old==='liq')window.dkBoardPark?.();
+  if(t==='liq'){dkSeg();mlPaint($('market-liq'),Date.now());window.dkBoardBack?.();}
  }
  document.body.dataset.tab=tab;
  for(const b of nav.children)b.onclick=()=>go(b.dataset.tab);
@@ -3650,7 +3660,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <script>
 /* V83: liquidation leaderboard. The server counts; the page asks every 5 s while the board is open and nothing while it is closed. */
 (()=>{
- const el=$('liq-board'),btn=$('board-open'),grid=$('grid');let day=0,timer=0,shown='',got=0,top5=null;
+ const el=$('liq-board'),btn=$('board-open'),grid=$('grid');let day=0,timer=0,shown='',got=0,top5=null,parked=false,where=0;
  // Chinese units: 4,900 · 2.97万 · 3,840万 · 1.05亿
  const cut=v=>v>=1000?Math.round(v).toLocaleString('en-US'):v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2);
  const usd=v=>'$'+(v>=99995000?cut(v/1e8)+'亿':v>=9999.5?cut(v/1e4)+'万':Math.round(v).toLocaleString('en-US'));
@@ -3666,10 +3676,10 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // V110: accounts.js draws the "账户" tab, an account and the story of one liquidation; it is loaded the first time.
  let script=null;const accounts=()=>script||=new Promise((ok,no)=>{const e=document.createElement('script');e.src='accounts.js?'+(document.title.match(/V\d+/)?.[0]||'');e.onload=ok;e.onerror=()=>{script=null;e.remove();no(Error('没加载出来，检查网络后再点一次'));};document.head.append(e);});
  function pick(d,what){window.dkAcc?.close();const from=day;day=d;got=0;top5=null;note.textContent='';for(const b of el.querySelectorAll('.lb-tabs button'))b.setAttribute('aria-pressed',b.dataset.d===String(d));say('读取中…');el.scrollTop=0;
-  if(d==='acc')accounts().then(()=>{if(el.hidden||day!=='acc')return;shown='';window.dkAcc.leave=x=>pick(x);window.dkAcc.show(body,note,what&&{...what,back:{v:from==='acc'?'list':'board',d:from==='acc'?0:from}});}).catch(e=>{if(day==='acc')say(esc(e.message));});else ask();}
+  if(d==='acc')accounts().then(()=>{if(el.hidden&&!parked||day!=='acc')return;shown='';window.dkAcc.leave=x=>pick(x);window.dkAcc.show(body,note,what&&{...what,back:{v:from==='acc'?'list':'board',d:from==='acc'?0:from}});}).catch(e=>{if(day==='acc')say(esc(e.message));});else ask();}
  // From the live list: a liquidation of Hyperliquid opens its account.
- window.dkReview=x=>{if(el.hidden){el.hidden=false;btn.setAttribute('aria-expanded','true');place();}pick('acc',{review:x});};
- function show(on){el.hidden=!on;btn.setAttribute('aria-expanded',on);if(on){place();pick(day);if(el.getBoundingClientRect().top>innerHeight/2)el.scrollIntoView();}else{clearTimeout(timer);window.dkAcc?.close();body.replaceChildren();shown='';if(day==='acc')day=0;}}
+ window.dkReview=x=>{parked=false;if(el.hidden){el.hidden=false;btn.setAttribute('aria-expanded','true');place();}pick('acc',{review:x});};
+ function show(on){parked=false;el.hidden=!on;btn.setAttribute('aria-expanded',on);if(on){place();pick(day);if(el.getBoundingClientRect().top>innerHeight/2)el.scrollIntoView();}else{clearTimeout(timer);window.dkAcc?.close();body.replaceChildren();shown='';if(day==='acc')day=0;}}
  const table=(name,l)=>{const top=Math.max(1,...l.map(x=>x[1]+x[2]));return `<div class="lb-row h"><i></i><b>${name}</b><span></span><span>金额</span><span>笔数</span><span>最大单笔</span></div>`+l.map(([k,a,b,n,m],i)=>`<div class="lb-row"><i>${i+1}</i><b${k.length>9?' class="ln"':''}>${esc(k)}</b><div class="lb-bar"><div style="width:${(100*(a+b)/top).toFixed(1)}%"><u style="width:${a+b?(100*a/(a+b)).toFixed(1):0}%"></u></div></div><span class="m">${usd(a+b)}</span><span>${num(n)}</span><span>${usd(m)}</span></div>`).join('');};
  window.dkBoard=q=>{
   if(el.hidden||q.d!==day)return;if(!q.ready){say('服务器刚重启，正在统计…');return;}
@@ -3678,11 +3688,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const hl=q.hl&&q.hl<q.to?q.hl<=q.from?q.hlPart?'Hyperliquid 先放当场查到的 '+q.hlPart+' 笔，完整的晚一两个小时':'Hyperliquid 还没到，晚一两个小时':'Hyperliquid 算到 '+at(q.hl,new Date(q.hl).toDateString()!==new Date(q.to).toDateString()).slice(0,-3)+(q.hlPart?'，之后只有当场查到的':''):!q.hl&&q.hlPart?'Hyperliquid 只有当场查到的 '+q.hlPart+' 笔':'';
   note.textContent=[q.d===7?'含今日':'多伦多零点起',late,hl].filter(Boolean).join(' · ');
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
-  if(!n){say('这段时间没有记录');return;}shown=key;
+  if(!n){say('这段时间没有记录');return;}shown=key;const y=el.scrollTop;
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
-<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;
+<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;if(y&&el.scrollTop!==y)el.scrollTop=y;
  };
- window.dkBoardClose=()=>{if(!el.hidden)show(false);};
+ window.dkBoardClose=()=>{if(el.hidden&&!parked)return false;show(false);return true;};
+ // On a phone the board is part of the liquidation page: put aside with its place kept, asked nothing meanwhile, then shown again.
+ window.dkBoardPark=()=>{if(el.hidden)return;where=el.scrollTop;parked=true;el.hidden=true;clearTimeout(timer);};
+ window.dkBoardBack=()=>{if(!parked)return;parked=false;el.hidden=false;place();el.scrollTop=where;if(day==='acc')window.dkAcc?.back();else{if(got)got=Date.now();ask();}};
  // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.
  const dl=el.querySelector('.lb-dl'),box=el.querySelector('.lb-dlbox');let file=null,busy=false;
  const kinds=[['0','今日'],['1','昨日'],['7','近 7 天'],['m','本月'],['l','上月']],menu=(s='每一笔都有：时间、交易所、币种、多空、价格、数量、金额')=>{box.innerHTML='<div>'+kinds.map(([k,n])=>`<button type="button" data-dl="${k}">${n}</button>`).join('')+'</div><p>'+esc(s)+'</p>';};

@@ -66,12 +66,15 @@ const css=document.createElement('style');css.textContent=`
 .ac-o{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1.1fr) 96px;gap:8px;align-items:center;width:100%;border:0;border-top:1px solid #1d1d1d;background:none;color:#eee;font:inherit;font-size:15.5px;text-align:left;padding:10px 0;min-height:46px}.ac-o span{color:#8a8a8a;font-size:14px}.ac-o .ac-g{margin:0 7px 0 0;color:#bbb}.ac-o .ac-g.q{color:#ffbe3c}.ac-o .r{text-align:right;font-weight:650;font-size:16px;color:#eee}.ac-s{background:#101010;border-radius:8px;padding:10px 14px;margin:0 0 10px}.ac-s div{display:grid;grid-template-columns:92px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;font-size:14.5px;padding:5px 0;color:#ddd}.ac-s div span:first-child{color:#8a8a8a}.ac-s p{margin:8px 0 0;color:#9a9a9a;font-size:13.5px;line-height:1.6}
 .ac-more{width:100%;height:44px;margin-top:8px;border:1px solid #2c2c2c;border-radius:8px;background:none;color:#bbb;font:inherit;font-size:15px}.ac-w{font-size:16px;line-height:1.75;margin:0;padding:0;list-style:none}.ac-w li{border-top:1px solid #1d1d1d;padding:11px 0}.ac-w li small{display:block;color:#8a8a8a;font-size:13.5px}.lb-row.t[data-i]{cursor:pointer}
 @container (max-width:700px){.ac-cols,.ac-m{grid-template-columns:minmax(0,1fr)}.ac-phone{display:flex}.ac-phone button{flex:1;height:42px;font-size:16px}.ac-cols>div:not(.on){display:none}.ac-side{display:none}.ac-k{grid-template-columns:repeat(2,minmax(0,1fr))}.ac-o{grid-template-columns:78px minmax(0,1.15fr) minmax(0,1fr) 78px;font-size:14.5px}.ac-o span{font-size:13px}.ac-s{padding:8px 10px}.ac-s div{grid-template-columns:78px minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr);font-size:13px}}`;document.head.append(css);
+css.textContent+='.ac-c{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ac-c i,.ac-c u,.ac-c span{position:absolute;pointer-events:none}.ac-c i{width:1px;background:#8a8a8a;top:0}.ac-c u{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff}.ac-c span{background:#232323;border-radius:6px;padding:5px 10px;color:#aaa;font-size:14px;line-height:1.4;white-space:nowrap}.ac-c span b{display:block;color:#fff;font-size:18px}.ac-c [hidden]{display:none}';
 const API='https://api.hyperliquid.xyz/info',rest=ms=>new Promise(r=>setTimeout(r,ms));
 async function ask(body){for(let k=0;;k++){const a=new AbortController(),t=setTimeout(()=>a.abort(),20000);try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:a.signal});if(r.ok)return await r.json();if(r.status!==429||k>2)throw Error(r.status===429?'问得太快，交易所要我们等一分钟':'交易所返回 '+r.status);}finally{clearTimeout(t);}await rest(6000*(k+1));}}
 // Through the server's line; answers come back by dkTraders.
 function server(q){return new Promise((ok,no)=>{if(!homeLinked())return no(Error('还没连上服务器'));const k=q.a+(q.a==='list'?q.w+!!q.lose:q.a==='who'?(q.i=++ids):''),t=setTimeout(()=>{waits.delete(k);no(Error('服务器没有回应'));},9000);waits.set(k,x=>{clearTimeout(t);waits.delete(k);ok(x);});try{SV.ws.send(JSON.stringify({op:'traders',...q}));}catch(e){no(e);}});}
 root.dkTraders=q=>waits.get(q.a+(q.a==='list'?q.w+q.lose:q.a==='who'?q.i:''))?.(q);
 const seg=(l,on,k)=>`<div class="ac-sg">${l.map(([v,n])=>`<button type="button" data-${k}="${v}" aria-pressed="${v===on}">${n}</button>`).join('')}</div>`;
+// Drawn anew at the same place: Safari's engine goes to the top when the content of a page just shown again is replaced.
+function fill(h){const e=box.closest('#liq-board'),y=e?.scrollTop;box.innerHTML=h;if(y&&e.scrollTop!==y)e.scrollTop=y;}
 // ---- lists ----
 function winners(){const q=got[want.w+want.lose];if(!q)return '<p class="ac-n">读取中…</p>';if(q.error)return `<p class="ac-n">${esc(q.error)}</p>`;if(!q.x.length)return `<p class="ac-n">${q.all?'服务器正在一个个核对，已核 '+q.done+' / '+q.all+'，过几分钟再看':'服务器还在读官方榜，过几分钟再看'}</p>`;
  return q.x.map(([u,v,p,d,vol,,c,long,z])=>`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b>${v>0&&vol/v>100?'<i class="ac-g">高频</i>':''}<small>净值 ${usd(v)}${d===null?'':' · 回撤 '+Math.round(d*100)+'%'}</small></span><span>${c?`<small style="margin:0 0 2px">最大仓位</small><span class="m">${nm(c)} ${long?'多':'空'} ${usd(z)}</span>`:'<small>现在没看到仓位</small>'}</span><span class="n">${pn(p)}<i>›</i></span></button>`).join('');}
@@ -79,9 +82,11 @@ function busts(){const q=got.busts;if(!q)return '<p class="ac-n">读取中…</p
  return q.x.slice(0,view.more?40:20).map(([t,,c,s,v,u,n])=>`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small>${when(t,true)} · ${nm(c)} ${s==='SELL'?'多单':'空单'}${n>1?' · 分 '+n+' 次':''}</small></span><span><small style="margin:0 0 2px">账户剩</small><span class="m" data-left="${u}">${seen.has(u)?usd(seen.get(u)):'…'}</span></span><span class="n" style="color:#ffbe3c">${usd(v)}<i>›</i></span></button>`).join('')+(q.x.length>20&&!view.more?'<button type="button" class="ac-more" data-more>再看 20 个</button>':'');}
 function list(){
  const q=got[want.w+want.lose];note.textContent=q?.at?'Hyperliquid 永续合约 · '+when(q.at)+' 起核对，已核 '+q.done+' / '+q.all:'Hyperliquid 永续合约';
- box.innerHTML=`<div class="ac-phone ac-sg">${[['win','赚钱的'],['lose','亏钱的'],['bust','刚爆的']].map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}"><div class="ac-t"><h3>刚爆的<em>近 24 小时，按金额排</em></h3></div>${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t"><span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的']],want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}</div>${winners()}</div></div>`;
+ fill(`<div class="ac-phone ac-sg">${[['win','赚钱的'],['lose','亏钱的'],['bust','刚爆的']].map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}"><div class="ac-t"><h3>刚爆的<em>近 24 小时，按金额排</em></h3></div>${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t"><span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的']],want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}</div>${winners()}</div></div>`);
 }
+let listed=0;
 async function load(){
+ listed=Date.now();
  const g=++turn,key=want.w+want.lose,show=()=>{if(g===turn&&view.v==='list'&&box)list();};list();
  await Promise.all([server({a:'list',w:want.w,lose:want.lose}).catch(e=>({error:e.message})).then(q=>{if(!q.error||!got[key]?.x)got[key]=q;show();}),got.busts&&Date.now()-got.busts.got<6e4?0:server({a:'busts'}).catch(e=>({error:e.message})).then(q=>{q.got=Date.now();if(!q.error||!got.busts?.x)got.busts=q;show();})]);
  for(const x of (got.busts?.x||[]).slice(0,40)){const u=x[5];if(seen.has(u))continue;if(g!==turn||view.v!=='list')return;try{const [a,b]=await Promise.all([ask({type:'clearinghouseState',user:u}),ask({type:'clearinghouseState',user:u,dex:'xyz'})]);seen.set(u,(+a.marginSummary?.accountValue||0)+(+b.marginSummary?.accountValue||0));}catch{return;}for(const e of box?.querySelectorAll(`[data-left="${u}"]`)||[])e.textContent=usd(seen.get(u));await rest(250);}
@@ -92,21 +97,40 @@ async function trades(u,g,first2000){ // the last 2,000, and further back to 30 
  const first=last[0].time,more=[];let at=from;for(let k=0;k<4;k++){if(g!==turn)return null;const p=mine(await ask({type:'userFillsByTime',user:u,startTime:at,endTime:first,aggregateByTime:true}));more.push(...p);if(p.length<2000){const old=new Set(last.map(key));return {l:[...more.filter(f=>!old.has(key(f))),...last],from};}at=p.at(-1).time;await rest(400);}
  return {l:last,from:first};
 }
+async function head(d,on){
+ const u=d.u;const [p,a,b]=await Promise.all([ask({type:'portfolio',user:u}),ask({type:'clearinghouseState',user:u}),ask({type:'clearinghouseState',user:u,dex:'xyz'})]);if(!on())return false;d.p=Object.fromEntries(p);d.pos=[...(a.assetPositions||[]),...(b.assetPositions||[])].map(x=>x.position).filter(x=>+x.szi);d.worth=(+a.marginSummary?.accountValue||0)+(+b.marginSummary?.accountValue||0);d.total=+d.p.day?.accountValueHistory?.at(-1)?.[1]||d.worth;d.at=Date.now();one();return true;
+}
 async function account(u,back){
  const g=++turn,d=view={v:'one',u,back:back||{v:'list'},span:'month',sort:'new',open:new Set(),n:25},on=()=>g===turn&&view===d&&box;one();box.closest('#liq-board')?.scrollTo?.(0,0);
  try{
-  const [p,a,b]=await Promise.all([ask({type:'portfolio',user:u}),ask({type:'clearinghouseState',user:u}),ask({type:'clearinghouseState',user:u,dex:'xyz'})]);if(!on())return;d.p=Object.fromEntries(p);d.pos=[...(a.assetPositions||[]),...(b.assetPositions||[])].map(x=>x.position).filter(x=>+x.szi);d.worth=(+a.marginSummary?.accountValue||0)+(+b.marginSummary?.accountValue||0);d.total=+d.p.day?.accountValueHistory?.at(-1)?.[1]||d.worth;one();
+  if(!await head(d,on))return;
   const take=t=>{if(!on())return;d.from=t.from;d.fills=t.l;d.r=rounds(t.l);one();};d.more=true;const t=await trades(u,g,take);if(!t||!on())return;d.more=false;take(t);
   let at=Math.max(Date.now()-30*DAY,t.from||0),fund=[];for(let k=0;k<8;k++){const l=await ask({type:'userFunding',user:u,startTime:at});if(!on())return;fund.push(...l);if(l.length<500)break;at=l.at(-1).time+1;await rest(400);if(k===7)d.cut=true;}
   d.r=rounds(d.fills,fund);d.fills=null;d.fund=true;one();
  }catch(e){if(on()){d.error=e.name==='AbortError'?'交易所没有回应，点返回再进来一次':e.message;one();}}
+}
+// V113: a finger or the mouse on the curve shows the nearest recorded point; nothing is made up between two of them.
+let plot=null,finger=null;
+function tip(){
+ const c=box?.querySelector('.ac-c');if(!c||!plot)return;const [i,u,s]=c.querySelectorAll('i,u,span');i.hidden=u.hidden=s.hidden=finger===null;if(finger===null)return;
+ const r=c.getBoundingClientRect(),k=r.width/plot.w,x=(finger-r.left)/k;let p=plot.v[0];for(const q of plot.v)if(Math.abs(plot.X(q[0])-x)<Math.abs(plot.X(p[0])-x))p=q;
+ const px=plot.X(p[0])*k,py=plot.Y(p[1])*k,t=new Date(p[0]),h=two(t.getHours())+':'+two(t.getMinutes()),md=t.getMonth()+1+'/'+t.getDate();i.style.left=px+'px';i.style.height=(plot.h-22)*k+'px';u.style.left=px+'px';u.style.top=py+'px';
+ s.innerHTML=(plot.span==='day'?h:plot.span==='allTime'?t.getFullYear()+'/'+md:md+' '+h)+'<b>'+usd(p[1])+'</b>';const left=px<r.width/2,w=s.offsetWidth;s.style.left=Math.max(0,Math.min(r.width-w,left?px+12:px-12-w))+'px';s.style.top=(py<r.height/2?(plot.h-22)*k-s.offsetHeight-6:4)+'px';
+}
+function touch(b){
+ if(b.dkTip)return;b.dkTip=true;const on=e=>e.target.closest?.('.ac-c'),off=()=>{if(finger!==null){finger=null;tip();}};let held=null;
+ // The box keeps the finger: the page below it is drawn anew while an account is still being read.
+ b.addEventListener('pointerdown',e=>{if(!on(e))return;held=e.pointerId;finger=e.clientX;try{b.setPointerCapture(e.pointerId);}catch{}tip();});
+ b.addEventListener('pointermove',e=>{if(held===e.pointerId||held===null&&e.pointerType==='mouse'&&on(e)){finger=e.clientX;tip();}else if(held===null)off();});
+ for(const k of ['pointerup','pointercancel','pointerleave'])b.addEventListener(k,e=>{if(held!==null&&held!==e.pointerId)return;held=null;off();});
 }
 function curve(d){
  const q=d.p[d.span],v=(q?.accountValueHistory||[]).map(x=>[x[0],+x[1]]);if(v.length<2)return '<p class="ac-n">这段时间没有记录</p>';const w=600,h=230,a=v[0][0],b=v.at(-1)[0],top=Math.max(...v.map(x=>x[1]),1)*1.08,X=t=>58+(t-a)/(b-a||1)*(w-62),Y=y=>h-22-y/top*(h-34),pts=v.map(x=>X(x[0]).toFixed(1)+','+Y(x[1]).toFixed(1)).join(' ');let s='';
  for(const k of [0,.5,1]){const y=Y(top/1.08*k);s+=`<line x1="58" x2="${w}" y1="${y}" y2="${y}" stroke="#1d1d1d"/><text x="0" y="${y+4}" fill="#8a8a8a" font-size="13">${k?usd(top/1.08*k):'0'}</text>`;}
  for(const k of [0,.33,.66,.92]){const t=new Date(a+(b-a)*k);s+=`<text x="${X(+t)}" y="${h-4}" fill="#8a8a8a" font-size="13">${d.span==='day'?two(t.getHours())+':'+two(t.getMinutes()):d.span==='allTime'?t.getFullYear()+'/'+(t.getMonth()+1):t.getMonth()+1+'/'+t.getDate()}</text>`;}
  for(const r of d.r?.done||[])for(const x of r.steps)if(x.liq&&x.t>a&&x.t<b)s+=`<line x1="${X(x.t)}" x2="${X(x.t)}" y1="${h-30}" y2="${h-22}" stroke="#ffbe3c" stroke-width="2"/>`;
- return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="账户净值">${s}<polygon points="58,${h-22} ${pts} ${X(b)},${h-22}" fill="rgba(200,210,235,.10)"/><polyline points="${pts}" fill="none" stroke="#d5dcf2" stroke-width="1.8"/></svg>${(d.r?.done||[]).some(r=>r.liq)?'<p class="ac-n" style="margin:2px 0 0"><span style="color:#ffbe3c">▎</span>被强平的时间</p>':''}`;
+ plot={v,X,Y,w,h,span:d.span};
+ return `<div class="ac-c"><svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="账户净值">${s}<polygon points="58,${h-22} ${pts} ${X(b)},${h-22}" fill="rgba(200,210,235,.10)"/><polyline points="${pts}" fill="none" stroke="#d5dcf2" stroke-width="1.8"/></svg><i hidden></i><u hidden></u><span hidden></span></div>${(d.r?.done||[]).some(r=>r.liq)?'<p class="ac-n" style="margin:2px 0 0"><span style="color:#ffbe3c">▎</span>被强平的时间</p>':''}`;
 }
 function row(r,i,d,open){
  const id=r.coin+r.t0+r.t1,tags=(r.liq?'<i class="ac-g q">强平</i>':'')+(r.down?`<i class="ac-g">${r.long?'越跌越加':'越涨越加'} ${r.down} 次</i>`:'')+(r.part?'<i class="ac-g">开头不全</i>':''),worth=(d.p.month?.accountValueHistory||[]).filter(x=>x[0]<=r.t0).at(-1)?.[1];
@@ -123,7 +147,7 @@ function one(){
   h+=`<div class="ac-t"><h3>每一轮<em>从开仓到平完算一轮，已扣手续费和资金费</em></h3>${seg([['new','最近'],['win','赚最多'],['lose','亏最多']],d.sort,'sort')}</div>${l.length?l.slice(0,d.n).map((r,i)=>row(r,i,d)).join(''):'<p class="ac-n">没有平完的</p>'}${l.length>d.n?`<button type="button" class="ac-more" data-more>再看 25 轮（共 ${l.length} 轮）</button>`:''}`;}
  else if(!d.error)h+='<p class="ac-n">正在读成交记录…</p>';
  h+='<p class="ac-n">胜率和每一轮只算 Hyperliquid 的永续合约，他在别处可能有对冲，这里看不到。</p>';
- box.innerHTML=h;
+ fill(h);tip();
 }
 // ---- around one liquidation ----
 async function review(x,back){ // [time, venue, coin, dollars, long]
@@ -143,8 +167,10 @@ function event(){
 }
 const paint=()=>{if(view.v==='list')list();else if(view.v==='one')one();else event();};
 root.dkAcc={
- show(b,n,what){box=b;note=n;if(what?.review)review(what.review,what.back);else if(what?.u)account(what.u,what.back);else{view={v:'list'};load();}},
- close(){turn++;box=null;view={v:'list'};},
+ show(b,n,what){box=b;note=n;touch(b);if(what?.review)review(what.review,what.back);else if(what?.u)account(what.u,what.back);else{view={v:'list'};load();}},
+ // Seen again after another page: newer numbers, the same place.
+ back(){const d=view;if(!box)return;if(d.v==='list'){if(Date.now()-listed>6e4)load();}else if(d.v==='one'&&d.fund&&Date.now()-d.at>6e4){d.at=Date.now();head(d,()=>view===d&&box).catch(()=>{});}},
+ close(){turn++;box=null;finger=null;view={v:'list'};},
  click(e){
   const q=e.target.closest('button');if(!q||!box)return false;const s=q.dataset;
   if('back' in s){const b=view.back;turn++;if(b.v==='board'){root.dkAcc.leave?.(b.d);return true;}if(b.v==='one'){view=b;one();return true;}if(b.v==='review'){const g=b.x;review(g,b.back);return true;}view={v:'list'};load();return true;}
