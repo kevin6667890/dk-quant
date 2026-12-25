@@ -18,7 +18,7 @@ module.exports = function createHome(api) {
     let c = coins.get(s); if (c) return c; if (coins.size >= MAX_COINS) return null;
     c = { s, key: 'q:' + s, usedAt: Date.now(), hi: null, lo: null, last: null, tick: null, tickNew: false, lastAll: null }; coins.set(s, c); const l = s.toLowerCase();
     connect(c.key, c.key, {
-      url: `${BWS}/market/stream?streams=${l}@aggTrade/${l}@ticker`, stale: 60000,
+      url: `${BWS}/market/stream?streams=${l}@aggTrade/${l}@ticker`, stale: 60000, calm: true,
       handle: x => {
         const q = x.data || x; if (q.s !== s) return;
         if (q.e === 'aggTrade') { const f = [+q.p, q.T, q.a, q.l]; if (!(f[0] > 0)) return; api.onTrade?.(s, f[0]); if (!c.hi || f[0] > c.hi[0]) c.hi = f; if (!c.lo || f[0] < c.lo[0]) c.lo = f; c.last = c.lastAll = f; }
