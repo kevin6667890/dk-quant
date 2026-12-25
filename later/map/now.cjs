@@ -1,0 +1,7 @@
+// The last 40 hours of Binance (5m candles, open interest) and Hyperliquid's real liquidation prices of this moment, both through our own
+// server, as a file for `python3 map.py now`.   node now.cjs OUT.json   (needs the package ws)
+const WS = require('ws'), fs = require('fs'), out = { at: Date.now(), k: {}, oi: {}, hl: {} }, w = new WS('wss://52-196-236-117.sslip.io/liq', { origin: 'https://kevin6667890.github.io' }), jobs = new Map(); let i = 0, left = 0;
+const rest = (p, f) => { left++; jobs.set(++i, f); w.send(JSON.stringify({ op: 'rest', i, p })); }, done = () => { if (!--left) { fs.writeFileSync(process.argv[2], JSON.stringify(out)); console.log('ok', Object.keys(out.hl).join()); process.exit(); } };
+w.on('open', () => { for (const c of ['BTC', 'ETH']) { rest(`/fapi/v1/klines?symbol=${c}USDT&interval=5m&limit=500`, d => { out.k[c] = d; }); rest(`/futures/data/openInterestHist?symbol=${c}USDT&period=5m&limit=500`, d => { out.oi[c] = d; }); left++; w.send(JSON.stringify({ op: 'whales', v: 3, s: c })); } });
+w.on('message', m => { const q = JSON.parse(m); if (q.k === 'r') { const f = jobs.get(q.i); if (!f) return; jobs.delete(q.i); if (q.err) { console.error(q.err); process.exit(1); } f(q.d); done(); } else if (q.k === 'whales' && !out.hl[q.s]) { out.hl[q.s] = { px: q.px, cover: q.cover, liq: q.liq }; done(); } });
+setTimeout(() => { console.error('no answer'); process.exit(1); }, 25000);

@@ -1,0 +1,28 @@
+{
+ "BTC": {
+  "first 8 months": {
+   "looks": 1471,
+   "one side much fuller": 364,
+   "the fuller side was reached first %": 55,
+   "range": [
+    50,
+    61
+   ],
+   "by \"the day turns round\" alone %": 43,
+   "rank correlation with the next 4 hours": -0.06,
+   "with the next 24 hours": 0.008
+  },
+  "last 4 months": {
+   "looks": 713,
+   "one side much fuller": 182,
+   "the fuller side was reached first %": 53,
+   "range": [
+    45,
+    61
+   ],
+   "by \"the day turns round\" alone %": 50,
+   "rank correlation with the next 4 hours": -0.021,
+   "with the next 24 hours": -0.057
+  }
+ }
+}

@@ -1,0 +1,251 @@
+{
+ "at": "2026-12-25T18:37",
+ "BTC": {
+  "longs, below": [
+   {
+    "to": 49202,
+    "map, million": 3.0,
+    "Hyperliquid, million": 0.0
+   },
+   {
+    "to": 48957,
+    "map, million": 63.1,
+    "Hyperliquid, million": 3.5
+   },
+   {
+    "to": 48713,
+    "map, million": 127.6,
+    "Hyperliquid, million": 26.1
+   },
+   {
+    "to": 48470,
+    "map, million": 113.4,
+    "Hyperliquid, million": 8.2
+   },
+   {
+    "to": 48228,
+    "map, million": 249.2,
+    "Hyperliquid, million": 6.8
+   },
+   {
+    "to": 47987,
+    "map, million": 342.1,
+    "Hyperliquid, million": 2.2
+   },
+   {
+    "to": 47748,
+    "map, million": 143.0,
+    "Hyperliquid, million": 3.6
+   },
+   {
+    "to": 47510,
+    "map, million": 206.6,
+    "Hyperliquid, million": 9.0
+   },
+   {
+    "to": 47273,
+    "map, million": 373.8,
+    "Hyperliquid, million": 4.4
+   },
+   {
+    "to": 47037,
+    "map, million": 368.0,
+    "Hyperliquid, million": 4.5
+   },
+   {
+    "to": 46802,
+    "map, million": 72.7,
+    "Hyperliquid, million": 3.8
+   },
+   {
+    "to": 46569,
+    "map, million": 23.9,
+    "Hyperliquid, million": 0.8
+   },
+   {
+    "to": 46337,
+    "map, million": 30.7,
+    "Hyperliquid, million": 0.4
+   },
+   {
+    "to": 46106,
+    "map, million": 38.8,
+    "Hyperliquid, million": 0.6
+   },
+   {
+    "to": 45876,
+    "map, million": 13.5,
+    "Hyperliquid, million": 9.8
+   },
+   {
+    "to": 45647,
+    "map, million": 120.4,
+    "Hyperliquid, million": 15.4
+   },
+   {
+    "to": 45419,
+    "map, million": 431.1,
+    "Hyperliquid, million": 2.5
+   },
+   {
+    "to": 45193,
+    "map, million": 301.8,
+    "Hyperliquid, million": 2.0
+   },
+   {
+    "to": 44967,
+    "map, million": 439.8,
+    "Hyperliquid, million": 2.3
+   },
+   {
+    "to": 44743,
+    "map, million": 978.5,
+    "Hyperliquid, million": 3.7
+   },
+   {
+    "to": 44520,
+    "map, million": 747.9,
+    "Hyperliquid, million": 1.6
+   },
+   {
+    "to": 44298,
+    "map, million": 59.1,
+    "Hyperliquid, million": 61.1
+   },
+   {
+    "to": 44077,
+    "map, million": 52.4,
+    "Hyperliquid, million": 3.8
+   },
+   {
+    "to": 43857,
+    "map, million": 85.9,
+    "Hyperliquid, million": 1.4
+   }
+  ],
+  "shorts, above": [
+   {
+    "to": 49746,
+    "map, million": 9.1,
+    "Hyperliquid, million": 0.0
+   },
+   {
+    "to": 49996,
+    "map, million": 14.3,
+    "Hyperliquid, million": 4.6
+   },
+   {
+    "to": 50246,
+    "map, million": 30.2,
+    "Hyperliquid, million": 11.3
+   },
+   {
+    "to": 50498,
+    "map, million": 48.0,
+    "Hyperliquid, million": 2.1
+   },
+   {
+    "to": 50751,
+    "map, million": 174.0,
+    "Hyperliquid, million": 5.1
+   },
+   {
+    "to": 51006,
+    "map, million": 254.5,
+    "Hyperliquid, million": 6.4
+   },
+   {
+    "to": 51261,
+    "map, million": 154.8,
+    "Hyperliquid, million": 14.3
+   },
+   {
+    "to": 51518,
+    "map, million": 193.2,
+    "Hyperliquid, million": 13.5
+   },
+   {
+    "to": 51776,
+    "map, million": 546.7,
+    "Hyperliquid, million": 6.8
+   },
+   {
+    "to": 52036,
+    "map, million": 271.6,
+    "Hyperliquid, million": 3.6
+   },
+   {
+    "to": 52297,
+    "map, million": 173.4,
+    "Hyperliquid, million": 6.0
+   },
+   {
+    "to": 52559,
+    "map, million": 155.3,
+    "Hyperliquid, million": 60.8
+   },
+   {
+    "to": 52822,
+    "map, million": 128.6,
+    "Hyperliquid, million": 5.7
+   },
+   {
+    "to": 53087,
+    "map, million": 108.5,
+    "Hyperliquid, million": 9.9
+   },
+   {
+    "to": 53353,
+    "map, million": 80.5,
+    "Hyperliquid, million": 5.2
+   },
+   {
+    "to": 53621,
+    "map, million": 42.3,
+    "Hyperliquid, million": 3.5
+   },
+   {
+    "to": 53890,
+    "map, million": 148.2,
+    "Hyperliquid, million": 9.7
+   },
+   {
+    "to": 54160,
+    "map, million": 734.6,
+    "Hyperliquid, million": 2.4
+   },
+   {
+    "to": 54431,
+    "map, million": 934.9,
+    "Hyperliquid, million": 3.6
+   },
+   {
+    "to": 54704,
+    "map, million": 397.7,
+    "Hyperliquid, million": 6.5
+   },
+   {
+    "to": 54978,
+    "map, million": 322.2,
+    "Hyperliquid, million": 3.7
+   },
+   {
+    "to": 55254,
+    "map, million": 399.1,
+    "Hyperliquid, million": 0.4
+   },
+   {
+    "to": 55531,
+    "map, million": 113.5,
+    "Hyperliquid, million": 30.5
+   },
+   {
+    "to": 55809,
+    "map, million": 0.0,
+    "Hyperliquid, million": 2.5
+   }
+  ],
+  "rank correlation with Hyperliquid, distance taken out": 0.0,
+  "with distance left in": 0.03
+ }
+}

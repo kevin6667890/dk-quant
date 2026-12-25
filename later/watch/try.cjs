@@ -1,0 +1,5 @@
+// The watcher with the real feed, for a look: node later/watch/try.cjs MINUTES ADDRESS [ADDRESS ...]   (needs the package ws)
+const WS = require('ws'), W = require('./watch.cjs'), os = require('os'), path = require('path');
+const connect = (k, v, o) => { const w = new WS(o.url); w.on('open', () => o.subs().forEach((m, i) => setTimeout(() => w.send(m), i * o.pace))); w.on('message', m => { const q = JSON.parse(m); if (q.channel === 'error') console.log('exchange:', q.data); o.handle(q); }); w.on('error', e => console.log(e.message)); setInterval(() => w.readyState === 1 && w.send(o.ping()), 20000); };
+let n = 0; const w = W({ connect, log: console.log, file: path.join(os.tmpdir(), 'watch-try-' + process.pid + '.json'), event: (e, t) => { n++; console.log(new Date(e.t).toISOString().slice(11, 19), t || '(' + (e.busy ? 'busy' : 'small') + ') ' + W.text(e)); } });
+console.log(w.set(process.argv.slice(3).map(u => ({ u }))).length, 'accounts'); setTimeout(() => { w.close(); console.log(n, 'steps', JSON.stringify(w.status())); process.exit(); }, process.argv[2] * 60000);
