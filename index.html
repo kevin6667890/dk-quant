@@ -2856,7 +2856,8 @@ function pruneMarket(now){
  for(const [k,v] of ML_CASCADE.events)if(!v.length||now-v[v.length-1].at>10000)ML_CASCADE.events.delete(k);
  for(const [k,t] of ML_CASCADE.last)if(now-t>30000)ML_CASCADE.last.delete(k);
 }
-function mlInit(){setInterval(()=>pruneMarket(Date.now()),60000);setInterval(mlSave,10000);const el=$('market-liq');el.innerHTML=mlPanel(true);mlBind(el,null);setInterval(()=>{if(!ML.active)return;const now=Date.now();if(!el.hidden&&!document.hidden&&!liveChart)mlPaint(el,now);},500);}
+function mlInit(){setInterval(()=>pruneMarket(Date.now()),60000);{let n=0;setInterval(()=>{if(!SV.ready||++n%12===0)mlSave();},10000);} // connected, the server's list comes back anyway: every two minutes is enough
+ const el=$('market-liq');el.innerHTML=mlPanel(true);mlBind(el,null);setInterval(()=>{if(!ML.active)return;const now=Date.now();if(!el.hidden&&!document.hidden&&!liveChart)mlPaint(el,now);},500);}
 // V18 adapters. All public market data; Ironflow credential is memory-only.
 const IF={key:'',mode:'anonymous',controller:null,token:0,until:0,lastId:'',timer:null};
 const mlTs=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?(n<1e11?n*1000:n):Date.parse(v);};
@@ -3597,7 +3598,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   }catch(e){busy=false;note='没有开成：'+(e.message||e);render();}
  }
  async function off(){post({a:'off'});safeStorage.set(KEY,'null');try{await sub?.unsubscribe();}catch{}sub=set=null;note='已关闭';render();}
- window.dkPushCoins=()=>{if(sub&&set&&!set.own)send();};
+ window.dkPushCoins=()=>{if(sub&&set&&!set.own){resent=false;post({a:'key'});}}; // the server's list first: a price that was reached is gone there, an old list would arm it again
  const row=(k,name,small,n)=>`<label class="push-row"><input type="checkbox" data-p="${k}"${set[k]?' checked':''}><span>${name}<small>${small}</small></span>${n?`<input type="number" inputmode="decimal" step="10" min="0" data-p="${n}" data-wan value="${+(set[n]*100).toFixed(2)}"><span class="pu">万$</span>`:''}</label>`;
  const hour=k=>`<select data-p="${k}">${Array.from({length:24},(_,h)=>`<option value="${h}"${set[k]===h?' selected':''}>${h} 点</option>`).join('')}</select>`;
  function render(){

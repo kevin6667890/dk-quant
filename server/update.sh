@@ -16,7 +16,7 @@ if ! git diff --quiet HEAD FETCH_HEAD -- server; then
   r=$(echo "$d" | grep -o '"conclusion": *"[a-z_]*"' | head -1 | cut -d'"' -f4) || r=
   case "$r" in
     success) ;;
-    failure|timed_out) echo failed > "$mark"; echo "tests failed: staying on $(git rev-parse --short HEAD)"; exit 0;;
+    failure|timed_out|cancelled) echo failed > "$mark"; echo "tests failed: staying on $(git rev-parse --short HEAD)"; exit 0;;
     *) if [ "$age" -lt 1200 ]; then exit 0; fi # still going: 40 minutes at most (the job itself is stopped after 14)
        if [ "$age" -lt 2400 ] && echo "$d" | grep -q '"status": *"\(in_progress\|queued\)"'; then exit 0; fi;;
   esac
