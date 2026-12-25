@@ -256,7 +256,7 @@ const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), 
 // What was recognised at once against the file of that hour: fill by fill, by the exchange's own numbers (match in hl.cjs).
 let liveRate = null, liveSince = 0; // since when the live list has the fill numbers
 function caught(t, big) {
-  if (t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
+  if (t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows, whales.why); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
   log('Hyperliquid live list against the file:', J(liveRate)); whales.note({ t: Date.now(), check: liveRate });
 }
 const board = require('./board.cjs')({ log, dir: path.join(path.dirname(FILE), 'liq'), dayOf, late: hl.files });

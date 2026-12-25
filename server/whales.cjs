@@ -16,8 +16,8 @@ const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', B
 const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), baseOf = c => { const [a, b] = c.split(':'); return b ? BACK[b] || b : a.replace(/^k(?=[A-Z])/, ''); };
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
-  const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
-  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, unsure: 0, issue: '' };
+  const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {}, lev = {}; // lev: the highest leverage of a coin
+  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, unsure: 0, quiet: 0, quietFound: 0, quietLeft: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation,
   // n triggered but nothing filled, g closed, r reduced (its fills were seen and none was a liquidation), u position closed or reduced and v order gone, nobody knows how.
   // For r and u also what the position was worth, so that the page can say how much of it went.
@@ -38,7 +38,7 @@ module.exports = function createWhales(api) {
     const s = Math.floor(at / SLOT) + 1; if (s > t.s[last]) return [m, m]; let a = 0, b = last; while (a < b) { const k = (a + b) >> 1; if (t.s[k] < s) a = k + 1; else b = k; }
     let lo = Math.min(m, t.lo[last]), hi = Math.max(m, t.hi[last]); if (a < last) { if (t.from[a] < lo) lo = t.from[a]; if (t.fromHi[a] > hi) hi = t.fromHi[a]; } return [lo, hi];
   }
-  const crossed = (c, p, at) => { if (!(p[2] > 0)) return false; const r = since(c, at); return !!r && (p[0] > 0 ? r[0] <= p[2] : r[1] >= p[2]); };
+  const crossed = (c, p, at, by = 0) => { if (!(p[2] > 0)) return false; const r = since(c, at); return !!r && (p[0] > 0 ? r[0] <= p[2] * (1 + by) : r[1] >= p[2] * (1 - by)); };
   let pause = 0, points = 0, orderPoints = 0, busy = 0, lines = [], writing = false, saving = false, sent = 0;
   // What was really spent in the last 60 s, by the exchange's own prices: whoever goes over 1200 gets nothing for a while, so a
   // question that would is held back. Fills cost more the more there are (one point per 20), known only afterwards.
@@ -62,7 +62,7 @@ module.exports = function createWhales(api) {
   }
   function add(u, v = 0, later = 0) {
     u = u.toLowerCase(); const a = accounts.get(u); if (a) { if (v) a.v = v; return; }
-    if (!room()) return; accounts.set(u, { v, at: 0, due: Date.now() + later + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
+    if (!room()) return; accounts.set(u, { v, b: Date.now(), at: 0, due: Date.now() + later + (v >= BIG ? 0 : v >= 1e4 ? 5 * MIN : v ? 60 * MIN : 10 * MIN), p: null, o: null, oat: 0, n: 0 });
   }
   const usd = (c, p) => Math.abs(p[0]) * (mids[c] || p[1]);
   // How far the nearest liquidation of any position worth showing is, as a share of the price.
@@ -91,27 +91,43 @@ module.exports = function createWhales(api) {
     return out.concat(by[6].slice(0, 60 - out.length));
   }
   // A known account trades: once it adds up to 25,000 dollars (for a holder also a tenth of what it holds) its position is asked again.
-  function traded(a, v) { a.tr = (a.tr || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10)) return; a.hot = 1; a.oh = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + 2 * MIN)); }
+  // took: it bought (1) or sold (-1) at market itself. Taking 25,000 away from a known position is enough: a liquidation does that, and one
+  // of 25,000 to 50,000 dollars used to pass without a question.
+  function traded(a, v, c, took) { a.tr = (a.tr || 0) + v; const p = took && a.p?.[c]; if (p && p[0] * took < 0) a.cut = (a.cut || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10) && !(a.cut >= Math.max(2.5e4, s / 10))) return; a.hot = 1; a.oh = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + 2 * MIN)); }
   // Without a position on four days, or not asked for four days since (with a full list the empty ones get no turn): forgotten until it trades again or the leaderboard, read once a day, names it again.
   function tidy() { for (const [u, a] of accounts) if (a.at && (a.n > 4 || a.n && Date.now() - a.at > 5760 * MIN) && !a.o && !a.hot && size(a) < 1000) { accounts.delete(u); stat.forgotten++; } }
   const note = x => { lines.push(J(x)); if (lines.length > 50000) lines = lines.slice(-50000); };
   async function ask(u, a) {
     a.due = Date.now() + 10 * MIN; let d;
     try { d = await post({ type: 'clearinghouseState', ...whose(u) }); } catch (e) { stat.failed++; stat.issue = e.message; a.due = Date.now() + (e.message === 'HTTP 422' ? 24 * 60 : 2) * MIN; return; }
-    const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, real = {}, gone = Object.keys(old).filter(c => crossed(c, old[c], prev)); stat.asked++;
+    const now = Date.now(), prev = a.at, old = a.p || {}, p = {}, real = {}, over = a.over || [], through = Object.keys(old).filter(c => crossed(c, old[c], prev)), gone = Object.keys(old).filter(c => through.includes(c) || over.includes(c)); stat.asked++; a.over = null;
     for (const x of d.assetPositions || []) { const q = x.position, z = +q.szi; if (!z) continue; const c = q.coin; real[c] = z; const row = [z, +q.entryPx, +q.liquidationPx || 0, old[c]?.[3] || now, old[c]?.[4] || 0]; if (Math.abs(z) * (mids[c] || +q.entryPx) >= 1000) p[c] = row; }
     for (const c in p) { const x = p[c], w = old[c]; if (usd(c, x) < BIG || now - x[4] < 10 * MIN) continue; if (!w || Math.abs(x[0] / w[0] - 1) > .02 || Math.abs((x[2] || 1) / (w[2] || 1) - 1) > .003 || !x[4]) { x[4] = now; note([now, u, c, x[0], x[1], x[2]]); } }
-    a.p = p; a.at = now; a.hit = 0; a.hot = 0; a.tr = 0; a.n = Object.keys(p).length ? 0 : a.n + 1;
+    a.p = p; a.at = now; a.hit = 0; a.hot = 0; a.tr = 0; a.cut = 0; a.n = Object.keys(p).length ? 0 : a.n + 1;
     for (const c in old) if (old[c][4] && !p[c]) note([now, u, c, 0, 0, 0]);
     // The position is closed or turned round: its stops are gone too. Those the price reached stay until the orders have been asked.
     if (a.o && !a.ohit) { const l = a.o.filter(x => p[x[0]] && p[x[0]][0] * x[1] < 0 || passed(x, a.oat)); a.o = l.length ? l : null; }
     a.due = now + wait(a) * (.9 + Math.random() * .2);
     let stays = false; for (const c of gone) { // the price went through these; what is left of the position?
-      const w = old[c], left = Math.max(0, (real[c] || 0) / w[0]); if (left >= .9) { stays = true; continue; } const lost = (1 - left) * Math.abs(w[0]) * w[2]; stat.gone++;
+      const w = old[c], left = Math.max(0, (real[c] || 0) / w[0]); if (left >= .9) { if (through.includes(c)) { stays = true; (a.over ||= []).push(c); } continue; } const lost = (1 - left) * Math.abs(w[0]) * w[2]; stat.gone++;
       note({ t: now, u, c, was: w.slice(0, 3), left: +left.toFixed(3), seen: prev }); /* seen: when it was last known to be there */ if (lost >= 2.5e4) { doubt.push({ u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, size: w[0], now: real[c] || 0, since: prev, t: now }); doubts(); } else tell(c, w[2], 'u', lost, lost / (1 - left)); // too small to look up
     }
     // Liquidations follow the mark price: a position the last price has passed can still be there. Asked again after 15 s, 30 s ... 5 min.
-    a.dull = stays ? Math.min(5 * MIN, (a.dull || 7500) * 2) : 0; a.quiet = now + a.dull;
+    // The price may be back by then: asked once more all the same, and what went in between counts as reached (over).
+    a.dull = stays ? Math.min(5 * MIN, (a.dull || 7500) * 2) : 0; a.quiet = now + a.dull; if (stays) a.due = Math.min(a.due, now + a.dull);
+    if (prev) vanished(u, old, real, gone, prev, now, +d.crossMarginSummary?.accountValue);
+  }
+  // Positions that went although their liquidation price was never seen: with one margin for all coins it moves with the others, and it
+  // follows the mark price, not ours. Looked up (20 points, at most three a minute) if the price came within half a percent of it, or if the account has no more
+  // left (its isolated positions apart) than the exchange liquidates at (half of what the highest leverage asks). Accounts that keep their money in spot show 0 as well: checked in vain.
+  const hush = [], missed = [];
+  function vanished(u, old, real, gone, prev, now, value) {
+    let best = null, need = 0; for (const c in old) {
+      const w = old[c], px = mids[c] || w[1]; need += Math.abs(w[0]) * px / 2 / (lev[c] || 50); const left = Math.max(0, (real[c] || 0) / w[0]), lost = (1 - left) * Math.abs(w[0]) * px;
+      if (gone.includes(c) || left >= .9 || lost < 2.5e4) continue; missed.push([u, c, prev, now]); if (missed.length > 3000) missed.shift(); if (!best || lost > best.lost) best = { u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left, size: w[0], now: real[c] || 0, since: prev, t: now, quiet: 1 };
+    }
+    if (!best || !(value <= need * 1.3 || crossed(best.c, old[best.c], prev, .005))) return; while (hush.length && hush[0] < now - MIN) hush.shift();
+    if (hush.length >= 3) { stat.quietLeft++; return; } hush.push(now); stat.quiet++; doubt.push(best); doubts();
   }
   // The price went through a liquidation price and the position is gone: were its fills liquidations?
   // This goes before everything else (work() waits meanwhile), the largest first, three at a time. Until V37 it needed points left
@@ -119,13 +135,13 @@ module.exports = function createWhales(api) {
   const doubt = []; let looking = 0;
   function doubts() {
     while (looking < 3 && doubt.length) {
-      doubt.sort((a, b) => a.lost - b.lost); const x = doubt.pop(); if (Date.now() - x.t > 5 * MIN) { stat.unchecked++; unsure(x, 'late'); continue; }
+      doubt.sort((a, b) => (b.quiet || 0) - (a.quiet || 0) || a.lost - b.lost); const x = doubt.pop(); if (Date.now() - x.t > 5 * MIN) { if (x.quiet) continue; stat.unchecked++; unsure(x, 'late'); continue; }
       looking++; points -= 20; verify(x).finally(() => { looking--; doubts(); });
     }
   }
   const told = new Set(); // fills already counted: a position can be liquidated in several steps
   // What is not known is called unknown: no answer, no fill of this coin to be seen, or more fills than one answer holds. Asked three times.
-  function unsure(x, why) { stat.unsure++; tell(x.c, x.level, 'u', x.lost, x.lost / (1 - x.left)); note({ t: Date.now(), u: x.u, c: x.c, unknown: why }); }
+  function unsure(x, why) { if (x.quiet) return; stat.unsure++; tell(x.c, x.level, 'u', x.lost, x.lost / (1 - x.left)); note({ t: Date.now(), u: x.u, c: x.c, unknown: why }); }
   function again(x, why) { x.tries = (x.tries || 0) + 1; if (x.tries > 2) unsure(x, why); else setTimeout(() => { doubt.push(x); doubts(); }, 5000 * x.tries); }
   // Do this coin's fills lead from the size it had when it was last seen to the size it has now? Only fills after that moment (the answer
   // is up to three seconds older than its time here), each beginning where the one before it ended, and to the last unit: the exchange's
@@ -146,10 +162,10 @@ module.exports = function createWhales(api) {
       // Only what was really taken: large positions are liquidated a fifth at a time. An account with one margin for all its coins can lose
       // some of another coin too, whose own price reached nothing: those of the last ten minutes count as well.
       for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f, first: f.time, ids: [], lost: 0 }); q.n++; q.lost += (+f.fee || 0) - (+f.closedPnl || 0); q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; if (f.time < q.first) q.first = f.time; q.ids.push(f.tid); }
-      if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!addsUp(l, x)) again(x, l.some(f => f.coin === c) ? 'fills do not add up' : 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
+      if (x.quiet) { if (by.size) stat.quietFound++; } else if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!addsUp(l, x)) again(x, l.some(f => f.coin === c) ? 'fills do not add up' : 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
       for (const [k, q] of by) {
         if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true, u, fills: q.ids, lost: Math.round(q.lost) });
-        stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n, at: [q.first, q.end.time] }); } // at: when it happened; t: when it was known here
+        stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c && !x.quiet ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n, at: [q.first, q.end.time] }); } // at: when it happened; t: when it was known here
     } catch (e) { stat.failed++; again(x, e.message); }
   }
   const stale = o => o[7] > 0 && Date.now() - o[7] > 2 * MIN;
@@ -224,13 +240,13 @@ module.exports = function createWhales(api) {
   }
   async function daily() { for (; ;) { let next = 24 * 60 * MIN; try { stat.board = await leaderboard(); } catch (e) { stat.issue = 'leaderboard ' + e.message; log('Hyperliquid leaderboard:', e.message); next = 10 * MIN; } await new Promise(r => setTimeout(r, next)); } }
   let coins = [], midAt = 0;
-  async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (l.length && J(l) !== J(coins)) { coins = l; feed(); } /* a new coin is subscribed too */ } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
+  async function market() { try { const [[m, x], [sm, sx]] = [await post({ type: 'metaAndAssetCtxs' }), await post({ type: 'metaAndAssetCtxs', dex: 'xyz' })]; m.universe.push(...sm.universe); x.push(...sx); m.universe.forEach((a, i) => { lev[a.name] = +a.maxLeverage || 0; oi[a.name] = +x[i].openInterest; if (!mids[a.name]) mids[a.name] = +x[i].markPx; }); points -= 40; const l = m.universe.filter(a => !a.isDelisted).map(a => a.name); if (l.length && J(l) !== J(coins)) { coins = l; feed(); } /* a new coin is subscribed too */ } catch (e) { stat.issue = 'market ' + e.message; if (!coins.length) setTimeout(market, 15000); } }
   function feed() {
     connect('f:hyper-all', 'Hyperliquid', { url: 'wss://api.hyperliquid.xyz/ws', pace: 40, stale: 30000, alive: q => q.channel === 'allMids' || q.channel === 'trades', subs: () => [J({ method: 'subscribe', subscription: { type: 'allMids' } }), J({ method: 'subscribe', subscription: { type: 'allMids', dex: 'xyz' } }), ...['BTC', 'ETH'].map(coin => J({ method: 'subscribe', subscription: { type: 'activeAssetCtx', coin } })), ...coins.map(coin => J({ method: 'subscribe', subscription: { type: 'trades', coin } }))], ping: () => J({ method: 'ping' }),
       handle(q) {
         if (q.channel === 'allMids') { midAt = Date.now(); const m = q.data?.mids || {}; for (const c of coins) if (m[c]) move(c, mids[c] = +m[c]); }
         else if (q.channel === 'activeAssetCtx') { const x = q.data?.ctx; if (+x?.markPx > 0) marks[q.data.coin] = { mark: +x.markPx, oracle: +x.oraclePx || null, oi: +x.openInterest || null, at: Date.now() }; } // the price that liquidations and stops follow
-        else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (const u of t.users || []) { const k = stock ? u + '@xyz' : u, a = accounts.get(k); if (a) traded(a, t.px * t.sz); else add(k, 0, stock ? -9 * MIN : 0); } }
+        else if (q.channel === 'trades') for (const t of q.data || []) { const stock = t.coin.startsWith('xyz:'); if (!stock) api.tap(t); if (mids[t.coin] && Math.abs(t.px / mids[t.coin] - 1) < .05) move(t.coin, +t.px); if (t.px * t.sz >= 500) for (let i = 0; i < (t.users || []).length; i++) { const u = t.users[i], k = stock ? u + '@xyz' : u, a = accounts.get(k); /* users: buyer, seller; side: who took */ if (a) traded(a, t.px * t.sz, t.coin, i === 0 && t.side === 'B' ? 1 : i === 1 && t.side === 'A' ? -1 : 0); else add(k, 0, stock ? -9 * MIN : 0); } }
       } });
   }
   // --- kept on disk ---
@@ -268,7 +284,11 @@ const low = body => new Promise((ok, no) => { lows.push([body, ok, no]); });
   // The largest position of an account: [coin, long or short, dollars].
   function holding(u) { let best = null; for (const k of [u, u + '@xyz']) { const p = accounts.get(k)?.p; for (const c in p) { const v = usd(c, p[c]); if (!best || v > best[2]) best = [c, p[c][0] > 0 ? 1 : 0, Math.round(v)]; } } return best; }
   return {
-    low, holding, ages, note, knows: (u, c) => accounts.has(c.startsWith('xyz:') ? u + '@xyz' : u),
+    low, holding, ages, note, // Was the account known before the time t? Its own liquidation puts it on the list. b is not kept over a restart: then it counts as known.
+    knows: (u, c, t = 0) => { const a = accounts.get(c.startsWith('xyz:') ? u + '@xyz' : u); return !!a && !(t && a.b > t - 2000); },
+    // Why a liquidation of a known account was not seen: price (the position was known, its price never seen there), old (not asked since),
+    // position (asked before and after, the position was not known or smaller).
+    why: (u, c, t) => { const k = c.startsWith('xyz:') ? u + '@xyz' : u, a = accounts.get(k); return missed.some(x => x[0] === k && x[1] === c && t >= x[2] - 3000 && t <= x[3]) ? 'price' : !a || a.at < t ? 'old' : 'position'; },
     seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, t) => a + t.n, 0), done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); note({ t: Date.now(), start: api.version ?? null }); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
