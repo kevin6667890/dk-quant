@@ -42,7 +42,7 @@ function createWatch(api) {
   function take(q) {
     if (q?.channel !== 'userFills' || !q.data) return; const u = String(q.data.user || '').toLowerCase(), x = of(u); if (!x) return; const from = S.seen[u] || now();
     for (const f of (q.data.fills || []).slice().sort((a, b) => a.time - b.time)) {
-      const id = u + f.coin + f.tid + f.time + f.startPosition; if (f.coin[0] === '@' || f.coin.includes('/') || f.time <= from - 2000 || ids.has(id)) continue; ids.add(id); if (ids.size > 20000) ids.delete(ids.values().next().value);
+      const id = u + f.coin + f.tid + f.time + f.startPosition; if (/^[@#]|\//.test(f.coin) || f.time <= from - 2000 || ids.has(id)) continue; ids.add(id); if (ids.size > 20000) ids.delete(ids.values().next().value);
       if (q.data.isSnapshot && now() - f.time > LATE) { stat.late++; continue; }
       const k = u + ' ' + f.coin; let r = runs.get(k); if (r && !near(r.after, +f.startPosition)) { tell(k); r = null; } // a piece is missing: what came before is a step of its own
       if (!r) runs.set(k, r = { l: [], at: now() }); r.l.push(f); r.last = now(); r.after = +f.startPosition + (f.side === 'B' ? 1 : -1) * f.sz; if (f.time > S.seen[u]) S.seen[u] = f.time; try { api.fill?.(u, f); } catch (err) { stat.issue = err.message; }

@@ -1,0 +1,22 @@
+{
+ "slip": {
+  "BTC": 0.000129,
+  "ETH": 0.000127
+ },
+ "BTC": {
+  "fills": 3662,
+  "after 1 s, %": 0.001,
+  "after 3 s, %": 0.0029,
+  "after 10 s, %": 0.0045,
+  "after 30 s, %": 0.0038,
+  "after 3 s, plain mean, %": 0.002
+ },
+ "ETH": {
+  "fills": 895,
+  "after 1 s, %": 0.008,
+  "after 3 s, %": 0.0027,
+  "after 10 s, %": 0.0067,
+  "after 30 s, %": 0.0089,
+  "after 3 s, plain mean, %": -0.0013
+ }
+}

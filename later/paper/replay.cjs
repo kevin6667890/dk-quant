@@ -6,8 +6,8 @@
 // drift.py) and three times as much is taken for other coins. Everything asked is kept in SAMPLE/cache.
 const fs = require('fs'), path = require('path'), Paper = require('./engine.cjs'), DAY = 864e5, HOUR = 36e5, dir = process.argv[2], N = [+(process.argv[3] || 60), +(process.argv[4] || 60)], cache = path.join(dir, 'cache'); fs.mkdirSync(cache, { recursive: true });
 const DRIFT = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'drift.json'), 'utf8')).slip; } catch { return { BTC: .0003, ETH: .0004 }; } })(), major = c => c === 'BTC' ? DRIFT.BTC : c === 'ETH' ? DRIFT.ETH : 3 * Math.max(DRIFT.BTC, DRIFT.ETH);
-let spent = 0, since = Date.now(); async function ask(body, cost = 20) { // 700 points a minute, of the 1,200 allowed
-  spent += cost; const ahead = since + spent / 700 * 6e4 - Date.now(); if (ahead > 0) await new Promise(r => setTimeout(r, ahead)); else if (ahead < -6e4) { since = Date.now(); spent = 0; }
+let spent = 0, since = Date.now(); async function ask(body, cost = 20) { // 1,000 points a minute, of the 1,200 allowed
+  spent += cost; const ahead = since + spent / 1000 * 6e4 - Date.now(); if (ahead > 0) await new Promise(r => setTimeout(r, ahead)); else if (ahead < -6e4) { since = Date.now(); spent = 0; }
   for (let k = 0; k < 6; k++) { try { const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); if (r.ok) return await r.json(); } catch { /* again */ } await new Promise(r => setTimeout(r, 5000 * (k + 1))); } return null;
 }
 async function kept(name, f) { const p = path.join(cache, name + '.json'); if (fs.existsSync(p)) return JSON.parse(fs.readFileSync(p, 'utf8')); const d = await f(); if (d !== null) fs.writeFileSync(p, JSON.stringify(d)); return d; }
@@ -19,7 +19,7 @@ const median = l => { l = l.slice().sort((x, y) => x - y); return l.length ? l[l
 
 // One leader: his fills, our 10,000 dollars. times: how much the delay costs, against the measured.
 async function play(u, curve, from, to, times) {
-  const l = await fills(u, from, to); if (!l) return { u, none: 'not read' }; const mine = l.filter(f => f.coin[0] !== '@' && !f.coin.includes('/')); if (l.length === 0) return { u, none: 'more than 10,000 trades, or none' }; if (!mine.length) return { u, none: 'no perpetuals' };
+  const l = await fills(u, from, to); if (!l) return { u, none: 'not read' }; const mine = l.filter(f => !/^[@#]|\//.test(f.coin)); if (l.length === 0) return { u, none: 'more than 10,000 trades, or none' }; if (!mine.length) return { u, none: 'no perpetuals' };
   const coins = [...new Set(mine.map(f => f.coin))]; if (coins.length > 60) return { u, none: 'more than 60 coins' }; const H = {}; for (const c of coins) H[c] = await hours(c, from - DAY, to);
   const p = Paper({}), first = new Set(); for (const f of mine) if (!first.has(f.coin)) { first.add(f.coin); if (+f.startPosition) p.held([f.coin]); } let i = 0, high = 10000, fall = 0, gone = false; const days = [];
   for (let t = Math.ceil(from / HOUR) * HOUR; t <= to && !gone; t += HOUR) {

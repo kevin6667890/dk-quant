@@ -1,1197 +1,1379 @@
 {
- "sample": 716,
+ "sample": 3000,
  "bitcoin, 30 days before and after each day %": {
   "30 days before": [
-   -24.8,
-   -18.3
+   -24.7,
+   -18.5
   ],
   "60 days before": [
-   -4.9,
-   -24.8
+   -5.0,
+   -24.7
   ],
   "90 days before": [
    5.2,
-   -4.9
+   -5.0
   ],
   "120 days before": [
-   25.3,
+   25.4,
    5.2
   ]
  },
  "picked on": {
   "30 days before": {
    "everybody": {
-    "accounts": 467,
-    "gained %": 46,
+    "accounts": 1992,
+    "gained %": 49,
     "range": [
-     42,
+     47,
      51
     ],
     "median %": 0.0,
-    "mean, cut at 100%": -1.3,
+    "mean, cut at 100%": 0.0,
     "mean range": [
-     -3.8,
-     1.4
+     -1.1,
+     1.2
     ],
-    "worst tenth %": -27.4
+    "worst tenth %": -25.6,
+    "still trading %": 92,
+    "of those gained %": 52
    },
    "last 30 days: gain": {
-    "accounts": 197,
-    "gained %": 58,
+    "accounts": 814,
+    "gained %": 54,
     "range": [
      50,
-     64
+     58
     ],
-    "median %": 0.6,
-    "mean, cut at 100%": 0.9,
+    "median %": 0.3,
+    "mean, cut at 100%": 1.3,
     "mean range": [
-     -3.2,
-     4.4
+     -0.3,
+     3.2
     ],
-    "worst tenth %": -21.3
+    "worst tenth %": -17.8,
+    "still trading %": 96,
+    "of those gained %": 56
    },
    "last 30 days: more than 20%": {
-    "accounts": 76,
-    "gained %": 55,
-    "range": [
-     43,
-     66
-    ],
-    "median %": 1.7,
-    "mean, cut at 100%": -0.9,
-    "mean range": [
-     -8.9,
-     7.4
-    ],
-    "worst tenth %": -46.7
-   },
-   "last 30 days: loss": {
-    "accounts": 260,
-    "gained %": 39,
-    "range": [
-     34,
-     45
-    ],
-    "median %": -0.5,
-    "mean, cut at 100%": -3.0,
-    "mean range": [
-     -6.0,
-     0.4
-    ],
-    "worst tenth %": -30.1
-   },
-   "both months: gain": {
-    "accounts": 128,
-    "gained %": 60,
+    "accounts": 304,
+    "gained %": 57,
     "range": [
      52,
-     69
+     63
     ],
-    "median %": 0.8,
-    "mean, cut at 100%": -2.7,
+    "median %": 2.1,
+    "mean, cut at 100%": 4.2,
     "mean range": [
-     -7.1,
-     1.3
+     0.7,
+     7.7
     ],
-    "worst tenth %": -24.6
+    "worst tenth %": -27.3,
+    "still trading %": 98,
+    "of those gained %": 58
    },
-   "all four half months: gain": {
-    "accounts": 76,
-    "gained %": 61,
+   "last 30 days: loss": {
+    "accounts": 1133,
+    "gained %": 47,
     "range": [
-     49,
-     72
+     44,
+     50
     ],
-    "median %": 0.6,
-    "mean, cut at 100%": -3.8,
+    "median %": 0.0,
+    "mean, cut at 100%": -0.9,
     "mean range": [
-     -8.5,
-     0.5
+     -2.6,
+     0.9
     ],
-    "worst tenth %": -22.4
+    "worst tenth %": -32.0,
+    "still trading %": 93,
+    "of those gained %": 50
    },
-   "both months gain, fall under 10%": {
-    "accounts": 53,
-    "gained %": 75,
+   "both months: gain": {
+    "accounts": 455,
+    "gained %": 55,
     "range": [
-     64,
-     87
-    ],
-    "median %": 1.4,
-    "mean, cut at 100%": 1.9,
-    "mean range": [
-     -0.9,
-     5.1
-    ],
-    "worst tenth %": -7.8
-   },
-   "both months gain, fall under 20%": {
-    "accounts": 67,
-    "gained %": 70,
-    "range": [
-     60,
-     81
-    ],
-    "median %": 1.3,
-    "mean, cut at 100%": 1.0,
-    "mean range": [
-     -2.9,
-     4.7
-    ],
-    "worst tenth %": -6.8
-   },
-   "even gains (mean over swing above 1)": {
-    "accounts": 65,
-    "gained %": 54,
-    "range": [
-     42,
-     66
-    ],
-    "median %": 1.6,
-    "mean, cut at 100%": -4.0,
-    "mean range": [
-     -10.6,
-     2.3
-    ],
-    "worst tenth %": -31.2
-   },
-   "even gains, 5% a month or more": {
-    "accounts": 65,
-    "gained %": 54,
-    "range": [
-     42,
-     65
-    ],
-    "median %": 1.6,
-    "mean, cut at 100%": -4.0,
-    "mean range": [
-     -10.1,
-     1.7
-    ],
-    "worst tenth %": -31.2
-   },
-   "gained while bitcoin rose AND while it fell": {
-    "accounts": 76,
-    "gained %": 66,
-    "range": [
-     55,
-     76
-    ],
-    "median %": 0.5,
-    "mean, cut at 100%": 1.8,
-    "mean range": [
-     -3.3,
-     6.8
-    ],
-    "worst tenth %": -17.0
-   },
-   "the same, and fall under 20%": {
-    "accounts": 61,
-    "gained %": 67,
-    "range": [
-     56,
-     79
+     51,
+     60
     ],
     "median %": 0.4,
-    "mean, cut at 100%": 0.7,
+    "mean, cut at 100%": 0.2,
     "mean range": [
-     -4.0,
-     4.8
+     -1.8,
+     2.1
     ],
-    "worst tenth %": -9.5
+    "worst tenth %": -17.9,
+    "still trading %": 97,
+    "of those gained %": 57
    },
-   "the same, 5% or more each way, fall under 20%": {
-    "accounts": 26,
-    "gained %": 58,
-    "range": [
-     38,
-     77
-    ],
-    "median %": 1.1,
-    "mean, cut at 100%": -1.3,
-    "mean range": [
-     -12.3,
-     7.2
-    ],
-    "worst tenth %": -23.5
-   },
-   "large (1 million) and both months gain": {
-    "accounts": 26,
-    "gained %": 65,
-    "range": [
-     46,
-     85
-    ],
-    "median %": 1.9,
-    "mean, cut at 100%": 3.7,
-    "mean range": [
-     -2.1,
-     9.1
-    ],
-    "worst tenth %": -11.4
-   },
-   "large fall (50%) and gain": {
-    "accounts": 55,
+   "all four half months: gain": {
+    "accounts": 263,
     "gained %": 53,
     "range": [
-     40,
-     65
+     47,
+     58
+    ],
+    "median %": 0.3,
+    "mean, cut at 100%": -0.8,
+    "mean range": [
+     -3.2,
+     1.6
+    ],
+    "worst tenth %": -15.5,
+    "still trading %": 97,
+    "of those gained %": 54
+   },
+   "both months gain, fall under 10%": {
+    "accounts": 181,
+    "gained %": 60,
+    "range": [
+     54,
+     67
+    ],
+    "median %": 0.4,
+    "mean, cut at 100%": 0.9,
+    "mean range": [
+     -1.1,
+     2.9
+    ],
+    "worst tenth %": -9.4,
+    "still trading %": 96,
+    "of those gained %": 62
+   },
+   "both months gain, fall under 20%": {
+    "accounts": 231,
+    "gained %": 60,
+    "range": [
+     53,
+     66
+    ],
+    "median %": 0.4,
+    "mean, cut at 100%": 0.9,
+    "mean range": [
+     -1.2,
+     2.7
+    ],
+    "worst tenth %": -9.4,
+    "still trading %": 97,
+    "of those gained %": 61
+   },
+   "even gains (mean over swing above 1)": {
+    "accounts": 228,
+    "gained %": 52,
+    "range": [
+     46,
+     59
+    ],
+    "median %": 0.5,
+    "mean, cut at 100%": 0.3,
+    "mean range": [
+     -3.0,
+     3.1
+    ],
+    "worst tenth %": -17.6,
+    "still trading %": 99,
+    "of those gained %": 53
+   },
+   "even gains, 5% a month or more": {
+    "accounts": 223,
+    "gained %": 52,
+    "range": [
+     46,
+     58
+    ],
+    "median %": 0.5,
+    "mean, cut at 100%": 0.2,
+    "mean range": [
+     -2.4,
+     3.1
+    ],
+    "worst tenth %": -17.6,
+    "still trading %": 99,
+    "of those gained %": 52
+   },
+   "gained while bitcoin rose AND while it fell": {
+    "accounts": 288,
+    "gained %": 62,
+    "range": [
+     57,
+     68
+    ],
+    "median %": 1.9,
+    "mean, cut at 100%": 3.4,
+    "mean range": [
+     0.8,
+     5.8
+    ],
+    "worst tenth %": -13.9,
+    "still trading %": 93,
+    "of those gained %": 66
+   },
+   "the same, and fall under 20%": {
+    "accounts": 222,
+    "gained %": 61,
+    "range": [
+     55,
+     68
+    ],
+    "median %": 0.9,
+    "mean, cut at 100%": 1.0,
+    "mean range": [
+     -1.1,
+     3.1
+    ],
+    "worst tenth %": -9.9,
+    "still trading %": 92,
+    "of those gained %": 66
+   },
+   "the same, 5% or more each way, fall under 20%": {
+    "accounts": 92,
+    "gained %": 63,
+    "range": [
+     52,
+     73
+    ],
+    "median %": 2.4,
+    "mean, cut at 100%": 0.2,
+    "mean range": [
+     -5.0,
+     4.5
+    ],
+    "worst tenth %": -21.8,
+    "still trading %": 98,
+    "of those gained %": 64
+   },
+   "large (1 million) and both months gain": {
+    "accounts": 94,
+    "gained %": 53,
+    "range": [
+     44,
+     63
+    ],
+    "median %": 0.5,
+    "mean, cut at 100%": 2.2,
+    "mean range": [
+     -1.4,
+     5.6
+    ],
+    "worst tenth %": -17.5,
+    "still trading %": 98,
+    "of those gained %": 54
+   },
+   "large fall (50%) and gain": {
+    "accounts": 200,
+    "gained %": 52,
+    "range": [
+     45,
+     59
     ],
     "median %": 1.3,
-    "mean, cut at 100%": -1.4,
+    "mean, cut at 100%": 3.5,
     "mean range": [
-     -13.5,
-     10.4
+     -1.9,
+     8.8
     ],
-    "worst tenth %": -58.2
+    "worst tenth %": -38.7,
+    "still trading %": 100,
+    "of those gained %": 53
    }
   },
   "60 days before": {
    "everybody": {
-    "accounts": 440,
-    "gained %": 40,
+    "accounts": 1847,
+    "gained %": 38,
     "range": [
      36,
-     45
+     41
     ],
-    "median %": -0.6,
-    "mean, cut at 100%": -7.3,
+    "median %": -0.9,
+    "mean, cut at 100%": -7.8,
     "mean range": [
-     -11.1,
-     -3.9
+     -9.5,
+     -6.0
     ],
-    "worst tenth %": -59.2
+    "worst tenth %": -60.2,
+    "still trading %": 94,
+    "of those gained %": 40
    },
    "last 30 days: gain": {
-    "accounts": 210,
+    "accounts": 745,
     "gained %": 57,
     "range": [
-     50,
-     64
+     54,
+     61
     ],
     "median %": 1.0,
-    "mean, cut at 100%": 1.5,
+    "mean, cut at 100%": 3.2,
     "mean range": [
-     -3.0,
-     6.3
+     0.5,
+     5.6
     ],
-    "worst tenth %": -42.4
+    "worst tenth %": -39.9,
+    "still trading %": 96,
+    "of those gained %": 59
    },
    "last 30 days: more than 20%": {
-    "accounts": 43,
-    "gained %": 74,
+    "accounts": 145,
+    "gained %": 70,
     "range": [
-     60,
-     86
-    ],
-    "median %": 21.8,
-    "mean, cut at 100%": 15.8,
-    "mean range": [
-     0.2,
-     31.1
-    ],
-    "worst tenth %": -72.7
-   },
-   "last 30 days: loss": {
-    "accounts": 214,
-    "gained %": 26,
-    "range": [
-     21,
-     33
-    ],
-    "median %": -4.9,
-    "mean, cut at 100%": -16.2,
-    "mean range": [
-     -21.3,
-     -10.9
-    ],
-    "worst tenth %": -74.2
-   },
-   "both months: gain": {
-    "accounts": 105,
-    "gained %": 48,
-    "range": [
-     38,
-     56
-    ],
-    "median %": 0.0,
-    "mean, cut at 100%": -8.9,
-    "mean range": [
-     -15.5,
-     -2.6
-    ],
-    "worst tenth %": -60.8
-   },
-   "all four half months: gain": {
-    "accounts": 39,
-    "gained %": 64,
-    "range": [
-     49,
+     63,
      77
     ],
-    "median %": 1.0,
-    "mean, cut at 100%": -7.3,
+    "median %": 22.1,
+    "mean, cut at 100%": 16.9,
     "mean range": [
-     -18.2,
-     0.9
+     9.0,
+     26.1
     ],
-    "worst tenth %": -63.9
+    "worst tenth %": -77.2,
+    "still trading %": 98,
+    "of those gained %": 71
    },
-   "both months gain, fall under 10%": {
-    "accounts": 53,
-    "gained %": 57,
+   "last 30 days: loss": {
+    "accounts": 1032,
+    "gained %": 26,
     "range": [
-     43,
-     70
+     23,
+     29
     ],
-    "median %": 0.2,
-    "mean, cut at 100%": -2.7,
+    "median %": -5.2,
+    "mean, cut at 100%": -16.0,
     "mean range": [
-     -8.0,
-     1.9
+     -18.4,
+     -13.8
     ],
-    "worst tenth %": -22.8
+    "worst tenth %": -73.4,
+    "still trading %": 96,
+    "of those gained %": 27
    },
-   "both months gain, fall under 20%": {
-    "accounts": 75,
-    "gained %": 51,
+   "both months: gain": {
+    "accounts": 355,
+    "gained %": 46,
     "range": [
-     40,
-     63
+     41,
+     52
     ],
-    "median %": 0.0,
-    "mean, cut at 100%": -7.4,
+    "median %": -0.0,
+    "mean, cut at 100%": -7.9,
     "mean range": [
-     -13.5,
-     -1.7
+     -11.4,
+     -4.4
     ],
-    "worst tenth %": -42.9
+    "worst tenth %": -54.5,
+    "still trading %": 96,
+    "of those gained %": 48
    },
-   "even gains (mean over swing above 1)": {
-    "accounts": 27,
-    "gained %": 52,
-    "range": [
-     33,
-     70
-    ],
-    "median %": 0.1,
-    "mean, cut at 100%": -14.6,
-    "mean range": [
-     -29.5,
-     -1.3
-    ],
-    "worst tenth %": -77.1
-   },
-   "even gains, 5% a month or more": {
-    "accounts": 26,
-    "gained %": 50,
-    "range": [
-     31,
-     69
-    ],
-    "median %": 0.1,
-    "mean, cut at 100%": -15.2,
-    "mean range": [
-     -30.9,
-     -1.1
-    ],
-    "worst tenth %": -77.3
-   },
-   "gained while bitcoin rose AND while it fell": {
-    "accounts": 96,
+   "all four half months: gain": {
+    "accounts": 135,
     "gained %": 53,
     "range": [
      44,
-     64
+     61
     ],
     "median %": 0.1,
-    "mean, cut at 100%": -2.6,
+    "mean, cut at 100%": -5.8,
     "mean range": [
-     -8.1,
-     3.6
+     -11.9,
+     -0.2
     ],
-    "worst tenth %": -30.4
+    "worst tenth %": -54.1,
+    "still trading %": 98,
+    "of those gained %": 53
    },
-   "the same, and fall under 20%": {
-    "accounts": 76,
+   "both months gain, fall under 10%": {
+    "accounts": 186,
+    "gained %": 51,
+    "range": [
+     43,
+     58
+    ],
+    "median %": 0.0,
+    "mean, cut at 100%": -3.9,
+    "mean range": [
+     -6.8,
+     -1.2
+    ],
+    "worst tenth %": -27.0,
+    "still trading %": 94,
+    "of those gained %": 53
+   },
+   "both months gain, fall under 20%": {
+    "accounts": 254,
+    "gained %": 47,
+    "range": [
+     41,
+     53
+    ],
+    "median %": -0.0,
+    "mean, cut at 100%": -7.7,
+    "mean range": [
+     -10.9,
+     -4.1
+    ],
+    "worst tenth %": -45.4,
+    "still trading %": 95,
+    "of those gained %": 49
+   },
+   "even gains (mean over swing above 1)": {
+    "accounts": 95,
     "gained %": 54,
     "range": [
-     42,
-     64
+     44,
+     63
     ],
-    "median %": 0.1,
-    "mean, cut at 100%": -3.3,
+    "median %": 0.2,
+    "mean, cut at 100%": -5.5,
     "mean range": [
-     -10.0,
-     2.1
+     -14.0,
+     2.4
     ],
-    "worst tenth %": -24.9
+    "worst tenth %": -59.9,
+    "still trading %": 98,
+    "of those gained %": 55
+   },
+   "even gains, 5% a month or more": {
+    "accounts": 92,
+    "gained %": 52,
+    "range": [
+     42,
+     62
+    ],
+    "median %": 0.2,
+    "mean, cut at 100%": -5.8,
+    "mean range": [
+     -14.2,
+     2.2
+    ],
+    "worst tenth %": -60.6,
+    "still trading %": 98,
+    "of those gained %": 53
+   },
+   "gained while bitcoin rose AND while it fell": {
+    "accounts": 344,
+    "gained %": 44,
+    "range": [
+     39,
+     49
+    ],
+    "median %": -0.1,
+    "mean, cut at 100%": -6.2,
+    "mean range": [
+     -9.1,
+     -3.2
+    ],
+    "worst tenth %": -45.0,
+    "still trading %": 95,
+    "of those gained %": 46
+   },
+   "the same, and fall under 20%": {
+    "accounts": 269,
+    "gained %": 46,
+    "range": [
+     40,
+     52
+    ],
+    "median %": -0.0,
+    "mean, cut at 100%": -4.8,
+    "mean range": [
+     -7.8,
+     -1.9
+    ],
+    "worst tenth %": -32.2,
+    "still trading %": 94,
+    "of those gained %": 48
    },
    "the same, 5% or more each way, fall under 20%": {
-    "accounts": 34,
-    "gained %": 71,
+    "accounts": 119,
+    "gained %": 52,
     "range": [
-     56,
-     85
+     44,
+     61
     ],
-    "median %": 6.8,
-    "mean, cut at 100%": -2.5,
+    "median %": 0.2,
+    "mean, cut at 100%": -5.9,
     "mean range": [
-     -15.3,
-     9.1
+     -12.0,
+     -0.1
     ],
-    "worst tenth %": -71.2
+    "worst tenth %": -54.6,
+    "still trading %": 98,
+    "of those gained %": 53
    },
    "large (1 million) and both months gain": {
-    "accounts": 8
+    "accounts": 42,
+    "gained %": 57,
+    "range": [
+     43,
+     71
+    ],
+    "median %": 0.6,
+    "mean, cut at 100%": -6.5,
+    "mean range": [
+     -16.6,
+     1.6
+    ],
+    "worst tenth %": -39.3,
+    "still trading %": 98,
+    "of those gained %": 59
    },
    "large fall (50%) and gain": {
-    "accounts": 43,
-    "gained %": 77,
+    "accounts": 165,
+    "gained %": 71,
     "range": [
-     63,
-     88
+     64,
+     78
     ],
-    "median %": 26.2,
-    "mean, cut at 100%": 23.7,
+    "median %": 25.9,
+    "mean, cut at 100%": 22.3,
     "mean range": [
-     9.6,
-     37.7
+     14.2,
+     30.2
     ],
-    "worst tenth %": -39.9
+    "worst tenth %": -43.7,
+    "still trading %": 99,
+    "of those gained %": 72
    }
   },
   "90 days before": {
    "everybody": {
-    "accounts": 417,
-    "gained %": 45,
-    "range": [
-     40,
-     50
-    ],
-    "median %": 0.0,
-    "mean, cut at 100%": -1.7,
-    "mean range": [
-     -3.8,
-     0.2
-    ],
-    "worst tenth %": -20.5
-   },
-   "last 30 days: gain": {
-    "accounts": 232,
-    "gained %": 41,
-    "range": [
-     34,
-     47
-    ],
-    "median %": -0.8,
-    "mean, cut at 100%": -5.2,
-    "mean range": [
-     -8.4,
-     -2.2
-    ],
-    "worst tenth %": -32.2
-   },
-   "last 30 days: more than 20%": {
-    "accounts": 64,
+    "accounts": 1734,
     "gained %": 39,
     "range": [
-     28,
-     52
+     37,
+     41
     ],
-    "median %": -11.0,
-    "mean, cut at 100%": -10.6,
+    "median %": -0.3,
+    "mean, cut at 100%": -3.6,
     "mean range": [
-     -18.6,
-     -2.0
+     -4.7,
+     -2.6
     ],
-    "worst tenth %": -46.5
+    "worst tenth %": -26.1,
+    "still trading %": 93,
+    "of those gained %": 41
    },
-   "last 30 days: loss": {
-    "accounts": 166,
-    "gained %": 53,
+   "last 30 days: gain": {
+    "accounts": 969,
+    "gained %": 34,
     "range": [
-     46,
-     61
-    ],
-    "median %": 0.2,
-    "mean, cut at 100%": 3.2,
-    "mean range": [
-     -0.2,
-     6.5
-    ],
-    "worst tenth %": -15.6
-   },
-   "both months: gain": {
-    "accounts": 169,
-    "gained %": 33,
-    "range": [
-     26,
-     40
+     31,
+     37
     ],
     "median %": -2.0,
-    "mean, cut at 100%": -7.8,
+    "mean, cut at 100%": -6.7,
     "mean range": [
-     -11.1,
-     -5.1
+     -8.2,
+     -5.5
     ],
-    "worst tenth %": -36.4
+    "worst tenth %": -32.3,
+    "still trading %": 98,
+    "of those gained %": 35
    },
-   "all four half months: gain": {
-    "accounts": 57,
-    "gained %": 37,
+   "last 30 days: more than 20%": {
+    "accounts": 264,
+    "gained %": 30,
     "range": [
-     25,
-     49
+     24,
+     35
     ],
-    "median %": -1.2,
-    "mean, cut at 100%": -5.2,
+    "median %": -10.9,
+    "mean, cut at 100%": -13.5,
     "mean range": [
-     -10.6,
-     -0.9
+     -17.1,
+     -10.0
     ],
-    "worst tenth %": -25.2
+    "worst tenth %": -51.4,
+    "still trading %": 99,
+    "of those gained %": 30
    },
-   "both months gain, fall under 10%": {
-    "accounts": 73,
-    "gained %": 42,
+   "last 30 days: loss": {
+    "accounts": 704,
+    "gained %": 47,
     "range": [
-     32,
-     53
-    ],
-    "median %": -0.2,
-    "mean, cut at 100%": -0.8,
-    "mean range": [
-     -2.8,
-     0.9
-    ],
-    "worst tenth %": -9.0
-   },
-   "both months gain, fall under 20%": {
-    "accounts": 106,
-    "gained %": 42,
-    "range": [
-     32,
+     44,
      51
     ],
-    "median %": -0.4,
-    "mean, cut at 100%": -1.5,
+    "median %": 0.0,
+    "mean, cut at 100%": 0.5,
     "mean range": [
-     -3.7,
-     0.6
+     -1.3,
+     2.1
     ],
-    "worst tenth %": -11.2
+    "worst tenth %": -17.8,
+    "still trading %": 91,
+    "of those gained %": 51
    },
-   "even gains (mean over swing above 1)": {
-    "accounts": 47,
-    "gained %": 32,
-    "range": [
-     19,
-     45
-    ],
-    "median %": -8.2,
-    "mean, cut at 100%": -13.0,
-    "mean range": [
-     -21.0,
-     -5.9
-    ],
-    "worst tenth %": -51.1
-   },
-   "even gains, 5% a month or more": {
-    "accounts": 42,
+   "both months: gain": {
+    "accounts": 708,
     "gained %": 29,
     "range": [
-     17,
+     26,
+     33
+    ],
+    "median %": -2.8,
+    "mean, cut at 100%": -8.1,
+    "mean range": [
+     -9.6,
+     -6.5
+    ],
+    "worst tenth %": -33.2,
+    "still trading %": 98,
+    "of those gained %": 30
+   },
+   "all four half months: gain": {
+    "accounts": 252,
+    "gained %": 34,
+    "range": [
+     28,
+     40
+    ],
+    "median %": -1.9,
+    "mean, cut at 100%": -6.8,
+    "mean range": [
+     -9.3,
+     -4.6
+    ],
+    "worst tenth %": -28.4,
+    "still trading %": 99,
+    "of those gained %": 34
+   },
+   "both months gain, fall under 10%": {
+    "accounts": 279,
+    "gained %": 38,
+    "range": [
+     33,
      43
     ],
-    "median %": -8.9,
-    "mean, cut at 100%": -14.8,
+    "median %": -0.4,
+    "mean, cut at 100%": -0.9,
     "mean range": [
-     -23.0,
-     -6.7
+     -2.0,
+     0.2
     ],
-    "worst tenth %": -58.1
+    "worst tenth %": -9.1,
+    "still trading %": 96,
+    "of those gained %": 39
    },
-   "gained while bitcoin rose AND while it fell": {
-    "accounts": 91,
-    "gained %": 46,
-    "range": [
-     36,
-     56
-    ],
-    "median %": 0.0,
-    "mean, cut at 100%": -2.6,
-    "mean range": [
-     -6.3,
-     0.9
-    ],
-    "worst tenth %": -19.7
-   },
-   "the same, and fall under 20%": {
-    "accounts": 67,
-    "gained %": 54,
-    "range": [
-     42,
-     66
-    ],
-    "median %": 0.1,
-    "mean, cut at 100%": 1.7,
-    "mean range": [
-     -1.0,
-     4.5
-    ],
-    "worst tenth %": -8.7
-   },
-   "the same, 5% or more each way, fall under 20%": {
-    "accounts": 25,
-    "gained %": 72,
-    "range": [
-     56,
-     88
-    ],
-    "median %": 5.5,
-    "mean, cut at 100%": 6.3,
-    "mean range": [
-     2.5,
-     10.5
-    ],
-    "worst tenth %": -6.9
-   },
-   "large (1 million) and both months gain": {
-    "accounts": 24,
-    "gained %": 21,
-    "range": [
-     4,
-     38
-    ],
-    "median %": -2.7,
-    "mean, cut at 100%": -8.4,
-    "mean range": [
-     -14.0,
-     -3.6
-    ],
-    "worst tenth %": -23.2
-   },
-   "large fall (50%) and gain": {
-    "accounts": 54,
+   "both months gain, fall under 20%": {
+    "accounts": 404,
     "gained %": 35,
     "range": [
-     22,
-     48
+     30,
+     40
     ],
-    "median %": -9.8,
-    "mean, cut at 100%": -12.0,
+    "median %": -0.9,
+    "mean, cut at 100%": -2.3,
     "mean range": [
-     -22.8,
-     -1.3
+     -3.7,
+     -1.0
     ],
-    "worst tenth %": -60.8
+    "worst tenth %": -13.5,
+    "still trading %": 97,
+    "of those gained %": 36
+   },
+   "even gains (mean over swing above 1)": {
+    "accounts": 201,
+    "gained %": 30,
+    "range": [
+     24,
+     37
+    ],
+    "median %": -6.8,
+    "mean, cut at 100%": -10.6,
+    "mean range": [
+     -14.0,
+     -7.3
+    ],
+    "worst tenth %": -39.5,
+    "still trading %": 99,
+    "of those gained %": 31
+   },
+   "even gains, 5% a month or more": {
+    "accounts": 195,
+    "gained %": 30,
+    "range": [
+     23,
+     36
+    ],
+    "median %": -7.2,
+    "mean, cut at 100%": -11.0,
+    "mean range": [
+     -14.6,
+     -7.3
+    ],
+    "worst tenth %": -40.6,
+    "still trading %": 99,
+    "of those gained %": 30
+   },
+   "gained while bitcoin rose AND while it fell": {
+    "accounts": 329,
+    "gained %": 43,
+    "range": [
+     37,
+     49
+    ],
+    "median %": -0.0,
+    "mean, cut at 100%": -4.1,
+    "mean range": [
+     -6.4,
+     -2.1
+    ],
+    "worst tenth %": -25.8,
+    "still trading %": 93,
+    "of those gained %": 46
+   },
+   "the same, and fall under 20%": {
+    "accounts": 243,
+    "gained %": 46,
+    "range": [
+     39,
+     52
+    ],
+    "median %": 0.0,
+    "mean, cut at 100%": -0.9,
+    "mean range": [
+     -2.7,
+     0.6
+    ],
+    "worst tenth %": -11.4,
+    "still trading %": 91,
+    "of those gained %": 50
+   },
+   "the same, 5% or more each way, fall under 20%": {
+    "accounts": 115,
+    "gained %": 55,
+    "range": [
+     45,
+     63
+    ],
+    "median %": 0.7,
+    "mean, cut at 100%": -0.6,
+    "mean range": [
+     -3.8,
+     2.4
+    ],
+    "worst tenth %": -19.2,
+    "still trading %": 93,
+    "of those gained %": 59
+   },
+   "large (1 million) and both months gain": {
+    "accounts": 106,
+    "gained %": 27,
+    "range": [
+     19,
+     36
+    ],
+    "median %": -2.7,
+    "mean, cut at 100%": -8.1,
+    "mean range": [
+     -11.8,
+     -4.9
+    ],
+    "worst tenth %": -32.2,
+    "still trading %": 99,
+    "of those gained %": 28
+   },
+   "large fall (50%) and gain": {
+    "accounts": 230,
+    "gained %": 28,
+    "range": [
+     23,
+     34
+    ],
+    "median %": -10.6,
+    "mean, cut at 100%": -13.5,
+    "mean range": [
+     -18.2,
+     -9.0
+    ],
+    "worst tenth %": -57.8,
+    "still trading %": 99,
+    "of those gained %": 28
    }
   },
   "120 days before": {
    "everybody": {
-    "accounts": 394,
-    "gained %": 53,
+    "accounts": 1602,
+    "gained %": 54,
     "range": [
-     48,
-     58
+     51,
+     56
     ],
-    "median %": 0.2,
-    "mean, cut at 100%": 3.8,
-    "mean range": [
-     1.3,
-     6.3
-    ],
-    "worst tenth %": -16.4
-   },
-   "last 30 days: gain": {
-    "accounts": 238,
-    "gained %": 65,
-    "range": [
-     59,
-     70
-    ],
-    "median %": 1.6,
-    "mean, cut at 100%": 7.3,
-    "mean range": [
-     4.4,
-     10.4
-    ],
-    "worst tenth %": -10.4
-   },
-   "last 30 days: more than 20%": {
-    "accounts": 94,
-    "gained %": 68,
-    "range": [
-     57,
-     78
-    ],
-    "median %": 8.6,
-    "mean, cut at 100%": 15.5,
-    "mean range": [
-     9.1,
-     22.1
-    ],
-    "worst tenth %": -12.0
-   },
-   "last 30 days: loss": {
-    "accounts": 146,
-    "gained %": 37,
-    "range": [
-     29,
-     45
-    ],
-    "median %": -0.6,
-    "mean, cut at 100%": -1.7,
-    "mean range": [
-     -6.5,
-     3.1
-    ],
-    "worst tenth %": -26.0
-   },
-   "both months: gain": {
-    "accounts": 108,
-    "gained %": 61,
-    "range": [
-     52,
-     70
-    ],
-    "median %": 1.5,
-    "mean, cut at 100%": 7.3,
-    "mean range": [
-     3.7,
-     11.2
-    ],
-    "worst tenth %": -7.5
-   },
-   "all four half months: gain": {
-    "accounts": 26,
-    "gained %": 62,
-    "range": [
-     42,
-     81
-    ],
-    "median %": 0.7,
-    "mean, cut at 100%": 1.3,
-    "mean range": [
-     -4.2,
-     5.9
-    ],
-    "worst tenth %": -9.5
-   },
-   "both months gain, fall under 10%": {
-    "accounts": 44,
-    "gained %": 57,
-    "range": [
-     43,
-     73
-    ],
-    "median %": 0.2,
-    "mean, cut at 100%": 1.3,
-    "mean range": [
-     -0.5,
-     3.4
-    ],
-    "worst tenth %": -3.7
-   },
-   "both months gain, fall under 20%": {
-    "accounts": 65,
-    "gained %": 65,
-    "range": [
-     52,
-     77
-    ],
-    "median %": 0.8,
-    "mean, cut at 100%": 4.6,
+    "median %": 0.3,
+    "mean, cut at 100%": 3.2,
     "mean range": [
      2.0,
-     7.9
+     4.5
     ],
-    "worst tenth %": -3.4
+    "worst tenth %": -16.7,
+    "still trading %": 92,
+    "of those gained %": 58
    },
-   "even gains (mean over swing above 1)": {
-    "accounts": 13,
-    "gained %": 54,
+   "last 30 days: gain": {
+    "accounts": 957,
+    "gained %": 69,
     "range": [
-     31,
-     77
+     65,
+     72
     ],
-    "median %": 1.5,
-    "mean, cut at 100%": -2.0,
+    "median %": 3.0,
+    "mean, cut at 100%": 8.5,
     "mean range": [
-     -12.1,
-     5.8
+     6.9,
+     9.9
     ],
-    "worst tenth %": -20.3
+    "worst tenth %": -7.4,
+    "still trading %": 94,
+    "of those gained %": 72
    },
-   "even gains, 5% a month or more": {
-    "accounts": 13,
-    "gained %": 54,
+   "last 30 days: more than 20%": {
+    "accounts": 374,
+    "gained %": 74,
     "range": [
-     31,
-     85
+     70,
+     78
     ],
-    "median %": 1.5,
-    "mean, cut at 100%": -2.0,
+    "median %": 10.9,
+    "mean, cut at 100%": 14.5,
     "mean range": [
-     -10.1,
-     5.6
+     11.6,
+     17.5
     ],
-    "worst tenth %": -20.3
+    "worst tenth %": -14.0,
+    "still trading %": 98,
+    "of those gained %": 75
    },
-   "gained while bitcoin rose AND while it fell": {
-    "accounts": 72,
-    "gained %": 64,
+   "last 30 days: loss": {
+    "accounts": 599,
+    "gained %": 34,
     "range": [
-     54,
+     30,
+     37
+    ],
+    "median %": -1.0,
+    "mean, cut at 100%": -4.9,
+    "mean range": [
+     -7.1,
+     -2.7
+    ],
+    "worst tenth %": -33.3,
+    "still trading %": 93,
+    "of those gained %": 36
+   },
+   "both months: gain": {
+    "accounts": 398,
+    "gained %": 70,
+    "range": [
+     65,
      74
     ],
-    "median %": 0.7,
-    "mean, cut at 100%": 7.8,
+    "median %": 3.0,
+    "mean, cut at 100%": 8.2,
     "mean range": [
-     3.4,
-     12.6
-    ],
-    "worst tenth %": -6.2
-   },
-   "the same, and fall under 20%": {
-    "accounts": 53,
-    "gained %": 62,
-    "range": [
-     49,
-     75
-    ],
-    "median %": 0.3,
-    "mean, cut at 100%": 4.8,
-    "mean range": [
-     0.5,
+     6.2,
      10.3
     ],
-    "worst tenth %": -6.4
+    "worst tenth %": -5.3,
+    "still trading %": 94,
+    "of those gained %": 73
    },
-   "the same, 5% or more each way, fall under 20%": {
-    "accounts": 24,
-    "gained %": 50,
+   "all four half months: gain": {
+    "accounts": 114,
+    "gained %": 70,
     "range": [
-     29,
-     71
+     61,
+     78
     ],
-    "median %": 0.0,
-    "mean, cut at 100%": 9.2,
+    "median %": 2.8,
+    "mean, cut at 100%": 6.1,
     "mean range": [
-     0.5,
-     19.3
+     3.0,
+     9.7
     ],
-    "worst tenth %": -11.7
+    "worst tenth %": -9.4,
+    "still trading %": 96,
+    "of those gained %": 73
    },
-   "large (1 million) and both months gain": {
-    "accounts": 20,
-    "gained %": 50,
+   "both months gain, fall under 10%": {
+    "accounts": 180,
+    "gained %": 68,
     "range": [
-     25,
+     62,
+     75
+    ],
+    "median %": 1.1,
+    "mean, cut at 100%": 4.8,
+    "mean range": [
+     3.4,
+     6.4
+    ],
+    "worst tenth %": -2.0,
+    "still trading %": 90,
+    "of those gained %": 74
+   },
+   "both months gain, fall under 20%": {
+    "accounts": 240,
+    "gained %": 70,
+    "range": [
+     65,
+     76
+    ],
+    "median %": 1.5,
+    "mean, cut at 100%": 5.3,
+    "mean range": [
+     3.9,
+     7.0
+    ],
+    "worst tenth %": -2.8,
+    "still trading %": 92,
+    "of those gained %": 75
+   },
+   "even gains (mean over swing above 1)": {
+    "accounts": 70,
+    "gained %": 71,
+    "range": [
+     61,
+     81
+    ],
+    "median %": 6.2,
+    "mean, cut at 100%": 4.9,
+    "mean range": [
+     -1.2,
+     10.8
+    ],
+    "worst tenth %": -19.2,
+    "still trading %": 97,
+    "of those gained %": 74
+   },
+   "even gains, 5% a month or more": {
+    "accounts": 70,
+    "gained %": 71,
+    "range": [
+     60,
+     83
+    ],
+    "median %": 6.2,
+    "mean, cut at 100%": 4.9,
+    "mean range": [
+     -1.6,
+     11.1
+    ],
+    "worst tenth %": -19.2,
+    "still trading %": 97,
+    "of those gained %": 74
+   },
+   "gained while bitcoin rose AND while it fell": {
+    "accounts": 307,
+    "gained %": 64,
+    "range": [
+     60,
      70
     ],
-    "median %": 0.3,
-    "mean, cut at 100%": 6.9,
+    "median %": 1.7,
+    "mean, cut at 100%": 6.2,
     "mean range": [
-     -6.3,
-     20.5
+     3.9,
+     8.4
     ],
-    "worst tenth %": -23.6
+    "worst tenth %": -7.9,
+    "still trading %": 93,
+    "of those gained %": 69
+   },
+   "the same, and fall under 20%": {
+    "accounts": 225,
+    "gained %": 62,
+    "range": [
+     56,
+     68
+    ],
+    "median %": 0.9,
+    "mean, cut at 100%": 4.3,
+    "mean range": [
+     2.7,
+     6.0
+    ],
+    "worst tenth %": -6.0,
+    "still trading %": 91,
+    "of those gained %": 67
+   },
+   "the same, 5% or more each way, fall under 20%": {
+    "accounts": 110,
+    "gained %": 67,
+    "range": [
+     59,
+     75
+    ],
+    "median %": 3.4,
+    "mean, cut at 100%": 7.1,
+    "mean range": [
+     4.1,
+     10.3
+    ],
+    "worst tenth %": -6.5,
+    "still trading %": 94,
+    "of those gained %": 71
+   },
+   "large (1 million) and both months gain": {
+    "accounts": 56,
+    "gained %": 62,
+    "range": [
+     50,
+     75
+    ],
+    "median %": 1.2,
+    "mean, cut at 100%": 7.7,
+    "mean range": [
+     2.4,
+     14.1
+    ],
+    "worst tenth %": -6.9,
+    "still trading %": 96,
+    "of those gained %": 65
    },
    "large fall (50%) and gain": {
-    "accounts": 53,
-    "gained %": 60,
+    "accounts": 241,
+    "gained %": 70,
     "range": [
-     47,
-     74
+     64,
+     75
     ],
-    "median %": 7.2,
-    "mean, cut at 100%": 15.8,
+    "median %": 9.4,
+    "mean, cut at 100%": 14.7,
     "mean range": [
-     6.4,
-     25.8
+     10.6,
+     19.1
     ],
-    "worst tenth %": -21.5
+    "worst tenth %": -20.1,
+    "still trading %": 97,
+    "of those gained %": 72
    }
   }
  },
  "three older days together": {
   "everybody": {
-   "accounts": 1251,
-   "gained %": 46,
-   "range": [
-    43,
-    49
-   ],
-   "median %": 0.0,
-   "mean, cut at 100%": -1.9,
-   "mean range": [
-    -3.5,
-    -0.3
-   ],
-   "worst tenth %": -32.9
-  },
-  "last 30 days: gain": {
-   "accounts": 680,
-   "gained %": 54,
-   "range": [
-    50,
-    58
-   ],
-   "median %": 0.2,
-   "mean, cut at 100%": 1.2,
-   "mean range": [
-    -0.8,
-    3.3
-   ],
-   "worst tenth %": -24.9
-  },
-  "last 30 days: more than 20%": {
-   "accounts": 201,
-   "gained %": 60,
-   "range": [
-    53,
-    67
-   ],
-   "median %": 7.2,
-   "mean, cut at 100%": 7.2,
-   "mean range": [
-    1.8,
-    12.5
-   ],
-   "worst tenth %": -39.3
-  },
-  "last 30 days: loss": {
-   "accounts": 526,
-   "gained %": 38,
-   "range": [
-    33,
-    41
-   ],
-   "median %": -0.6,
-   "mean, cut at 100%": -6.1,
-   "mean range": [
-    -8.8,
-    -3.2
-   ],
-   "worst tenth %": -46.5
-  },
-  "both months: gain": {
-   "accounts": 382,
-   "gained %": 45,
-   "range": [
-    40,
-    50
-   ],
-   "median %": -0.1,
-   "mean, cut at 100%": -3.8,
-   "mean range": [
-    -6.7,
-    -1.4
-   ],
-   "worst tenth %": -32.0
-  },
-  "all four half months: gain": {
-   "accounts": 122,
-   "gained %": 51,
+   "accounts": 5183,
+   "gained %": 43,
    "range": [
     42,
-    60
+    45
    ],
-   "median %": 0.0,
-   "mean, cut at 100%": -4.5,
+   "median %": -0.0,
+   "mean, cut at 100%": -3.0,
    "mean range": [
-    -8.6,
-    -0.7
+    -3.8,
+    -2.2
    ],
-   "worst tenth %": -25.7
+   "worst tenth %": -35.4,
+   "still trading %": 93,
+   "of those gained %": 46
   },
-  "both months gain, fall under 10%": {
-   "accounts": 170,
-   "gained %": 51,
+  "last 30 days: gain": {
+   "accounts": 2671,
+   "gained %": 53,
+   "range": [
+    51,
+    55
+   ],
+   "median %": 0.2,
+   "mean, cut at 100%": 1.5,
+   "mean range": [
+    0.3,
+    2.6
+   ],
+   "worst tenth %": -25.7,
+   "still trading %": 96,
+   "of those gained %": 54
+  },
+  "last 30 days: more than 20%": {
+   "accounts": 783,
+   "gained %": 58,
+   "range": [
+    55,
+    62
+   ],
+   "median %": 5.9,
+   "mean, cut at 100%": 5.5,
+   "mean range": [
+    2.9,
+    8.0
+   ],
+   "worst tenth %": -40.9,
+   "still trading %": 98,
+   "of those gained %": 59
+  },
+  "last 30 days: loss": {
+   "accounts": 2335,
+   "gained %": 34,
+   "range": [
+    33,
+    36
+   ],
+   "median %": -1.0,
+   "mean, cut at 100%": -8.2,
+   "mean range": [
+    -9.5,
+    -6.9
+   ],
+   "worst tenth %": -51.3,
+   "still trading %": 94,
+   "of those gained %": 36
+  },
+  "both months: gain": {
+   "accounts": 1461,
+   "gained %": 44,
+   "range": [
+    42,
+    47
+   ],
+   "median %": -0.2,
+   "mean, cut at 100%": -3.6,
+   "mean range": [
+    -5.0,
+    -2.2
+   ],
+   "worst tenth %": -32.5,
+   "still trading %": 97,
+   "of those gained %": 46
+  },
+  "all four half months: gain": {
+   "accounts": 501,
+   "gained %": 47,
    "range": [
     43,
-    58
+    52
+   ],
+   "median %": -0.1,
+   "mean, cut at 100%": -3.6,
+   "mean range": [
+    -5.8,
+    -1.3
+   ],
+   "worst tenth %": -32.5,
+   "still trading %": 98,
+   "of those gained %": 48
+  },
+  "both months gain, fall under 10%": {
+   "accounts": 645,
+   "gained %": 50,
+   "range": [
+    46,
+    54
+   ],
+   "median %": 0.0,
+   "mean, cut at 100%": -0.2,
+   "mean range": [
+    -1.3,
+    0.9
+   ],
+   "worst tenth %": -10.0,
+   "still trading %": 94,
+   "of those gained %": 53
+  },
+  "both months gain, fall under 20%": {
+   "accounts": 898,
+   "gained %": 48,
+   "range": [
+    44,
+    51
+   ],
+   "median %": 0.0,
+   "mean, cut at 100%": -1.8,
+   "mean range": [
+    -3.0,
+    -0.6
+   ],
+   "worst tenth %": -17.4,
+   "still trading %": 95,
+   "of those gained %": 50
+  },
+  "even gains (mean over swing above 1)": {
+   "accounts": 366,
+   "gained %": 44,
+   "range": [
+    39,
+    49
+   ],
+   "median %": -2.4,
+   "mean, cut at 100%": -6.3,
+   "mean range": [
+    -9.3,
+    -3.2
+   ],
+   "worst tenth %": -41.9,
+   "still trading %": 98,
+   "of those gained %": 45
+  },
+  "even gains, 5% a month or more": {
+   "accounts": 357,
+   "gained %": 44,
+   "range": [
+    39,
+    48
+   ],
+   "median %": -2.7,
+   "mean, cut at 100%": -6.5,
+   "mean range": [
+    -9.5,
+    -3.2
+   ],
+   "worst tenth %": -42.8,
+   "still trading %": 98,
+   "of those gained %": 44
+  },
+  "gained while bitcoin rose AND while it fell": {
+   "accounts": 980,
+   "gained %": 50,
+   "range": [
+    47,
+    53
+   ],
+   "median %": 0.0,
+   "mean, cut at 100%": -1.6,
+   "mean range": [
+    -3.1,
+    -0.1
+   ],
+   "worst tenth %": -26.0,
+   "still trading %": 94,
+   "of those gained %": 53
+  },
+  "the same, and fall under 20%": {
+   "accounts": 737,
+   "gained %": 51,
+   "range": [
+    47,
+    54
    ],
    "median %": 0.0,
    "mean, cut at 100%": -0.8,
    "mean range": [
-    -2.7,
-    0.9
+    -2.1,
+    0.6
    ],
-   "worst tenth %": -9.4
-  },
-  "both months gain, fall under 20%": {
-   "accounts": 246,
-   "gained %": 50,
-   "range": [
-    44,
-    57
-   ],
-   "median %": 0.0,
-   "mean, cut at 100%": -1.7,
-   "mean range": [
-    -3.9,
-    0.5
-   ],
-   "worst tenth %": -12.8
-  },
-  "even gains (mean over swing above 1)": {
-   "accounts": 87,
-   "gained %": 41,
-   "range": [
-    31,
-    52
-   ],
-   "median %": -4.1,
-   "mean, cut at 100%": -11.9,
-   "mean range": [
-    -17.9,
-    -5.7
-   ],
-   "worst tenth %": -61.0
-  },
-  "even gains, 5% a month or more": {
-   "accounts": 81,
-   "gained %": 40,
-   "range": [
-    28,
-    49
-   ],
-   "median %": -4.9,
-   "mean, cut at 100%": -12.9,
-   "mean range": [
-    -19.6,
-    -7.1
-   ],
-   "worst tenth %": -61.4
-  },
-  "gained while bitcoin rose AND while it fell": {
-   "accounts": 259,
-   "gained %": 54,
-   "range": [
-    48,
-    60
-   ],
-   "median %": 0.1,
-   "mean, cut at 100%": 0.3,
-   "mean range": [
-    -2.7,
-    3.3
-   ],
-   "worst tenth %": -17.8
-  },
-  "the same, and fall under 20%": {
-   "accounts": 196,
-   "gained %": 56,
-   "range": [
-    49,
-    63
-   ],
-   "median %": 0.2,
-   "mean, cut at 100%": 0.6,
-   "mean range": [
-    -2.8,
-    3.8
-   ],
-   "worst tenth %": -12.4
+   "worst tenth %": -16.0,
+   "still trading %": 92,
+   "of those gained %": 54
   },
   "the same, 5% or more each way, fall under 20%": {
-   "accounts": 83,
-   "gained %": 65,
+   "accounts": 344,
+   "gained %": 58,
    "range": [
-    55,
-    75
+    53,
+    63
    ],
-   "median %": 4.5,
-   "mean, cut at 100%": 3.5,
+   "median %": 1.2,
+   "mean, cut at 100%": 0.0,
    "mean range": [
-    -3.1,
-    9.4
+    -2.6,
+    2.7
    ],
-   "worst tenth %": -13.2
+   "worst tenth %": -20.0,
+   "still trading %": 95,
+   "of those gained %": 61
   },
   "large (1 million) and both months gain": {
-   "accounts": 52,
-   "gained %": 38,
+   "accounts": 204,
+   "gained %": 43,
    "range": [
-    25,
-    52
+    36,
+    50
    ],
-   "median %": -0.6,
-   "mean, cut at 100%": -1.5,
+   "median %": -0.4,
+   "mean, cut at 100%": -3.4,
    "mean range": [
-    -8.4,
-    5.8
+    -6.9,
+    -0.4
    ],
-   "worst tenth %": -24.2
+   "worst tenth %": -28.3,
+   "still trading %": 98,
+   "of those gained %": 44
   },
   "large fall (50%) and gain": {
-   "accounts": 150,
-   "gained %": 56,
+   "accounts": 636,
+   "gained %": 55,
    "range": [
-    48,
-    64
+    51,
+    59
    ],
-   "median %": 4.3,
-   "mean, cut at 100%": 8.1,
+   "median %": 3.0,
+   "mean, cut at 100%": 6.5,
    "mean range": [
-    1.0,
-    15.5
+    3.4,
+    9.7
    ],
-   "worst tenth %": -47.3
+   "worst tenth %": -44.5,
+   "still trading %": 98,
+   "of those gained %": 56
   }
  },
  "rank correlation, before with after": {
   "30 days before": {
-   "last 30 days": 0.156,
-   "evenness": 0.141
+   "last 30 days": 0.059,
+   "evenness": 0.052
   },
   "60 days before": {
-   "last 30 days": 0.368,
-   "evenness": 0.033
+   "last 30 days": 0.38,
+   "evenness": 0.025
   },
   "90 days before": {
-   "last 30 days": -0.255,
-   "evenness": -0.313
+   "last 30 days": -0.274,
+   "evenness": -0.299
   },
   "120 days before": {
-   "last 30 days": 0.324,
-   "evenness": 0.224
+   "last 30 days": 0.407,
+   "evenness": 0.291
   }
  },
- "chosen on the older days": "last 30 days: more than 20%",
+ "worst older month, points above everybody": {
+  "last 30 days: gain": -6,
+  "last 30 days: more than 20%": -11,
+  "last 30 days: loss": -22,
+  "both months: gain": -11,
+  "all four half months: gain": -7,
+  "both months gain, fall under 10%": -2,
+  "both months gain, fall under 20%": -5,
+  "even gains (mean over swing above 1)": -10,
+  "even gains, 5% a month or more": -11,
+  "gained while bitcoin rose AND while it fell": 5,
+  "the same, and fall under 20%": 8,
+  "the same, 5% or more each way, fall under 20%": 13,
+  "large (1 million) and both months gain": -13,
+  "large fall (50%) and gain": -13
+ },
+ "chosen on the older days": "the same, 5% or more each way, fall under 20%",
  "its test on the newest day": {
-  "last 30 days: more than 20%": {
-   "accounts": 76,
-   "gained %": 55,
+  "the same, 5% or more each way, fall under 20%": {
+   "accounts": 92,
+   "gained %": 63,
    "range": [
-    43,
-    66
+    52,
+    73
    ],
-   "median %": 1.7,
-   "mean, cut at 100%": -0.9,
+   "median %": 2.4,
+   "mean, cut at 100%": 0.2,
    "mean range": [
-    -8.9,
-    7.4
+    -5.0,
+    4.5
    ],
-   "worst tenth %": -46.7
+   "worst tenth %": -21.8,
+   "still trading %": 98,
+   "of those gained %": 64
   },
   "everybody": {
-   "accounts": 467,
-   "gained %": 46,
+   "accounts": 1992,
+   "gained %": 49,
    "range": [
-    42,
+    47,
     51
    ],
    "median %": 0.0,
-   "mean, cut at 100%": -1.3,
+   "mean, cut at 100%": 0.0,
    "mean range": [
-    -3.8,
-    1.4
+    -1.1,
+    1.2
    ],
-   "worst tenth %": -27.4
+   "worst tenth %": -25.6,
+   "still trading %": 92,
+   "of those gained %": 52
   }
  }
 }

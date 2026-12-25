@@ -53,7 +53,7 @@ def say(l, rng):
     n = np.array([d['next'] for d in l]); o = {'accounts': len(n)}
     if len(n) < 10: return o
     b = [rng.choice(n, len(n)) for _ in range(800)]; clip = np.clip(n, -1, 1)
-    return {**o, 'gained %': round(100 * float((n > 0).mean())), 'range': [round(100 * float(v)) for v in np.percentile([(x > 0).mean() for x in b], [2.5, 97.5])], 'median %': round(100 * float(np.median(n)), 1), 'mean, cut at 100%': round(100 * float(clip.mean()), 1), 'mean range': [round(100 * float(v), 1) for v in np.percentile([np.clip(x, -1, 1).mean() for x in b], [2.5, 97.5])], 'worst tenth %': round(100 * float(np.percentile(n, 10)), 1)}
+    return {**o, 'gained %': round(100 * float((n > 0).mean())), 'range': [round(100 * float(v)) for v in np.percentile([(x > 0).mean() for x in b], [2.5, 97.5])], 'median %': round(100 * float(np.median(n)), 1), 'mean, cut at 100%': round(100 * float(clip.mean()), 1), 'mean range': [round(100 * float(v), 1) for v in np.percentile([np.clip(x, -1, 1).mean() for x in b], [2.5, 97.5])], 'worst tenth %': round(100 * float(np.percentile(n, 10)), 1), 'still trading %': round(100 * float((np.abs(n) > 1e-4).mean())), 'of those gained %': round(100 * float((n[np.abs(n) > 1e-4] > 0).mean()))}
 
 def main(sample):
     rows = [json.loads(l) for l in open(os.path.join(sample, 'curves.jsonl'))]; now = max(r['at'] for r in rows); rng = np.random.default_rng(3); btc = market(); F = {}; change = lambda a, b: round(100 * (btc(b) / btc(a) - 1), 1)
@@ -62,7 +62,9 @@ def main(sample):
     old = [d for f in FOLDS[1:] for d in F[f]]; out['three older days together'] = {n: say([d for d in old if g(d)], rng) for n, g in RULES.items()}
     def rank(a, b): a, b = np.argsort(np.argsort(a)), np.argsort(np.argsort(b)); return round(float(np.corrcoef(a, b)[0, 1]), 3)
     out['rank correlation, before with after'] = {f'{f} days before': {'last 30 days': rank([d['m1'] for d in F[f]], [d['next'] for d in F[f]]), 'evenness': rank([d['even'] for d in F[f]], [d['next'] for d in F[f]])} for f in FOLDS if len(F[f]) > 20}
-    fit = {n: v for n, v in out['three older days together'].items() if v['accounts'] >= 40 and n != 'everybody'}; best = max(fit, key=lambda n: fit[n]['median %']); out['chosen on the older days'] = best; out['its test on the newest day'] = {best: out['picked on']['30 days before'][best], 'everybody': out['picked on']['30 days before']['everybody']}
+    # Chosen: the rule whose WORST older month was still the most above everybody (share of the still trading ones that gained). Not the best
+    # on average: that is 'more than 20% last month', which won twice with the market's trend and lost badly when it turned.
+    K = 'of those gained %'; edge = lambda n: min(out['picked on'][f'{f} days before'][n].get(K, 0) - out['picked on'][f'{f} days before']['everybody'][K] for f in FOLDS[1:]); fit = {n: edge(n) for n, v in out['three older days together'].items() if v['accounts'] >= 100 and n != 'everybody'}; out['worst older month, points above everybody'] = fit; best = max(fit, key=fit.get); out['chosen on the older days'] = best; out['its test on the newest day'] = {best: out['picked on']['30 days before'][best], 'everybody': out['picked on']['30 days before']['everybody']}
     json.dump(out, open(os.path.join(HERE, 'result.json'), 'w'), indent=1); json.dump({'at': now - 30 * DAY, 'rule': best, 'u': [d['u'] for d in sorted(F[30], key=lambda d: -d['even']) if RULES[best](d)], 'others': [d['u'] for d in F[30] if not RULES[best](d)]}, open(os.path.join(sample, 'picked.json'), 'w')); return out
 
 if __name__ == '__main__':
@@ -70,4 +72,4 @@ if __name__ == '__main__':
     for k in ('picked on',): 
         for f, r in o[k].items():
             print('\n', f); [print(f'  {n:42s}', v) for n, v in r.items()]
-    print('\n older together'); [print(f'  {n:42s}', v) for n, v in o['three older days together'].items()]; print(o['rank correlation, before with after']); print(o['chosen on the older days'], json.dumps(o['its test on the newest day'], indent=1))
+    print('\n older together'); [print(f'  {n:42s}', v) for n, v in o['three older days together'].items()]; print(o['rank correlation, before with after']); print(o['worst older month, points above everybody']); print(o['chosen on the older days'], json.dumps(o['its test on the newest day'], indent=1))
