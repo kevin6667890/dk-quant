@@ -2175,19 +2175,31 @@ const SES={pre:['盘前','#f0a94a'],day:['盘中','#ffd24a'],post:['盘后','#b7
 const HK_CODES=/^(ZHIPU|MINIMAX|TENCENT|XIAOMI|POPMART|KUAISHOU|MEITUAN|HK\d+)$/;
 // Contracts that are neither US nor Hong Kong stocks: metals, energy, currencies, unlisted companies, Korea, Taiwan, mainland China.
 const NOT_US=new Set('XAU XAG XPT XPD COPPER CL BZ NATGAS USDBRL USDEX OPENAI MOONSHOT CXMT UNITREE SKHYNIX SAMSUNG HYUNDAI SAMSUNGEM HANMI LGELECTRONICS NAVER KODEX200 CSOPSKHYNIX2L CSOPSAMSUNG2L MEDIATEK FOXCONN ASE TSMC ZHONGJI GIGADEV BYD'.split(' '));
-const tradfi=new Set('NVDA MU SNDK TSLA AAPL AMZN GOOGL MSFT META QQQ SPY INTC AMD TSM COIN HOOD MSTR PLTR CRCL ANT SPCX ZHIPU'.split(' ').map(s=>s+'USDT'));
-const sesMarket=sym=>{const b=sym.replace(/USDT$/,'');return !tradfi.has(sym)?null:HK_CODES.test(b)?'hk':NOT_US.has(b)?null:'us';};
+const tradfi=new Set('XAU XAG NVDA MU SNDK TSLA AAPL AMZN GOOGL MSFT META QQQ SPY INTC AMD TSM COIN HOOD MSTR PLTR CRCL ANT SPCX ZHIPU'.split(' ').map(s=>s+'USDT'));
+const sesMarket=sym=>{const b=sym.replace(/USDT$/,'');return !tradfi.has(sym)?null:HK_CODES.test(b)?'hk':b==='XAU'||b==='XAG'?'gold':NOT_US.has(b)?null:'us';};
 const US_SHUT=new Set('2026-12-25 2027-01-01 2027-01-18 2027-02-15 2027-03-26 2027-05-31 2027-06-18 2027-07-05 2027-09-06 2027-11-25 2027-12-24 2028-01-17 2028-02-21 2028-04-14 2028-05-29 2028-06-19 2028-07-04 2028-09-04 2028-11-23 2028-12-25'.split(' ')),US_HALF=new Set('2026-11-27 2026-12-24 2027-11-26 2028-07-03 2028-11-24'.split(' '));
 const HK_SHUT=new Set('2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-26 2027-03-29 2027-04-05 2027-05-13 2027-06-09 2027-07-01 2027-09-16 2027-10-01 2027-10-08 2027-12-27'.split(' ')),HK_HALF=new Set('2026-12-24 2026-12-31 2027-02-05 2027-12-24 2027-12-31'.split(' '));
+// V114: gold and silver. "Open" is when London (8:00 to 17:00 there) and New York's futures (from 8:20) trade together; the electronic
+// hours before and after it are marked like a stock's; closed: weekends, 17:00 to 18:00 New York time, and the days below. A day on
+// which London or New York is away, or London leaves at noon (24 and 31 December), has no open part.
+const GOLD_SHUT=new Set('2026-12-25 2027-01-01 2027-03-26 2027-12-24 2028-04-14 2028-12-25'.split(' ')),UK_SHUT=new Set('2026-12-24 2026-12-25 2026-12-28 2026-12-31 2027-01-01 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-08-30 2027-12-24 2027-12-27 2027-12-28 2027-12-31 2028-01-03 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-08-28 2028-12-25 2028-12-26'.split(' '));
+const londonHour=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',hourCycle:'h23'});
+function goldSession(t,day,m){
+ const w=new Date(day+'T00:00:00Z').getUTCDay(),next=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ if(m>=1080)return w===5||w===6||GOLD_SHUT.has(next)?'shut':'pre'; // the evening belongs to the next day
+ if(w===0||w===6||GOLD_SHUT.has(day)||m>=(US_SHUT.has(day)?870:US_HALF.has(day)?825:1020))return 'shut';
+ return m<500?'pre':US_SHUT.has(day)||UK_SHUT.has(day)||+londonHour.format(t)>=17?'post':'day';
+}
 const nyParts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),sesSeen=new Map();
 function session(market,t){
  t=Math.floor(t/300000)*300000;const key=market+t;let s=sesSeen.get(key);if(s)return s;
  const off=(d,l)=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return w===0||w===6||l.has(d);};
  if(market==='hk'){const d=new Date(t+8*3600000).toISOString(),day=d.slice(0,10),m=+d.slice(11,13)*60+ +d.slice(14,16);s=off(day,HK_SHUT)||m<540||m>=960?'shut':m<570?'pre':m<720?'day':HK_HALF.has(day)?'shut':m<780?'lunch':'day';}
  else{const p=Object.fromEntries(nyParts.formatToParts(t).map(x=>[x.type,x.value])),day=p.year+'-'+p.month+'-'+p.day,m=+p.hour*60+ +p.minute,half=US_HALF.has(day);
-  if(m>=1260){const next=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);s=off(next,US_SHUT)||next<'2026-12-07'?'shut':'night';}
+  if(market==='gold')s=goldSession(t,day,m);
+  else if(m>=1260){const next=new Date(Date.parse(day+'T00:00:00Z')+86400000).toISOString().slice(0,10);s=off(next,US_SHUT)||next<'2026-12-07'?'shut':'night';}
   else s=off(day,US_SHUT)?'shut':m<240?(day<'2026-12-07'?'shut':'night'):m<570?'pre':m<(half?780:960)?'day':m<(half?1020:1200)?'post':'shut';}
- if(sesSeen.size>6000)sesSeen.clear();sesSeen.set(key,s);return s;
+ if(sesSeen.size>12000)sesSeen.clear();sesSeen.set(key,s);return s;
 }
 function sesHTML(s,word=true){return `<svg viewBox="0 0 24 24" aria-hidden="true">${SES_ICON[s]}</svg>${word&&s!=='day'?`<u>${SES[s][0]}</u>`:''}`;}
 function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove();return;}if(!e){e=document.createElement('span');host.append(e);}if(e.dataset.s===s)return;e.dataset.s=s;e.className='ses';e.style.color=SES[s][1];e.title=SES[s][0];e.setAttribute('aria-label',SES[s][0]);e.innerHTML=sesHTML(s,word);}
@@ -2198,9 +2210,9 @@ function sesPaint(){
  for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(el)sesMark(el,x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),false);}
 }
 // Behind a stock's candles: black while the exchange is open, slightly grey before and after, slightly blue overnight. Other
-// charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours.
+// charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours, gold's on 8:20.
 function sesUnder(c,g,k){
- const step=chartIntervals[c.interval],{pw,top,bottom,X,start,arr}=k;if(step>3600000||arr.length<2)return;const market=sesMarket(c.sym),w=X(start+1)-X(start),left=X(start)-w/2,t0=arr[0].t,at=t=>left+(t-t0)/step*w,HALF=1800000,end=arr.at(-1).t+step;
+ const step=chartIntervals[c.interval],{pw,top,bottom,X,start,arr}=k;if(step>3600000||arr.length<2)return;const market=sesMarket(c.sym),w=X(start+1)-X(start),left=X(start)-w/2,t0=arr[0].t,at=t=>left+(t-t0)/step*w,HALF=market==='gold'?600000:1800000,end=arr.at(-1).t+step;
  const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 '+(k.phone?11:13)+'px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw||k.phone&&x0<96)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();let from=Math.floor(t0/HALF)*HALF,s=session(market||'us',from);
  for(let t=from+HALF;t<=end+HALF;t+=HALF){const n=t>=end?null:session(market||'us',t);if(n===s)continue;
