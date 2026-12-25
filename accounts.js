@@ -4,7 +4,7 @@
    All of it is public there; addresses are shown shortened and nobody is named. */
 (root=>{
 'use strict';
-const DAY=864e5,MIN=6e4,perp=c=>c[0]!=='@'&&!c.includes('/');
+const DAY=864e5,MIN=6e4,perp=c=>!/^[@#]|\//.test(c);
 // One round: from the moment a position leaves zero until it is back at zero, however often it is added to or reduced. A trade that
 // turns a position round ends one and begins the next. closedPnl is the price difference alone (checked: 209 of 209), so fees come off
 // here; funding is what was paid or received while it was open. part: it was open already where the list of trades begins; its entry is not
@@ -99,13 +99,13 @@ function busts(){const q=got.busts;if(!q)return '<p class="ac-n">读取中…</p
  return q.x.slice(0,view.more?40:20).map(([t,,c,s,v,u,n,lost=null])=>`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small style="white-space:normal">${when(t)} · ${nm(c)} ${s==='SELL'?'多单':'空单'}${n>1?' · 分 '+n+' 次':''}</small></span><span><small style="margin:0 0 2px">仓位 ${usd(v)}</small><span class="m">剩 <span data-left="${u}">${left(u)}</span></span></span><span class="n">${lost===null?'<span style="color:#8a8a8a;font-size:14px;font-weight:400">亏损还在算</span>':pn(-lost)}<i>›</i></span></button>`).join('')+(q.x.length>20&&!view.more?'<button type="button" class="ac-more" data-more>再看 20 个</button>':'');}
 function list(){
  const q=got[want.w+want.lose];note.textContent=want.part==='fav'?'你收藏的，最多 30 个':q?.at?'Hyperliquid 永续合约 · '+when(q.at)+' 起核对，已核 '+q.done+' / '+q.all:'Hyperliquid 永续合约';
- fill(`<div class="ac-phone ac-sg">${[['win','赚钱的'],['lose','亏钱的'],['bust','刚爆的'],['fav','已收藏']].map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}"><div class="ac-t"><h3>刚爆的<em>近 24 小时，按亏的钱排</em></h3></div>${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t"><span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的'],['fav','已收藏']],want.part==='fav'?'fav':want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}</div>${want.part==='fav'?favs():winners()}</div></div>`);
+ fill(`<div class="ac-phone ac-sg">${[['win','赚钱的'],['lose','亏钱的'],['bust','刚爆的'],['fav','已收藏']].map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}"><div class="ac-t"><h3>刚爆的<em>近 24 小时，按亏的钱排</em></h3></div>${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t"><span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的'],['fav','已收藏']],want.part==='fav'?'fav':want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}</div>${want.part==='fav'?news()+favs():winners()}</div></div>`);
 }
 let listed=0;
 // The iPad shows this page all day: read again every five minutes while it can be seen.
 setInterval(()=>{if(box?.offsetParent&&!document.hidden&&view.v==='list'&&Date.now()-listed>LEFT)load();},3e4);
 async function load(){
- listed=Date.now();
+ listed=Date.now();if(want.part==='fav')tell({a:'get'});
  const g=++turn,key=want.w+want.lose,show=()=>{if(g===turn&&view.v==='list'&&box)list();};list();if(want.part==='fav')readKept(g);
  await Promise.all([server({a:'list',w:want.w,lose:want.lose}).catch(e=>({error:e.message})).then(q=>{if(!q.error||!got[key]?.x)got[key]=q;show();}),got.busts&&Date.now()-got.busts.got<6e4?0:server({a:'busts'}).catch(e=>({error:e.message})).then(q=>{q.got=Date.now();if(!q.error||!got.busts?.x)got.busts=q;show();})]);
  await money(g);
@@ -128,7 +128,7 @@ async function facts(d){
 }
 async function head(d,on){const put=await facts(d);if(!on())return false;put();one();return true;}
 async function account(u,back){
- const g=++turn,d=view={v:'one',u,back:back||{v:'list'},span:'month',sort:'new',open:new Set(),n:25},on=()=>g===turn&&view===d&&box;one();box.closest('#liq-board')?.scrollTo?.(0,0);
+ const g=++turn,d=view={v:'one',u,back:back||{v:'list'},span:'month',sort:'new',open:new Set(),n:25},on=()=>g===turn&&view===d&&box;tell({a:'get'});one();box.closest('#liq-board')?.scrollTo?.(0,0);
  try{
   if(!await head(d,on))return;
   const take=t=>{if(!on())return;d.from=t.from;d.fills=t.l;d.r=rounds(t.l);one();};d.more=true;const t=await trades(u,g,take);if(!t||!on())return;d.more=false;take(t);
@@ -174,10 +174,10 @@ function row(r,i,d){
  return `<button type="button" class="ac-o" data-r="${esc(id)}" aria-expanded="${d.open.has(id)}"><span>${when(r.t1||r.t0)}</span><b>${nm(r.coin)} <span style="color:${r.long?UP:DN};font-size:inherit">${r.long?'多':'空'}</span></b><span>最大 ${usd(r.top)} · ${span(r.t1-r.t0)}</span><span class="r">${pn(r.net)}</span>${tags?`<span style="grid-column:2/-1;margin-top:-4px">${tags}</span>`:''}</button>`+(d.open.has(id)?story(r,d):'');
 }
 function one(){
- const d=view,p=d.p;note.textContent='公开的匿名地址，数据直接来自交易所';let h=`<div class="ac-h"><button type="button" data-back aria-label="返回">‹</button><div><b>${ad(d.u)}</b><span>${p?.allTime?.accountValueHistory?.length?(t=>t.getFullYear()+' 年 '+(t.getMonth()+1)+' 月开始')(new Date(p.allTime.accountValueHistory[0][0])):'&nbsp;'}</span></div><button type="button" class="ac-f" data-fav aria-pressed="${dkFav.has(d.u)}">${dkFav.has(d.u)?'★ 已收藏':'☆ 收藏'}</button></div>`;
+ const d=view,p=d.p;note.textContent='公开的匿名地址，数据直接来自交易所';let h=`<div class="ac-h"><button type="button" data-back aria-label="返回">‹</button><div><b>${ad(d.u)}</b><span>${p?.allTime?.accountValueHistory?.length?(t=>t.getFullYear()+' 年 '+(t.getMonth()+1)+' 月开始')(new Date(p.allTime.accountValueHistory[0][0])):'&nbsp;'}</span></div><button type="button" class="ac-f" data-fav aria-pressed="${dkFav.has(d.u)}">${dkFav.has(d.u)?'★ 已收藏':'☆ 收藏'}</button>${FW.taken?'':`<button type="button" class="ac-f" data-follow aria-pressed="${!!follows(d.u)}">${follows(d.u)?'盯着':'盯他'}</button>`}</div>`;
  if(!p){box.innerHTML=h+`<p class="ac-n">${d.error?esc(d.error):'读取中…'}</p>`;return;}
  const m=p.perpMonth?.pnlHistory||[],made=m.length?+m.at(-1)[1]-m[0][1]:0,f=fall(p.perpMonth,p.month),j=d.r&&judge(d.r.done,Date.now()-30*DAY,d.r.open),short=d.from&&d.from>Date.now()-30*DAY+6e4?`只读到最近 ${((Date.now()-d.from)/DAY).toFixed(1)} 天的成交`:'',wait=d.error?'—':'…',k=[['账户净值',usd(d.total)],['30 天盈亏',pn(made)],['30 天最大回撤',f?(f.deep*100).toFixed(0)+'%':'—'],['胜率',j?j.n?Math.round(100*j.win/j.n)+`%<em>${j.n} 轮</em>`:'—':wait],['去掉赚最多那轮，剩',j?j.n?pn(j.rest):'—':wait],['一轮一般拿',j?j.hold===null?'—':span(j.hold):wait],['亏的单里逆势加过仓',j?j.lost?Math.round(100*j.down/j.lost)+`%<em>${j.down} / ${j.lost}</em>`:'—':wait],['被强平',j?j.liq+' 轮':wait]];
- h+=`<div class="ac-k">${k.map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>`;if(d.error)h+=`<p class="ac-n" style="color:#e9a23b">${esc(d.error)}</p>`;if(short||j?.part||d.fund&&paidUp(d))h+=`<p class="ac-n">${[short&&'成交太多，'+short+'，上面几项也只按这段算'+(d.more?'，正在往前读':''),j?.part?j.part+' 轮的开头没读到，列出来但不算进胜率':'',d.fund&&paidUp(d)].filter(Boolean).join('；')}。</p>`;
+ h+=`<div class="ac-k">${k.map(([n,v])=>`<div><small>${n}</small><b>${v}</b></div>`).join('')}</div>`+followed(d.u);if(d.error)h+=`<p class="ac-n" style="color:#e9a23b">${esc(d.error)}</p>`;if(short||j?.part||d.fund&&paidUp(d))h+=`<p class="ac-n">${[short&&'成交太多，'+short+'，上面几项也只按这段算'+(d.more?'，正在往前读':''),j?.part?j.part+' 轮的开头没读到，列出来但不算进胜率':'',d.fund&&paidUp(d)].filter(Boolean).join('；')}。</p>`;
  h+=`<div class="ac-m"><div><div class="ac-t"><h3>净值</h3>${seg([['day','一天'],['week','一周'],['month','一月'],['allTime','全部']],d.span,'span')}</div>${curve(d)}</div><div><div class="ac-t"><h3>现在的仓位</h3><span>${d.pos.length&&d.worth>0?(d.pos.reduce((n,x)=>n+ +x.positionValue,0)/d.worth).toFixed(1)+' 倍':''}</span></div>${d.pos.length?d.pos.sort((a,b)=>b.positionValue-a.positionValue).slice(0,d.every?99:6).map(x=>{const r=d.r?.open.find(r=>r.coin===x.coin&&r.now>0===+x.szi>0),id=r&&r.coin+r.t0+r.t1,seen=r&&d.open.has(id),long=+x.szi>0,mark=x.positionValue/Math.abs(x.szi),liq=+x.liquidationPx,far=liq>0?Math.abs(liq/mark-1)*100:null;return `<${r?'button type="button" data-r="'+esc(id)+'" aria-expanded="'+seen+'"':'div'} class="ac-p"><div><b>${nm(x.coin)} <span style="color:${long?UP:DN}">${long?'多':'空'}</span></b><b>${usd(x.positionValue)}</b></div><div><span>开仓 ${px(+x.entryPx)}</span><span>浮盈亏 ${pn(+x.unrealizedPnl)}</span></div><div><span>${liq>0?'爆仓价 '+px(liq):'暂时没有爆仓价'}</span>${far===null?'':`<span${far<5?' style="color:#ffbe3c"':''}>再${long?'跌':'涨'} ${far.toFixed(1)}% 就爆</span>`}</div>${r?`<div><span>加减仓 ${r.steps.length} 步${marks(r)}</span><span>${seen?'收起':'展开'}</span></div>`:''}</${r?'button':'div'}>${seen?story(r,d,true):''}`;}).join('')+(d.pos.length>6&&!d.every?`<button type="button" class="ac-more" data-every>还有 ${d.pos.length-6} 个小的</button>`:''):'<p class="ac-n">现在空仓</p>'}</div></div>`;
  if(d.r){const l=d.r.done.slice();if(d.sort==='win')l.sort((a,b)=>b.net-a.net);else if(d.sort==='lose')l.sort((a,b)=>a.net-b.net);
   h+=`<div class="ac-t"><h3>每一轮<em>从开仓到平完算一轮，已扣手续费${paidUp(d)?'；'+paidUp(d):'和资金费'}</em></h3>${seg([['new','最近'],['win','赚最多'],['lose','亏最多']],d.sort,'sort')}</div>${l.length?l.slice(0,d.n).map((r,i)=>row(r,i,d)).join(''):'<p class="ac-n">没有平完的</p>'}${l.length>d.n?`<button type="button" class="ac-more" data-more>再看 25 轮（共 ${l.length} 轮）</button>`:''}`;}
@@ -201,6 +201,16 @@ function event(){
  else h+=`<p class="ac-n">${d.done?'币安没有这个币的报价，看不了前后的走势':'读取中…'}</p>`;
  if(d.who)h+=`<button type="button" class="ac-more" data-u="${d.who}">看这个账户 ${ad(d.who)} ›</button>`;box.innerHTML=h;
 }
+// ---- accounts he wants to be told about (server/follow.cjs) ----
+let FW={users:[],steps:[],books:[],mine:null};
+const follows=u=>FW.users.find(x=>x.u===u),tell=q=>{if(!homeLinked()){note.textContent='还没连上服务器';return;}try{SV.ws.send(JSON.stringify({op:'follow',...q}));}catch{}};
+root.dkFollow=q=>{if(q.step)FW.steps.push(q.step);else if(q.err&&!q.users){if(note)note.textContent=q.err;return;}else{FW={users:[],steps:[],books:[],...q};}if(box&&(view.v==='one'||view.v==='list'&&want.part==='fav'))paint();if(q.err&&note)note.textContent=q.err;};
+function setFollow(u,change){if(FW.mine===null){note.textContent='名单还没读到，稍等一下再点';tell({a:'get'});return;}const l=FW.users.map(({u,name,least,paper})=>({u,name,least,paper})),i=l.findIndex(x=>x.u===u);if(!change){if(i>=0)l.splice(i,1);else if(l.length>=10){note.textContent='最多盯 10 个，先去掉一个';return;}else l.push({u,least:5e4,paper:false});}else if(i>=0)Object.assign(l[i],change);tell({a:'set',users:l});}
+const did=([t,u,c,act,long,v,p,,pnl,liq],who)=>`<div class="ac-fs"><span>${when(t)}</span><span>${who?`<b>${ad(u)}</b> `:''}${liq?'被强平':act==='反手'?'反手做'+(long?'多':'空'):act+(long?'多':'空')} ${nm(c)} ${usd(v)}</span><span>${px(p)}</span><span>${act==='平'||act==='减'||act==='反手'||liq?pn(pnl):''}</span></div>`;
+function followed(u){const x=follows(u);if(!x)return '';const b=FW.books.find(b=>b.u===u),s=FW.steps.filter(s=>s[1]===u).slice(-6).reverse();
+ return `<div class="ac-p ac-fw"><div><b>盯着</b><span class="ac-sg">${[[5e4,'5万'],[2e5,'20万'],[1e6,'100万']].map(([v,n])=>`<button type="button" data-least="${v}" aria-pressed="${x.least===v}">${n}</button>`).join('')}</span></div><div><span>一次动作到这个金额，手机弹通知</span></div><div style="align-items:center"><span>模拟跟单${b?`：1 万本金，${when(b.since)} 起，成交 ${b.trades} 次，费用 −$${b.costs}`:'：只记账，不下单'}</span>${b?`<b style="color:#eee;font-size:17px;margin-left:auto;white-space:nowrap">$${Math.round(b.worth).toLocaleString('en-US')} <span style="color:${b.gain>=0?UP:DN};font-size:14px">${pct(100*b.gain,2)}</span></b>`:''}<button type="button" class="ac-pb" data-paper aria-pressed="${!!x.paper}">${x.paper?'停掉':'开始'}</button></div>${b?.over?'<div><span style="color:#e9a23b">模拟账户亏光了</span></div>':''}${s.length?s.map(s=>did(s)).join(''):'<div><span>还没有动作</span></div>'}</div>`;}
+function news(){if(!FW.users.length)return '';const s=FW.steps.slice(-6).reverse();return `<div class="ac-p ac-fw"><div><b>盯着的 ${FW.users.length} 个</b></div>${s.length?s.map(s=>did(s,true)).join(''):'<div><span>还没有动作</span></div>'}</div>`;}
+css.textContent+='.ac-fw{margin:14px 0}.ac-fw .ac-sg button{height:30px;font-size:13.5px}.ac-fw .ac-pb{border:1px solid #333;border-radius:7px;background:none;color:#ccc;font:inherit;font-size:13.5px;height:30px;padding:0 12px;white-space:nowrap;flex:none}.ac-p .ac-fs{display:grid;grid-template-columns:86px minmax(0,1fr) auto minmax(70px,auto);gap:8px;border-top:1px solid #1d1d1d;padding-top:7px;color:#ddd;font-size:14.5px}.ac-fs span:first-child{color:#8a8a8a}.ac-fs span:last-child{text-align:right}.ac-fs b{font:600 14px ui-monospace,Menlo,monospace}.ac-h .ac-f+.ac-f{margin-left:0}';
 const paint=()=>{if(view.v==='list')list();else if(view.v==='one')one();else event();};
 root.dkAcc={
  show(b,n,what){box=b;note=n;touch(b);if(what?.review)review(what.review,what.back);else if(what?.u)account(what.u,what.back);else{view={v:'list'};load();}},
@@ -215,6 +225,7 @@ root.dkAcc={
   if(s.u){account(s.u,view.v==='review'?view:{v:'list'});return true;}
   if(s.w){want.w=s.w;load();return true;}if(s.part){want.part=s.part;if(s.part==='win'||s.part==='lose')want.lose=s.part==='lose';load();return true;}
   if(s.span){view.span=s.span;one();return true;}if(s.sort){view.sort=s.sort;view.n=25;one();return true;}
+  if('follow' in s){setFollow(view.u);return true;}if(s.least){setFollow(view.u,{least:+s.least});return true;}if('paper' in s){setFollow(view.u,{paper:!follows(view.u)?.paper});return true;}
   if('fav' in s){if(!dkFav.flip(view.u))note.textContent='最多收藏 30 个，先去掉几个';return true;}if('every' in s){view.every=true;one();return true;}if('more' in s){if(view.v==='one')view.n+=25;else view.more=true;paint();if(view.v==='list')money(turn);return true;}
   if(s.r){view.open.has(s.r)?view.open.delete(s.r):view.open.add(s.r);one();return true;}return false;
  },

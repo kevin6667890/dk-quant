@@ -105,6 +105,9 @@ module.exports = function createPush(api) {
     }
   }
 
+  // What a watched account did (follow.cjs), to every phone that is not in its quiet hours.
+  function note(title, body, tag) { for (const u of S.subs) if (!silent(u.set)) send(u, { title, body, tag }); }
+
   // ---- Settings from the phone ----
   function clean(q, old) {
     const o = { ...DEFAULTS, syms: [], levels: [] }; for (const k of ['move', 'one', 'burst', 'quiet', 'own']) o[k] = q[k] ? 1 : 0;
@@ -133,6 +136,6 @@ module.exports = function createPush(api) {
     index(); save(); tell(ws, u);
   }
   index();
-  return { trade, liq, message, watched: () => watched, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
+  return { trade, liq, message, tell: note, watched: () => watched, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
 };
 module.exports.encrypt = encrypt;
