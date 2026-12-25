@@ -47,7 +47,11 @@ try:
       if n!='phone':
         E("$('pnl-minimize').click()");pg.wait_for_timeout(700);pg.screenshot(path=f'/tmp/v105_{n}_mini.png')
         E("dkPnl.page(true)")
-      E("(fail.funding=0,D.funding=[])");E('again()');pg.wait_for_timeout(500);x=E('net()');ok(n+' read again: LIVE','LIVE' in x['st'] and '41,000' in x['eq'],x)
+      E("(fail.funding=0,D.funding=[])")
+      for _ in range(6): # a press while it is still asking is not taken
+        E('again()');pg.wait_for_timeout(500);x=E('net()')
+        if 'LIVE' in x['st']:break
+      ok(n+' read again: LIVE','LIVE' in x['st'] and '41,000' in x['eq'],x)
       ok(n+' no errors',not er and not e1,(e1+er)[:3]);cx.close()
     b.close()
 finally:H.shutdown();print('bad',bad)
