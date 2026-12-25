@@ -1,4 +1,4 @@
-# V101: errors without a place ("Script error."). An index quote that comes too late must not be one; a broken outside script is named.
+# V101: errors without a place ("Script error."). An index quote that comes too late must not be one; a broken outside script runs in its own frame since V111 and does not reach the page.
 # python3 tools/v101.py
 import os,sys,time,threading,http.server,functools,urllib.parse as u
 from playwright.sync_api import sync_playwright
@@ -16,7 +16,7 @@ for x in(A,B):threading.Thread(target=x.serve_forever,daemon=True).start()
 o=f'http://localhost:{B.server_port}';src=open(R+'/index.html',encoding='utf-8').read().replace('https://push2.eastmoney.com',o).replace('https://qt.gtimg.cn',o)
 with sync_playwright() as p:
   b=p.webkit.launch()
-  for n,w,tc,want in(('quick answers',.1,'var v_x="";',None),('answers after 6 s',6,'var v_x="";',None),('broken outside script',.1,'nothere();','localhost')):
+  for n,w,tc,want in(('quick answers',.1,'var v_x="";',None),('answers after 6 s',6,'var v_x="";',None),('broken outside script: stays in its frame (V111)',.1,'nothere();',None)):
     mode.update(wait=w,tc=tc);pg=b.new_page();pg.route('**/index.html',lambda r:r.fulfill(body=src,content_type='text/html; charset=utf-8'));pg.goto(f'http://127.0.0.1:{A.server_port}/index.html',wait_until='commit');pg.wait_for_timeout(20000)
     l=[x[1:3] for x in pg.evaluate('dkErr.take()') if 'access control' not in x[1]];g=l==[] if want is None else l==[['外部脚本报错，不是网页自己的代码',want]];bad+=not g;print('PASS' if g else 'FAIL',n,l,flush=True);pg.close()
   b.close()
