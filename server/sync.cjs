@@ -3,7 +3,7 @@
 // prices, account keys or names. The first device makes a random 256-bit key and keeps it; another one gets it by typing a six
 // digit code that works once, for five minutes. On disk a group is known only by the hash of its key.
 const fs = require('fs'), crypto = require('crypto');
-const FIELDS = ['symbols', 'order', 'move', 'period', 'liqw', 'bookoff', 'marks', 'iv'], MAX_GROUPS = 500, DAY = 86400000, CODE_MS = 5 * 60000;
+const FIELDS = ['symbols', 'order', 'move', 'period', 'liqw', 'bookoff', 'marks', 'iv', 'fav'], MAX_GROUPS = 500, DAY = 86400000, CODE_MS = 5 * 60000;
 // api: { file, log, sendTo }
 module.exports = function createSync(api) {
   const J = JSON.stringify, groups = new Map(), codes = new Map(), live = new Map(), stat = { saved: 0, joined: 0 }; let dirty = false, tries = [], made = [];

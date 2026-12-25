@@ -128,13 +128,14 @@ module.exports = function createWhales(api) {
   function again(x, why) { x.tries = (x.tries || 0) + 1; if (x.tries > 2) unsure(x, why); else setTimeout(() => { doubt.push(x); doubts(); }, 5000 * x.tries); }
   // Do this coin's fills lead from the size it had when it was last seen to the size it has now? Only fills after that moment (the answer
   // is up to three seconds older than its time here), each beginning where the one before it ended, and to the last unit: the exchange's
-  // numbers are exact, only the sums here are rounded. Until program 47 a sale before the last look could vouch for a later one.
+  // numbers are exact, only the sums here are rounded. A trade after that, still before this look, must not have led away again (program 51). Until program 47 a sale before the last look could vouch for a later one.
   function addsUp(l, x) {
     const near = (a, b) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b)), f = l.filter(f => f.coin === x.c && f.time >= x.since - 3000).sort((a, b) => a.time - b.time);
     // Several fills of one moment can come in any order: the one that begins where we are is next.
     for (let i = 0; i < f.length; i++) {
-      if (f[i].startPosition === undefined ? i : !near(+f[i].startPosition, x.size)) continue; const rest = f.slice(f.findIndex(q => q.time === f[i].time)); let z = x.size;
-      while (rest.length) { const t = rest[0].time, k = rest.findIndex(q => q.time === t && (q.startPosition === undefined || near(+q.startPosition, z))); if (k < 0) break; const q = rest.splice(k, 1)[0]; z += (q.side === 'B' ? 1 : -1) * q.sz; if (near(z, x.now)) return true; }
+      if (f[i].startPosition === undefined ? i : !near(+f[i].startPosition, x.size)) continue; const rest = f.slice(f.findIndex(q => q.time === f[i].time)); let z = x.size, good = false;
+      while (rest.length) { const t = rest[0].time, k = rest.findIndex(q => q.time === t && (q.startPosition === undefined || near(+q.startPosition, z))); if (k < 0) break; const q = rest.splice(k, 1)[0]; z += (q.side === 'B' ? 1 : -1) * q.sz; if (near(z, x.now)) good = true; else if (q.time < x.t - 3000) good = false; }
+      if (good) return true;
     }
     return false;
   }
@@ -143,10 +144,10 @@ module.exports = function createWhales(api) {
       const l = await post({ type: 'userFillsByTime', user: whose(u).user, startTime: from }); let old = 0; const by = new Map();
       // Only what was really taken: large positions are liquidated a fifth at a time. An account with one margin for all its coins can lose
       // some of another coin too, whose own price reached nothing: those of the last ten minutes count as well.
-      for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f, first: f.time, ids: [] }); q.n++; q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; if (f.time < q.first) q.first = f.time; q.ids.push(f.tid); }
+      for (const f of l) if ((f.coin === c || f.time > Date.now() - 10 * MIN) && f.coin[0] !== '@' && f.liquidation && f.liquidation.liquidatedUser?.toLowerCase() === whose(u).user) { const id = f.coin + f.tid; if (told.has(id)) { if (f.coin === c) old++; continue; } told.add(id); if (told.size > 20000) told.delete(told.values().next().value); let q = by.get(f.coin); if (!q) by.set(f.coin, q = { n: 0, sum: 0, z: 0, end: f, first: f.time, ids: [], lost: 0 }); q.n++; q.lost += (+f.fee || 0) - (+f.closedPnl || 0); q.sum += f.px * f.sz; q.z += +f.sz; if (f.time >= q.end.time) q.end = f; if (f.time < q.first) q.first = f.time; q.ids.push(f.tid); }
       if (!by.has(c) && !old) { if (l.length >= 2000) unsure(x, 'too many fills'); else if (!addsUp(l, x)) again(x, l.some(f => f.coin === c) ? 'fills do not add up' : 'no fill'); else { tell(c, level, left > 0 ? 'r' : 'g', lost, lost / (1 - left)); note({ t: Date.now(), u, c, closed: Math.round(lost), left: +left.toFixed(3) }); } }
       for (const [k, q] of by) {
-        if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true, u, fills: q.ids });
+        if (q.sum >= 2.5e4) api.liq?.({ venue: 'Hyperliquid', symbol: k, base: baseOf(k), side: q.end.side === 'A' ? 'SELL' : 'BUY', t: q.end.time, price: q.sum / q.z, qty: q.z, amount: q.sum, id: 'w' + q.end.tid, part: true, u, fills: q.ids, lost: Math.round(q.lost) });
         stat.confirmed++; stat.confirmedUSD = Math.round(stat.confirmedUSD + q.sum); tell(k, k === c ? level : q.sum / q.z, 'l', q.sum); note({ t: Date.now(), u, c: k, liquidated: Math.round(q.sum), fills: q.n, at: [q.first, q.end.time] }); } // at: when it happened; t: when it was known here
     } catch (e) { stat.failed++; again(x, e.message); }
   }

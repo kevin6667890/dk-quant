@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V113 · 全球行情终端</title>
+<title>V114 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2980,8 +2980,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const REAL='dk_eq_real_v1',syncedAt={},GAP=300000;let real=[],unpriced=[];try{const l=JSON.parse(safeStorage.get(REAL)||'[]');if(Array.isArray(l))real=l.filter(x=>Array.isArray(x)&&x[0]>0&&Number.isFinite(x[1]));}catch{}
  for(const k of ['legs','flows'])if(!Array.isArray(cfg[k]))cfg[k]=[];if(!cfg.snaps||typeof cfg.snaps!=='object')cfg.snaps={};
  // Payments between two times. Holdings typed in by hand (e) change the figure of the moment, not the past that is worked out from them.
- // wait: listed by the exchange, but the balance has not moved yet. It is not in the net worth, so it is not taken off either, for 15 minutes at most.
- const pending=f=>f.wait&&Date.now()-f.wait<900000;
+ // wait: listed by the exchange, but the balance has not moved yet. It is not in the net worth, so it is not taken off either, however long
+ // that takes (spot below; after a day it is taken as come in: then its arrival was missed).
+ const pending=f=>!!f.wait;
  const paid=(a,b,typed=true)=>cfg.flows.reduce((n,f)=>f.t>=a&&f.t<b&&!pending(f)&&(typed||f.id[0]!=='e')?n+f.usd:n,0);
  function undo(t){const m=new Map();let cash=0;const add=(s,q)=>m.set(s,(m.get(s)||0)-q);for(const x of cfg.legs)if(x.t>t){add(x.s,x.q);cash-=x.cash;}for(const f of cfg.flows)if(f.t>t&&!pending(f)&&f.id[0]!=='e'){if(f.s&&!stable(f.s))add(f.s,f.q);else cash-=f.usd;}return {m,cash};}
  const pastCoins=t=>[...new Set([...cfg.rows.filter(r=>!stable(r.s)).map(r=>r.s),...(cfg.auto?[...undo(t).m.keys()].filter(s=>!stable(s)&&/^[A-Z0-9]{2,20}$/.test(s)):[])])];
@@ -3010,7 +3011,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  }
  setInterval(keepReal,1000);
  // Payments the exchange lists. One that is new while the page watches counts from now on: a deposit's own time is when it was sent.
- const flowsRead={};
+ const flowsRead={},drift={}; // drift: small moves of a balance that nothing explained when they came
  // Newly known trades or payments change what the past looked like.
  let soonAt=0;function soon(){clearTimeout(soonAt);soonAt=setTimeout(()=>{persist();if(active())loadHistory();},300);}
  async function addFlows(by,list){
@@ -3020,7 +3021,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    if(p===null){n++;if(now-f.t<900000)p=price(f.s).p;else try{p=(await candles(f.s,now-f.t<40*DAY?'1h':'1d',now-f.t<40*DAY?1000:120)).filter(k=>k.t<=f.t).at(-1)?.o??null;}catch{}if(!(p>0))p=price(f.s).p;if(!(p>0))continue;}
    // Seen in the balance before the exchange listed it, however long ago: the same money, counted once, when it came in.
    const x={id:f.id,t:watched?now:f.t,s:f.s,q:f.q,usd:f.q*p,by};let g=-1;cfg.flows.forEach((y,i)=>{const d=Math.abs(y.usd-x.usd);if(y.guess&&y.by===by&&y.usd*x.usd>0&&y.t>f.t-3600000&&y.t<f.t+3*DAY&&d<Math.max(5,Math.abs(x.usd)*.05)&&(g<0||d<Math.abs(cfg.flows[g].usd-x.usd)))g=i;});
-   if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=1;cfg.flows.splice(g,1);}else if(watched)x.wait=now;else x.used=1;cfg.flows.push(x);more++;
+   if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=1;cfg.flows.splice(g,1);}else if(watched){const l=drift[by]||[],i=l.findIndex(y=>y.t>f.t-3600000&&Math.abs(y.v-x.usd)<=Math.max(.05,Math.abs(x.usd)*.02));if(i>=0){x.t=l[i].t;x.used=1;l.splice(i,1);}else x.wait=now;}else x.used=1;cfg.flows.push(x);more++;
   }
   cfg.flows=cfg.flows.filter(f=>f.t>now-100*DAY).slice(-600);if(more)soon();
  }
@@ -3033,11 +3034,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=l=>{for(const f of l){delete f.wait;f.used=1;f.t=now;}};
   // Connected for the first time: what is in it was there before, so it is no profit of today.
   if(!was.q){cfg.flows.push({id:'e'+now+by,t:now,usd:worthOf(q,debt,pos),by});land(mine);return;}
-  if(!last||now-last>200000){land(mine);return;}
   const skip=[...was.skip,...unpriced],p=s=>price(s).p,after=worthOf(q,debt,pos,skip),all=after-worthOf(was.q,was.debt,was.pos,skip),since=last-120000,traded=cfg.legs.filter(x=>x.t>since).reduce((n,x)=>n+Math.abs(x.q)*(p(x.s)||0),0)+(pos?[...new Set([...pos,...(was.pos||[])].map(x=>x.s))].reduce((n,s)=>{const z=l=>(l||[]).filter(x=>x.s===s).reduce((a,x)=>a+x.q,0);return n+Math.abs(z(pos)-z(was.pos))*(p(s)||0);},0):0);
   // OKX: both sides are the same prices, so without a trade nothing but money moves the sum. Bybit's profit is by its own mark price, hence 0.3%.
   const sum=mine.reduce((n,f)=>n+f.usd,0),room=Math.max(20,pos?Math.abs(after)*.003:0)+traded*.03,ok=v=>Math.abs(v)<=room;
-  if(mine.length&&ok(all-sum)){land(mine);return;}if(ok(all))return;if(contracts){if(mine.length&&(Math.abs(all-sum)<Math.abs(all)||mine.some(f=>now-f.wait>600000)))land(mine);return;}const one=mine.find(f=>ok(all-f.usd));if(one){land([one]);return;}
+  // Listed ones have come in once the balance has moved by them: all together or one alone, whichever fits best, and better than none.
+  let best=null;for(const l of mine.length>1?[mine,...mine.map(f=>[f])]:mine.length?[mine]:[]){const d=Math.abs(all-l.reduce((n,f)=>n+f.usd,0));if(d<Math.abs(all)&&(contracts||ok(d))&&(!best||d<best.d))best={d,l};}
+  if(best){land(best.l);return;}const old=mine.filter(f=>now-f.wait>DAY);if(old.length){land(old);return;}
+  // After a pause nothing is guessed: too much can have happened in between.
+  if(!last||now-last>200000)return;if(ok(all)){if(!pos&&!traded&&Math.abs(all)>=.5)(drift[by]||=[]).push({t:now,v:all}),drift[by].splice(0,drift[by].length-50);return;}if(contracts)return;
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
@@ -3364,7 +3368,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    }
    if(all){if(!dkPnl.uid('okx'))try{dkPnl.who('okx',String((await ask(a,'config'))[0]?.uid||''));}catch{}await costs(a);await paid(a);try{got.bills=await ask(a,'bills');}catch{got.bills=[];}if(acc!==a)return;held=lent();}
    // Collateral or a loan has changed since everything was last read: the other parts are older, so they are read again first.
-   else if(held&&lent().some((x,i)=>Math.abs(x-(held[i]||0))>Math.max(1e-9,Math.abs(held[i]||0)*.001))){tried=0;return;}
+   else if(held&&changed(held,lent())){tried=0;return;}
    await build();
   }finally{busy=false;if(acc===a){paintLoan();if($('settings').classList.contains('visible')&&!box.querySelector('input'))render();}}
  }
@@ -3376,7 +3380,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   out.push({id:id+'b',t,s:b,q:buy?size+fb:-size+fb,usd:buy?usd-fq*usdQuote:usd,cash:dkPnl.stable(k)?(buy?-quoteSize:quoteSize)+fq:0});if(!dkPnl.stable(k))out.push({id:id+'q',t,s:k,q:buy?-quoteSize+fq:quoteSize+fq,usd});return out;
  }
  const dollars=c=>dkPnl.stable(coin(c))||c==='USD'?1:0;
- let held=null,contracts=false,synced=Infinity;const lent=()=>(got.loan||[]).flatMap(o=>[...(o.collateralData||[]),...(o.loanData||[])].sort((x,y)=>x.ccy<y.ccy?-1:1).map(x=>n(x.amt)));
+ let held=null,contracts=false,synced=Infinity;// What is lent and what is pledged for it, coin by coin. A loan paid back is gone from the list altogether: that is a change too.
+ const lent=()=>{const m=new Map();for(const o of got.loan||[])for(const [k,l] of [['c',o.collateralData],['l',o.loanData]])for(const x of l||[]){const q=n(x.amt);if(q)m.set(k+x.ccy,(m.get(k+x.ccy)||0)+q);}return m;};
+ const changed=(a,b)=>a.size!==b.size||[...b].some(([k,v])=>!a.has(k)||Math.abs(v-a.get(k))>Math.max(1e-9,Math.abs(a.get(k))*.001));
  // Deposits and withdrawals: not profit and not loss. The withdrawal fee is not part of the amount, so it stays a cost.
  async function paid(a){
   try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))if(n(x.state)>=0)l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:-n(x.amt)});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
@@ -3677,6 +3683,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  let script=null;const accounts=()=>script||=new Promise((ok,no)=>{const e=document.createElement('script');e.src='accounts.js?'+(document.title.match(/V\d+/)?.[0]||'');e.onload=ok;e.onerror=()=>{script=null;e.remove();no(Error('没加载出来，检查网络后再点一次'));};document.head.append(e);});
  function pick(d,what){window.dkAcc?.close();const from=day;day=d;got=0;top5=null;note.textContent='';for(const b of el.querySelectorAll('.lb-tabs button'))b.setAttribute('aria-pressed',b.dataset.d===String(d));say('读取中…');el.scrollTop=0;
   if(d==='acc')accounts().then(()=>{if(el.hidden&&!parked||day!=='acc')return;shown='';window.dkAcc.leave=x=>pick(x);window.dkAcc.show(body,note,what&&{...what,back:{v:from==='acc'?'list':'board',d:from==='acc'?0:from}});}).catch(e=>{if(day==='acc')say(esc(e.message));});else ask();}
+ // V114: accounts the user keeps, 30 at most (more would not fit into what the devices share).
+ {let l=null;const good=v=>Array.isArray(v)?[...new Set(v.filter(u=>typeof u==='string'&&/^0x[0-9a-f]{40}$/.test(u)))].slice(0,30):null;try{l=good(JSON.parse(safeStorage.get('dk_fav')||'null'));}catch{}
+ window.dkFav={get:()=>l,has:u=>!!l?.includes(u),put(v){const q=good(v);if(!q)return;l=q;safeStorage.set('dk_fav',JSON.stringify(l));window.dkAcc?.kept?.();},flip(u){const has=this.has(u);if(!has&&l?.length>=30)return false;this.put(has?l.filter(x=>x!==u):[u,...l||[]]);return true;}};}
  // From the live list: a liquidation of Hyperliquid opens its account.
  window.dkReview=x=>{parked=false;if(el.hidden){el.hidden=false;btn.setAttribute('aria-expanded','true');place();}pick('acc',{review:x});};
  function show(on){parked=false;el.hidden=!on;btn.setAttribute('aria-expanded',on);if(on){place();pick(day);if(el.getBoundingClientRect().top>innerHeight/2)el.scrollIntoView();}else{clearTimeout(timer);window.dkAcc?.close();body.replaceChildren();shown='';if(day==='acc')day=0;}}
@@ -3736,6 +3745,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   bookoff:[()=>bookOff,v=>{if(BOOK_OFFS.includes(v))setBookOff(v);}],
   marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set(MARK_KEY,J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
   iv:[()=>Object.fromEntries(Object.entries(coinIv).sort((a,b)=>a[0]<b[0]?-1:1)),v=>{for(const [id,i] of Object.entries(v))if(map[id]&&Object.hasOwn(chartIntervals,i)&&coinIv[id]!==i){coinIv[id]=i;const l=livePanels.filter(c=>c.id===id);if(l.length===1&&l[0].interval!==i){loadLive(l[0],i);noteLayout();window.dkPhIv?.();}}safeStorage.set('dk_iv',J(coinIv));}],
+   // Accounts kept in the board. Nothing until the first one is kept here: an empty list must not wipe another device's.
+  fav:[()=>dkFav.get()||undefined,v=>dkFav.put(v)],
  };
  if(phoneMQ.matches)delete FIELDS.marks; // the phone's small chart has its own switches
  const all=()=>Object.fromEntries(Object.entries(FIELDS).map(([k,f])=>[k,f[0]()]));
