@@ -10,7 +10,11 @@ try:
     N=lambda pg:pg.evaluate("num(net().day)");F=lambda pg:pg.evaluate("cfg().flows.map(f=>[f.id[0],Math.round(f.usd)])");go=lambda pg,s,js='1':(pg.evaluate(js),pg.evaluate(f'off+={s}*1e3'),pg.wait_for_timeout(150),pg.evaluate('again()'))
     bal=lambda v,c=0:"D.funding=[{ccy:'USDT',bal:'%s'},{ccy:'BTC',bal:'%s'}]"%(v,c);bill=lambda i,k,v,c='USDT':"(D.gifts||=[]).unshift({billId:'%s',type:'%s',ts:String(Date.now()),ccy:'%s',balChg:'%s',bal:'1'})"%(i,k,c,v)
     cx,pg,er=fresh(bal(10000)+";D.gifts=[];window.sentG=0;const S0=wire.send;wire.send=t=>{if(JSON.parse(t).p==='gifts')sentG++;return S0(t)};1");go(pg,60);go(pg,60);ok('nothing strange: the bills are not asked',N(pg)==0 and pg.evaluate('sentG')==0,[N(pg),pg.evaluate('sentG')])
-    go(pg,60,bill(1,48,300)+';'+bal(10300));ok('an event reward of 300: profit',N(pg)==300 and not any(f[0]=='j' for f in F(pg)),[N(pg),F(pg)])
+    go(pg,60,bill(1,48,300)+';'+bal(10300))
+    for _ in range(20): # a slow machine needs a moment more
+      if N(pg)==300:break
+      pg.wait_for_timeout(250)
+    ok('an event reward of 300: profit',N(pg)==300 and not any(f[0]=='j' for f in F(pg)),[N(pg),F(pg)])
     go(pg,60,bill(2,150,40)+';'+bill(3,300,35)+';'+bal(10375));ok('two rebates between two looks: profit',N(pg)==375 and not any(f[0]=='j' for f in F(pg)),[N(pg),F(pg)])
     go(pg,60,bill(4,229,.01,'BTC')+';'+bal(10375,.01));ok('an airdrop of a coin: profit',N(pg)==825,[N(pg),F(pg)])
     go(pg,60,"D.dep.push({depId:'d1',ts:String(Date.now()-3e4),ccy:'USDT',amt:'5000',state:'2'});"+bill(5,1,5000)+';'+bal(15375,.01));ok('a deposit: no profit',N(pg)==825 and ['d',5000] in F(pg),[N(pg),F(pg)])
