@@ -23,7 +23,9 @@ module.exports = function createHl(api) {
   // The newest hour first, then back through two weeks; a file that was read soon after its hour is compared once more later.
   function next(n) {
     for (const [t, q] of again) if (n >= q.at) return t;
-    const top = Math.floor((n - 62 * MIN) / HOUR) * HOUR - HOUR; for (let k = 0; k < BACK; k++) { const t = top - k * HOUR; if (have.has(t) || n < (later.get(t) || 0)) continue; return k > 5 && n - readAt < PACE ? null : t; } return null;
+    const top = Math.floor((n - 62 * MIN) / HOUR) * HOUR - HOUR; for (let k = 0; k < BACK; k++) { const t = top - k * HOUR; if (have.has(t) || n < (later.get(t) || 0)) continue; return k > 5 && n - readAt < PACE ? null : t; }
+    // Since program 47 the accounts of an hour's large liquidations are kept as well: the last two days are read once more for them.
+    if (api.want && n - readAt >= PACE) for (let k = 0; k < 48; k++) { const t = top - k * HOUR; if (have.has(t) && !again.has(t) && n >= (later.get(t) || 0) && api.want(t)) return t; } return null;
   }
   async function tick() {
     const n = now(); if (busy || n < pause) return; const k = key(); on = !!k; if (!k) return; const t = next(n); if (t === null) return; busy = true;
