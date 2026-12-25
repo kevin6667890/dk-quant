@@ -1,6 +1,6 @@
 'use strict';
 // Paper copying from now on: one book of 10,000 dollars behind each watched account, fed by ../watch/watch.cjs (fill), checked against the
-// account itself every ten minutes. Numbers only. WRITTEN AND TESTED, NOT RUNNING: README.md in ../watch says how to connect it.
+// account itself every ten minutes. Numbers only. WRITTEN AND TESTED, NOT RUNNING: ../connect/apply.cjs connects it.
 // api: { ask(body) -> answer of the exchange (4 points an account every ten minutes, 40 an hour for the funding rates), file, log, now() }
 const fs = require('fs'), Paper = require('./engine.cjs'), MIN = 60000, HOUR = 60 * MIN;
 module.exports = function createLive(api) {
@@ -16,7 +16,7 @@ module.exports = function createLive(api) {
   async function tick() {
     if (busy) return; busy = true;
     try {
-      for (const [u, x] of S) if (now() - x.seen >= 10 * MIN) {
+      let n = 0; for (const [u, x] of S) if (now() - x.seen >= 10 * MIN && n++ < 2) { // two accounts a minute, or ten of them would ask at once
         x.seen = now(); const q = await look(u); x.his = q.worth; const px = new Map(q.pos.map(p => [p.coin, p.positionValue / Math.abs(p.szi)])); for (const c of x.book.coins()) if (px.has(c)) x.book.price(c, px.get(c)); else x.book.out(c, x.book.dump().mark.find(m => m[0] === c)?.[1] ?? 0);
         const day = new Date(now()).toISOString().slice(0, 10), w = Math.round(x.book.worth() * 100) / 100; if (x.days.at(-1)?.[0] === day) x.days.at(-1)[1] = w; else x.days.push([day, w]); if (x.days.length > 400) x.days.shift();
       }

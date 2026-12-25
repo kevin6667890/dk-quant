@@ -1,0 +1,4004 @@
+{
+ "BTC": {
+  "upto": "2026-12-24 23:59",
+  "from 10 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 834,
+    "days": 216,
+    "back after 1 min": {
+     "median": 0.005,
+     "mean": -0.003,
+     "twins": 0.003,
+     "more than twins": -0.006,
+     "range": [
+      -0.015,
+      0.004
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.031,
+     "mean": 0.015,
+     "twins": 0.007,
+     "more than twins": 0.007,
+     "range": [
+      -0.008,
+      0.023
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.039,
+     "mean": 0.02,
+     "twins": 0.017,
+     "more than twins": 0.003,
+     "range": [
+      -0.021,
+      0.026
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.072,
+     "mean": 0.046,
+     "twins": 0.036,
+     "more than twins": 0.01,
+     "range": [
+      -0.038,
+      0.057
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.103,
+     "mean": 0.169,
+     "twins": 0.158,
+     "more than twins": 0.012,
+     "range": [
+      -0.002,
+      0.026
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.331,
+     "mean": 0.503,
+     "twins": 0.491,
+     "more than twins": 0.011,
+     "range": [
+      -0.034,
+      0.056
+     ]
+    },
+    "move before": {
+     "median": 0.291,
+     "mean": 0.333,
+     "twins": 0.313,
+     "more than twins": 0.02,
+     "range": [
+      0.016,
+      0.024
+     ]
+    },
+    "half of the move is back within an hour, % of events": 43,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.085,
+     "wins %": 33
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.054,
+     "wins %": 48
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 848,
+    "days": 220,
+    "back after 1 min": {
+     "median": 0.017,
+     "mean": 0.007,
+     "twins": 0.0,
+     "more than twins": 0.006,
+     "range": [
+      -0.003,
+      0.015
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.03,
+     "mean": 0.01,
+     "twins": -0.001,
+     "more than twins": 0.011,
+     "range": [
+      -0.003,
+      0.026
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.041,
+     "mean": 0.01,
+     "twins": 0.006,
+     "more than twins": 0.004,
+     "range": [
+      -0.021,
+      0.028
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.067,
+     "mean": 0.041,
+     "twins": -0.003,
+     "more than twins": 0.044,
+     "range": [
+      0.001,
+      0.086
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.097,
+     "mean": 0.174,
+     "twins": 0.159,
+     "more than twins": 0.015,
+     "range": [
+      -0.0,
+      0.032
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.304,
+     "mean": 0.465,
+     "twins": 0.492,
+     "more than twins": -0.027,
+     "range": [
+      -0.064,
+      0.014
+     ]
+    },
+    "move before": {
+     "median": 0.293,
+     "mean": 0.349,
+     "twins": 0.329,
+     "more than twins": 0.019,
+     "range": [
+      0.016,
+      0.024
+     ]
+    },
+    "half of the move is back within an hour, % of events": 42,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.09,
+     "wins %": 31
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.059,
+     "wins %": 47
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 472,
+    "days": 111,
+    "back after 1 min": {
+     "median": 0.007,
+     "mean": 0.006,
+     "twins": 0.0,
+     "more than twins": 0.006,
+     "range": [
+      -0.007,
+      0.019
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.023,
+     "mean": 0.016,
+     "twins": 0.002,
+     "more than twins": 0.014,
+     "range": [
+      -0.013,
+      0.046
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.022,
+     "mean": -0.006,
+     "twins": -0.018,
+     "more than twins": 0.012,
+     "range": [
+      -0.024,
+      0.045
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.016,
+     "mean": -0.035,
+     "twins": -0.023,
+     "more than twins": -0.012,
+     "range": [
+      -0.08,
+      0.059
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.12,
+     "mean": 0.194,
+     "twins": 0.179,
+     "more than twins": 0.015,
+     "range": [
+      -0.002,
+      0.035
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.409,
+     "mean": 0.613,
+     "twins": 0.612,
+     "more than twins": 0.001,
+     "range": [
+      -0.054,
+      0.058
+     ]
+    },
+    "move before": {
+     "median": 0.286,
+     "mean": 0.342,
+     "twins": 0.324,
+     "more than twins": 0.018,
+     "range": [
+      0.013,
+      0.024
+     ]
+    },
+    "half of the move is back within an hour, % of events": 40,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.084,
+     "wins %": 34
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.135,
+     "wins %": 43
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 432,
+    "days": 111,
+    "back after 1 min": {
+     "median": 0.011,
+     "mean": -0.001,
+     "twins": 0.002,
+     "more than twins": -0.002,
+     "range": [
+      -0.016,
+      0.011
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.032,
+     "mean": 0.021,
+     "twins": -0.002,
+     "more than twins": 0.023,
+     "range": [
+      -0.001,
+      0.045
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.04,
+     "mean": 0.029,
+     "twins": 0.004,
+     "more than twins": 0.026,
+     "range": [
+      -0.013,
+      0.065
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.059,
+     "mean": 0.026,
+     "twins": -0.01,
+     "more than twins": 0.036,
+     "range": [
+      -0.041,
+      0.115
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.114,
+     "mean": 0.201,
+     "twins": 0.187,
+     "more than twins": 0.014,
+     "range": [
+      -0.009,
+      0.037
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.325,
+     "mean": 0.524,
+     "twins": 0.603,
+     "more than twins": -0.079,
+     "range": [
+      -0.138,
+      -0.021
+     ]
+    },
+    "move before": {
+     "median": 0.299,
+     "mean": 0.376,
+     "twins": 0.358,
+     "more than twins": 0.018,
+     "range": [
+      0.014,
+      0.023
+     ]
+    },
+    "half of the move is back within an hour, % of events": 42,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.079,
+     "wins %": 33
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.074,
+     "wins %": 45
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 915,
+    "days": 224,
+    "back after 1 min": {
+     "median": -0.0,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.008,
+      0.003
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.001,
+     "mean": -0.009,
+     "twins": 0.0,
+     "more than twins": -0.009,
+     "range": [
+      -0.023,
+      0.006
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.023,
+     "mean": 0.004,
+     "twins": 0.0,
+     "more than twins": 0.004,
+     "range": [
+      -0.021,
+      0.032
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.043,
+     "mean": 0.023,
+     "twins": 0.0,
+     "more than twins": 0.023,
+     "range": [
+      -0.033,
+      0.073
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.095,
+     "mean": 0.149,
+     "twins": 0.0,
+     "more than twins": 0.149,
+     "range": [
+      0.135,
+      0.161
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.333,
+     "mean": 0.49,
+     "twins": 0.0,
+     "more than twins": 0.49,
+     "range": [
+      0.445,
+      0.543
+     ]
+    },
+    "move before": {
+     "median": -0.018,
+     "mean": -0.036,
+     "twins": 0.0,
+     "more than twins": -0.036,
+     "range": [
+      -0.053,
+      -0.021
+     ]
+    },
+    "half of the move is back within an hour, % of events": 55,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.109,
+     "wins %": 24
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.077,
+     "wins %": 44
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 970,
+    "days": 226,
+    "back after 1 min": {
+     "median": 0.0,
+     "mean": -0.004,
+     "twins": 0.0,
+     "more than twins": -0.004,
+     "range": [
+      -0.011,
+      0.002
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.001,
+     "mean": -0.001,
+     "twins": 0.0,
+     "more than twins": -0.001,
+     "range": [
+      -0.014,
+      0.012
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.015,
+     "mean": 0.009,
+     "twins": 0.0,
+     "more than twins": 0.009,
+     "range": [
+      -0.011,
+      0.03
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.022,
+     "mean": 0.015,
+     "twins": 0.0,
+     "more than twins": 0.015,
+     "range": [
+      -0.022,
+      0.057
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.091,
+     "mean": 0.145,
+     "twins": 0.0,
+     "more than twins": 0.145,
+     "range": [
+      0.131,
+      0.161
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.31,
+     "mean": 0.459,
+     "twins": 0.0,
+     "more than twins": 0.459,
+     "range": [
+      0.418,
+      0.503
+     ]
+    },
+    "move before": {
+     "median": 0.011,
+     "mean": 0.013,
+     "twins": 0.0,
+     "more than twins": 0.013,
+     "range": [
+      -0.002,
+      0.027
+     ]
+    },
+    "half of the move is back within an hour, % of events": 51,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.101,
+     "wins %": 23
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.085,
+     "wins %": 43
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 530,
+    "days": 114,
+    "back after 1 min": {
+     "median": 0.003,
+     "mean": 0.004,
+     "twins": 0.0,
+     "more than twins": 0.004,
+     "range": [
+      -0.007,
+      0.015
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.014,
+     "mean": 0.013,
+     "twins": 0.0,
+     "more than twins": 0.013,
+     "range": [
+      -0.004,
+      0.032
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.01,
+     "mean": -0.024,
+     "twins": 0.0,
+     "more than twins": -0.024,
+     "range": [
+      -0.071,
+      0.015
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.009,
+     "mean": -0.063,
+     "twins": 0.0,
+     "more than twins": -0.063,
+     "range": [
+      -0.146,
+      0.013
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.096,
+     "mean": 0.152,
+     "twins": 0.0,
+     "more than twins": 0.152,
+     "range": [
+      0.135,
+      0.17
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.352,
+     "mean": 0.606,
+     "twins": 0.0,
+     "more than twins": 0.606,
+     "range": [
+      0.496,
+      0.722
+     ]
+    },
+    "move before": {
+     "median": -0.01,
+     "mean": -0.022,
+     "twins": 0.0,
+     "more than twins": -0.022,
+     "range": [
+      -0.046,
+      0.002
+     ]
+    },
+    "half of the move is back within an hour, % of events": 49,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.087,
+     "wins %": 26
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.163,
+     "wins %": 42
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 503,
+    "days": 113,
+    "back after 1 min": {
+     "median": 0.005,
+     "mean": 0.0,
+     "twins": 0.0,
+     "more than twins": 0.0,
+     "range": [
+      -0.011,
+      0.011
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.01,
+     "mean": 0.005,
+     "twins": 0.0,
+     "more than twins": 0.005,
+     "range": [
+      -0.015,
+      0.025
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.028,
+     "mean": 0.027,
+     "twins": 0.0,
+     "more than twins": 0.027,
+     "range": [
+      -0.019,
+      0.079
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.011,
+     "mean": -0.031,
+     "twins": 0.0,
+     "more than twins": -0.031,
+     "range": [
+      -0.106,
+      0.045
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.098,
+     "mean": 0.164,
+     "twins": 0.0,
+     "more than twins": 0.164,
+     "range": [
+      0.142,
+      0.192
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.344,
+     "mean": 0.553,
+     "twins": 0.0,
+     "more than twins": 0.553,
+     "range": [
+      0.466,
+      0.646
+     ]
+    },
+    "move before": {
+     "median": 0.008,
+     "mean": 0.002,
+     "twins": 0.0,
+     "more than twins": 0.002,
+     "range": [
+      -0.018,
+      0.021
+     ]
+    },
+    "half of the move is back within an hour, % of events": 51,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.095,
+     "wins %": 29
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.131,
+     "wins %": 43
+    }
+   }
+  },
+  "from 50 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 343,
+    "days": 155,
+    "back after 1 min": {
+     "median": -0.002,
+     "mean": -0.003,
+     "twins": 0.004,
+     "more than twins": -0.007,
+     "range": [
+      -0.027,
+      0.015
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.023,
+     "mean": 0.003,
+     "twins": 0.014,
+     "more than twins": -0.011,
+     "range": [
+      -0.042,
+      0.017
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.058,
+     "mean": -0.004,
+     "twins": 0.014,
+     "more than twins": -0.018,
+     "range": [
+      -0.067,
+      0.028
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.009,
+     "mean": -0.008,
+     "twins": 0.03,
+     "more than twins": -0.038,
+     "range": [
+      -0.128,
+      0.052
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.142,
+     "mean": 0.218,
+     "twins": 0.182,
+     "more than twins": 0.036,
+     "range": [
+      0.012,
+      0.062
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.415,
+     "mean": 0.638,
+     "twins": 0.551,
+     "more than twins": 0.087,
+     "range": [
+      0.021,
+      0.162
+     ]
+    },
+    "move before": {
+     "median": 0.377,
+     "mean": 0.433,
+     "twins": 0.4,
+     "more than twins": 0.033,
+     "range": [
+      0.023,
+      0.044
+     ]
+    },
+    "half of the move is back within an hour, % of events": 38,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.097,
+     "wins %": 37
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.108,
+     "wins %": 45
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 314,
+    "days": 150,
+    "back after 1 min": {
+     "median": 0.002,
+     "mean": -0.008,
+     "twins": 0.001,
+     "more than twins": -0.009,
+     "range": [
+      -0.029,
+      0.009
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.018,
+     "mean": 0.002,
+     "twins": 0.007,
+     "more than twins": -0.005,
+     "range": [
+      -0.033,
+      0.022
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.013,
+     "mean": -0.01,
+     "twins": 0.015,
+     "more than twins": -0.026,
+     "range": [
+      -0.066,
+      0.016
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.006,
+     "mean": -0.005,
+     "twins": -0.002,
+     "more than twins": -0.002,
+     "range": [
+      -0.085,
+      0.081
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.16,
+     "mean": 0.237,
+     "twins": 0.192,
+     "more than twins": 0.045,
+     "range": [
+      0.015,
+      0.076
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.446,
+     "mean": 0.601,
+     "twins": 0.59,
+     "more than twins": 0.011,
+     "range": [
+      -0.063,
+      0.097
+     ]
+    },
+    "move before": {
+     "median": 0.439,
+     "mean": 0.487,
+     "twins": 0.45,
+     "more than twins": 0.037,
+     "range": [
+      0.029,
+      0.046
+     ]
+    },
+    "half of the move is back within an hour, % of events": 35,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.098,
+     "wins %": 33
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.105,
+     "wins %": 40
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 239,
+    "days": 93,
+    "back after 1 min": {
+     "median": 0.017,
+     "mean": 0.015,
+     "twins": 0.002,
+     "more than twins": 0.013,
+     "range": [
+      -0.012,
+      0.038
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.032,
+     "mean": 0.011,
+     "twins": 0.012,
+     "more than twins": -0.002,
+     "range": [
+      -0.051,
+      0.046
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.097,
+     "mean": 0.041,
+     "twins": -0.005,
+     "more than twins": 0.046,
+     "range": [
+      -0.024,
+      0.104
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.09,
+     "mean": 0.013,
+     "twins": -0.045,
+     "more than twins": 0.058,
+     "range": [
+      -0.073,
+      0.179
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.165,
+     "mean": 0.255,
+     "twins": 0.233,
+     "more than twins": 0.021,
+     "range": [
+      -0.016,
+      0.056
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.406,
+     "mean": 0.73,
+     "twins": 0.679,
+     "more than twins": 0.051,
+     "range": [
+      -0.067,
+      0.185
+     ]
+    },
+    "move before": {
+     "median": 0.416,
+     "mean": 0.496,
+     "twins": 0.464,
+     "more than twins": 0.032,
+     "range": [
+      0.021,
+      0.044
+     ]
+    },
+    "half of the move is back within an hour, % of events": 42,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.089,
+     "wins %": 41
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.087,
+     "wins %": 48
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 167,
+    "days": 70,
+    "back after 1 min": {
+     "median": 0.015,
+     "mean": 0.011,
+     "twins": -0.003,
+     "more than twins": 0.014,
+     "range": [
+      -0.005,
+      0.033
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.067,
+     "mean": 0.051,
+     "twins": 0.009,
+     "more than twins": 0.043,
+     "range": [
+      -0.022,
+      0.101
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.112,
+     "mean": 0.033,
+     "twins": 0.004,
+     "more than twins": 0.029,
+     "range": [
+      -0.048,
+      0.105
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.106,
+     "mean": -0.008,
+     "twins": -0.037,
+     "more than twins": 0.029,
+     "range": [
+      -0.098,
+      0.167
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.142,
+     "mean": 0.259,
+     "twins": 0.244,
+     "more than twins": 0.015,
+     "range": [
+      -0.025,
+      0.059
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.372,
+     "mean": 0.652,
+     "twins": 0.707,
+     "more than twins": -0.055,
+     "range": [
+      -0.18,
+      0.062
+     ]
+    },
+    "move before": {
+     "median": 0.489,
+     "mean": 0.587,
+     "twins": 0.535,
+     "more than twins": 0.052,
+     "range": [
+      0.034,
+      0.073
+     ]
+    },
+    "half of the move is back within an hour, % of events": 38,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.049,
+     "wins %": 44
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.108,
+     "wins %": 50
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 357,
+    "days": 160,
+    "back after 1 min": {
+     "median": -0.006,
+     "mean": -0.006,
+     "twins": 0.0,
+     "more than twins": -0.006,
+     "range": [
+      -0.017,
+      0.003
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.006,
+     "mean": -0.0,
+     "twins": 0.0,
+     "more than twins": -0.0,
+     "range": [
+      -0.021,
+      0.021
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.021,
+     "mean": 0.004,
+     "twins": 0.0,
+     "more than twins": 0.004,
+     "range": [
+      -0.039,
+      0.046
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.002,
+     "mean": -0.004,
+     "twins": 0.0,
+     "more than twins": -0.004,
+     "range": [
+      -0.093,
+      0.092
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.111,
+     "mean": 0.179,
+     "twins": 0.0,
+     "more than twins": 0.179,
+     "range": [
+      0.155,
+      0.204
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.386,
+     "mean": 0.586,
+     "twins": 0.0,
+     "more than twins": 0.586,
+     "range": [
+      0.496,
+      0.685
+     ]
+    },
+    "move before": {
+     "median": -0.031,
+     "mean": -0.051,
+     "twins": 0.0,
+     "more than twins": -0.051,
+     "range": [
+      -0.083,
+      -0.022
+     ]
+    },
+    "half of the move is back within an hour, % of events": 51,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.1,
+     "wins %": 29
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.104,
+     "wins %": 41
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 346,
+    "days": 165,
+    "back after 1 min": {
+     "median": -0.004,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.014,
+      0.008
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.003,
+     "mean": -0.008,
+     "twins": 0.0,
+     "more than twins": -0.008,
+     "range": [
+      -0.036,
+      0.016
+     ]
+    },
+    "back after 15 min": {
+     "median": -0.0,
+     "mean": -0.014,
+     "twins": 0.0,
+     "more than twins": -0.014,
+     "range": [
+      -0.049,
+      0.024
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.01,
+     "mean": -0.009,
+     "twins": 0.0,
+     "more than twins": -0.009,
+     "range": [
+      -0.085,
+      0.076
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.113,
+     "mean": 0.183,
+     "twins": 0.0,
+     "more than twins": 0.183,
+     "range": [
+      0.158,
+      0.208
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.432,
+     "mean": 0.566,
+     "twins": 0.0,
+     "more than twins": 0.566,
+     "range": [
+      0.49,
+      0.647
+     ]
+    },
+    "move before": {
+     "median": 0.022,
+     "mean": 0.02,
+     "twins": 0.0,
+     "more than twins": 0.02,
+     "range": [
+      -0.009,
+      0.051
+     ]
+    },
+    "half of the move is back within an hour, % of events": 51,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.108,
+     "wins %": 27
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.109,
+     "wins %": 43
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 252,
+    "days": 94,
+    "back after 1 min": {
+     "median": 0.003,
+     "mean": 0.012,
+     "twins": 0.0,
+     "more than twins": 0.012,
+     "range": [
+      -0.007,
+      0.031
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.031,
+     "mean": 0.033,
+     "twins": 0.0,
+     "more than twins": 0.033,
+     "range": [
+      0.007,
+      0.06
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.049,
+     "mean": 0.002,
+     "twins": 0.0,
+     "more than twins": 0.002,
+     "range": [
+      -0.068,
+      0.069
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.044,
+     "mean": 0.032,
+     "twins": 0.0,
+     "more than twins": 0.032,
+     "range": [
+      -0.072,
+      0.134
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.121,
+     "mean": 0.189,
+     "twins": 0.0,
+     "more than twins": 0.189,
+     "range": [
+      0.158,
+      0.227
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.407,
+     "mean": 0.7,
+     "twins": 0.0,
+     "more than twins": 0.7,
+     "range": [
+      0.544,
+      0.875
+     ]
+    },
+    "move before": {
+     "median": -0.031,
+     "mean": -0.048,
+     "twins": 0.0,
+     "more than twins": -0.048,
+     "range": [
+      -0.09,
+      -0.005
+     ]
+    },
+    "half of the move is back within an hour, % of events": 54,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.067,
+     "wins %": 33
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.068,
+     "wins %": 47
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 192,
+    "days": 75,
+    "back after 1 min": {
+     "median": 0.012,
+     "mean": 0.003,
+     "twins": 0.0,
+     "more than twins": 0.003,
+     "range": [
+      -0.018,
+      0.023
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.026,
+     "mean": 0.006,
+     "twins": 0.0,
+     "more than twins": 0.006,
+     "range": [
+      -0.037,
+      0.047
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.006,
+     "mean": 0.02,
+     "twins": 0.0,
+     "more than twins": 0.02,
+     "range": [
+      -0.045,
+      0.089
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.032,
+     "mean": -0.012,
+     "twins": 0.0,
+     "more than twins": -0.012,
+     "range": [
+      -0.13,
+      0.096
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.119,
+     "mean": 0.207,
+     "twins": 0.0,
+     "more than twins": 0.207,
+     "range": [
+      0.16,
+      0.262
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.443,
+     "mean": 0.672,
+     "twins": 0.0,
+     "more than twins": 0.672,
+     "range": [
+      0.53,
+      0.812
+     ]
+    },
+    "move before": {
+     "median": -0.003,
+     "mean": 0.033,
+     "twins": 0.0,
+     "more than twins": 0.033,
+     "range": [
+      -0.012,
+      0.082
+     ]
+    },
+    "half of the move is back within an hour, % of events": 53,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.094,
+     "wins %": 32
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.112,
+     "wins %": 47
+    }
+   }
+  },
+  "from 200 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 148,
+    "days": 86,
+    "back after 1 min": {
+     "median": 0.015,
+     "mean": 0.005,
+     "twins": 0.003,
+     "more than twins": 0.002,
+     "range": [
+      -0.029,
+      0.031
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.057,
+     "mean": 0.002,
+     "twins": -0.002,
+     "more than twins": 0.004,
+     "range": [
+      -0.053,
+      0.061
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.031,
+     "mean": -0.025,
+     "twins": -0.0,
+     "more than twins": -0.025,
+     "range": [
+      -0.117,
+      0.061
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.05,
+     "mean": 0.037,
+     "twins": 0.036,
+     "more than twins": 0.001,
+     "range": [
+      -0.124,
+      0.138
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.155,
+     "mean": 0.264,
+     "twins": 0.229,
+     "more than twins": 0.035,
+     "range": [
+      -0.011,
+      0.092
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.489,
+     "mean": 0.713,
+     "twins": 0.629,
+     "more than twins": 0.084,
+     "range": [
+      -0.031,
+      0.203
+     ]
+    },
+    "move before": {
+     "median": 0.459,
+     "mean": 0.525,
+     "twins": 0.488,
+     "more than twins": 0.038,
+     "range": [
+      0.025,
+      0.052
+     ]
+    },
+    "half of the move is back within an hour, % of events": 34,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.098,
+     "wins %": 41
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.063,
+     "wins %": 45
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 114,
+    "days": 81,
+    "back after 1 min": {
+     "median": 0.006,
+     "mean": -0.011,
+     "twins": 0.003,
+     "more than twins": -0.013,
+     "range": [
+      -0.046,
+      0.02
+     ]
+    },
+    "back after 5 min": {
+     "median": -0.013,
+     "mean": -0.051,
+     "twins": 0.033,
+     "more than twins": -0.083,
+     "range": [
+      -0.134,
+      -0.036
+     ]
+    },
+    "back after 15 min": {
+     "median": -0.05,
+     "mean": -0.092,
+     "twins": 0.05,
+     "more than twins": -0.142,
+     "range": [
+      -0.212,
+      -0.06
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.042,
+     "mean": -0.147,
+     "twins": 0.058,
+     "more than twins": -0.205,
+     "range": [
+      -0.335,
+      -0.066
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.175,
+     "mean": 0.301,
+     "twins": 0.2,
+     "more than twins": 0.101,
+     "range": [
+      0.046,
+      0.163
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.505,
+     "mean": 0.752,
+     "twins": 0.552,
+     "more than twins": 0.2,
+     "range": [
+      0.071,
+      0.35
+     ]
+    },
+    "move before": {
+     "median": 0.486,
+     "mean": 0.571,
+     "twins": 0.529,
+     "more than twins": 0.042,
+     "range": [
+      0.024,
+      0.062
+     ]
+    },
+    "half of the move is back within an hour, % of events": 31,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.151,
+     "wins %": 25
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.247,
+     "wins %": 39
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 108,
+    "days": 58,
+    "back after 1 min": {
+     "median": 0.031,
+     "mean": 0.014,
+     "twins": -0.002,
+     "more than twins": 0.016,
+     "range": [
+      -0.013,
+      0.044
+     ]
+    },
+    "back after 5 min": {
+     "median": -0.006,
+     "mean": -0.024,
+     "twins": -0.015,
+     "more than twins": -0.009,
+     "range": [
+      -0.09,
+      0.061
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.087,
+     "mean": 0.018,
+     "twins": 0.01,
+     "more than twins": 0.008,
+     "range": [
+      -0.1,
+      0.104
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.058,
+     "mean": -0.092,
+     "twins": -0.019,
+     "more than twins": -0.073,
+     "range": [
+      -0.259,
+      0.106
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.223,
+     "mean": 0.326,
+     "twins": 0.277,
+     "more than twins": 0.048,
+     "range": [
+      -0.002,
+      0.1
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.54,
+     "mean": 0.894,
+     "twins": 0.763,
+     "more than twins": 0.131,
+     "range": [
+      -0.097,
+      0.377
+     ]
+    },
+    "move before": {
+     "median": 0.469,
+     "mean": 0.587,
+     "twins": 0.552,
+     "more than twins": 0.035,
+     "range": [
+      0.018,
+      0.056
+     ]
+    },
+    "half of the move is back within an hour, % of events": 39,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.124,
+     "wins %": 38
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.192,
+     "wins %": 46
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 56,
+    "days": 32,
+    "back after 1 min": {
+     "median": 0.026,
+     "mean": 0.026,
+     "twins": 0.001,
+     "more than twins": 0.025,
+     "range": [
+      -0.028,
+      0.079
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.045,
+     "mean": 0.093,
+     "twins": 0.017,
+     "more than twins": 0.076,
+     "range": [
+      -0.016,
+      0.162
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.157,
+     "mean": 0.024,
+     "twins": 0.032,
+     "more than twins": -0.007,
+     "range": [
+      -0.161,
+      0.109
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.024,
+     "mean": -0.033,
+     "twins": 0.009,
+     "more than twins": -0.042,
+     "range": [
+      -0.275,
+      0.181
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.155,
+     "mean": 0.271,
+     "twins": 0.271,
+     "more than twins": 0.0,
+     "range": [
+      -0.067,
+      0.078
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.498,
+     "mean": 0.728,
+     "twins": 0.711,
+     "more than twins": 0.017,
+     "range": [
+      -0.177,
+      0.202
+     ]
+    },
+    "move before": {
+     "median": 0.593,
+     "mean": 0.724,
+     "twins": 0.642,
+     "more than twins": 0.082,
+     "range": [
+      0.044,
+      0.126
+     ]
+    },
+    "half of the move is back within an hour, % of events": 29,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.007,
+     "wins %": 43
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.133,
+     "wins %": 45
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 157,
+    "days": 90,
+    "back after 1 min": {
+     "median": -0.004,
+     "mean": -0.006,
+     "twins": 0.0,
+     "more than twins": -0.006,
+     "range": [
+      -0.023,
+      0.011
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.0,
+     "mean": -0.004,
+     "twins": 0.0,
+     "more than twins": -0.004,
+     "range": [
+      -0.041,
+      0.036
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.018,
+     "mean": 0.024,
+     "twins": 0.0,
+     "more than twins": 0.024,
+     "range": [
+      -0.063,
+      0.114
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.027,
+     "mean": 0.068,
+     "twins": 0.0,
+     "more than twins": 0.068,
+     "range": [
+      -0.053,
+      0.211
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.131,
+     "mean": 0.218,
+     "twins": 0.0,
+     "more than twins": 0.218,
+     "range": [
+      0.173,
+      0.261
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.43,
+     "mean": 0.615,
+     "twins": 0.0,
+     "more than twins": 0.615,
+     "range": [
+      0.501,
+      0.749
+     ]
+    },
+    "move before": {
+     "median": -0.042,
+     "mean": -0.053,
+     "twins": 0.0,
+     "more than twins": -0.053,
+     "range": [
+      -0.104,
+      -0.01
+     ]
+    },
+    "half of the move is back within an hour, % of events": 51,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.104,
+     "wins %": 36
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.032,
+     "wins %": 43
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 118,
+    "days": 82,
+    "back after 1 min": {
+     "median": -0.013,
+     "mean": -0.009,
+     "twins": 0.0,
+     "more than twins": -0.009,
+     "range": [
+      -0.035,
+      0.015
+     ]
+    },
+    "back after 5 min": {
+     "median": -0.008,
+     "mean": 0.003,
+     "twins": 0.0,
+     "more than twins": 0.003,
+     "range": [
+      -0.036,
+      0.047
+     ]
+    },
+    "back after 15 min": {
+     "median": -0.076,
+     "mean": -0.064,
+     "twins": 0.0,
+     "more than twins": -0.064,
+     "range": [
+      -0.12,
+      -0.004
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.017,
+     "mean": -0.08,
+     "twins": 0.0,
+     "more than twins": -0.08,
+     "range": [
+      -0.213,
+      0.048
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.127,
+     "mean": 0.206,
+     "twins": 0.0,
+     "more than twins": 0.206,
+     "range": [
+      0.166,
+      0.246
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.477,
+     "mean": 0.668,
+     "twins": 0.0,
+     "more than twins": 0.668,
+     "range": [
+      0.524,
+      0.827
+     ]
+    },
+    "move before": {
+     "median": 0.065,
+     "mean": 0.065,
+     "twins": 0.0,
+     "more than twins": 0.065,
+     "range": [
+      0.005,
+      0.123
+     ]
+    },
+    "half of the move is back within an hour, % of events": 49,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.097,
+     "wins %": 30
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.18,
+     "wins %": 41
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 114,
+    "days": 61,
+    "back after 1 min": {
+     "median": 0.012,
+     "mean": 0.018,
+     "twins": 0.0,
+     "more than twins": 0.018,
+     "range": [
+      -0.009,
+      0.043
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.007,
+     "mean": 0.015,
+     "twins": 0.0,
+     "more than twins": 0.015,
+     "range": [
+      -0.042,
+      0.063
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.048,
+     "mean": -0.079,
+     "twins": 0.0,
+     "more than twins": -0.079,
+     "range": [
+      -0.207,
+      0.035
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.012,
+     "mean": -0.095,
+     "twins": 0.0,
+     "more than twins": -0.095,
+     "range": [
+      -0.257,
+      0.067
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.123,
+     "mean": 0.217,
+     "twins": 0.0,
+     "more than twins": 0.217,
+     "range": [
+      0.166,
+      0.27
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.503,
+     "mean": 0.858,
+     "twins": 0.0,
+     "more than twins": 0.858,
+     "range": [
+      0.591,
+      1.153
+     ]
+    },
+    "move before": {
+     "median": -0.066,
+     "mean": -0.092,
+     "twins": 0.0,
+     "more than twins": -0.092,
+     "range": [
+      -0.193,
+      -0.003
+     ]
+    },
+    "half of the move is back within an hour, % of events": 49,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.085,
+     "wins %": 37
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.195,
+     "wins %": 40
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 66,
+    "days": 39,
+    "back after 1 min": {
+     "median": 0.027,
+     "mean": 0.032,
+     "twins": 0.0,
+     "more than twins": 0.032,
+     "range": [
+      -0.007,
+      0.079
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.035,
+     "mean": -0.012,
+     "twins": 0.0,
+     "more than twins": -0.012,
+     "range": [
+      -0.103,
+      0.074
+     ]
+    },
+    "back after 15 min": {
+     "median": -0.028,
+     "mean": -0.059,
+     "twins": 0.0,
+     "more than twins": -0.059,
+     "range": [
+      -0.167,
+      0.034
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.044,
+     "mean": -0.081,
+     "twins": 0.0,
+     "more than twins": -0.081,
+     "range": [
+      -0.234,
+      0.076
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.134,
+     "mean": 0.269,
+     "twins": 0.0,
+     "more than twins": 0.269,
+     "range": [
+      0.191,
+      0.372
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.62,
+     "mean": 0.819,
+     "twins": 0.0,
+     "more than twins": 0.819,
+     "range": [
+      0.656,
+      1.005
+     ]
+    },
+    "move before": {
+     "median": -0.007,
+     "mean": 0.047,
+     "twins": 0.0,
+     "more than twins": 0.047,
+     "range": [
+      -0.041,
+      0.136
+     ]
+    },
+    "half of the move is back within an hour, % of events": 45,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.112,
+     "wins %": 35
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.181,
+     "wins %": 42
+    }
+   }
+  }
+ },
+ "ETH": {
+  "upto": "2026-12-24 23:59",
+  "from 10 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 1065,
+    "days": 229,
+    "back after 1 min": {
+     "median": 0.011,
+     "mean": -0.002,
+     "twins": 0.004,
+     "more than twins": -0.006,
+     "range": [
+      -0.016,
+      0.004
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.03,
+     "mean": -0.001,
+     "twins": 0.007,
+     "more than twins": -0.009,
+     "range": [
+      -0.029,
+      0.011
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.048,
+     "mean": 0.0,
+     "twins": 0.025,
+     "more than twins": -0.025,
+     "range": [
+      -0.055,
+      0.001
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.053,
+     "mean": -0.006,
+     "twins": 0.043,
+     "more than twins": -0.049,
+     "range": [
+      -0.096,
+      0.001
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.145,
+     "mean": 0.24,
+     "twins": 0.214,
+     "more than twins": 0.027,
+     "range": [
+      0.009,
+      0.044
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.437,
+     "mean": 0.695,
+     "twins": 0.637,
+     "more than twins": 0.058,
+     "range": [
+      0.007,
+      0.115
+     ]
+    },
+    "move before": {
+     "median": 0.395,
+     "mean": 0.436,
+     "twins": 0.412,
+     "more than twins": 0.024,
+     "range": [
+      0.019,
+      0.03
+     ]
+    },
+    "half of the move is back within an hour, % of events": 41,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.101,
+     "wins %": 35
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.106,
+     "wins %": 46
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 1063,
+    "days": 231,
+    "back after 1 min": {
+     "median": 0.018,
+     "mean": 0.004,
+     "twins": 0.004,
+     "more than twins": 0.0,
+     "range": [
+      -0.009,
+      0.009
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.035,
+     "mean": -0.01,
+     "twins": 0.004,
+     "more than twins": -0.014,
+     "range": [
+      -0.032,
+      0.004
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.039,
+     "mean": -0.018,
+     "twins": 0.02,
+     "more than twins": -0.038,
+     "range": [
+      -0.068,
+      -0.008
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.058,
+     "mean": -0.003,
+     "twins": 0.028,
+     "more than twins": -0.031,
+     "range": [
+      -0.099,
+      0.031
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.138,
+     "mean": 0.243,
+     "twins": 0.209,
+     "more than twins": 0.034,
+     "range": [
+      0.013,
+      0.056
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.408,
+     "mean": 0.665,
+     "twins": 0.614,
+     "more than twins": 0.051,
+     "range": [
+      -0.005,
+      0.113
+     ]
+    },
+    "move before": {
+     "median": 0.383,
+     "mean": 0.44,
+     "twins": 0.419,
+     "more than twins": 0.021,
+     "range": [
+      0.017,
+      0.025
+     ]
+    },
+    "half of the move is back within an hour, % of events": 40,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.11,
+     "wins %": 35
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.103,
+     "wins %": 47
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 575,
+    "days": 114,
+    "back after 1 min": {
+     "median": 0.015,
+     "mean": -0.0,
+     "twins": 0.005,
+     "more than twins": -0.005,
+     "range": [
+      -0.019,
+      0.009
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.02,
+     "mean": -0.003,
+     "twins": 0.014,
+     "more than twins": -0.017,
+     "range": [
+      -0.041,
+      0.008
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.031,
+     "mean": -0.023,
+     "twins": 0.015,
+     "more than twins": -0.038,
+     "range": [
+      -0.084,
+      0.005
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.02,
+     "mean": -0.056,
+     "twins": 0.009,
+     "more than twins": -0.065,
+     "range": [
+      -0.132,
+      0.002
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.16,
+     "mean": 0.246,
+     "twins": 0.201,
+     "more than twins": 0.046,
+     "range": [
+      0.024,
+      0.067
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.469,
+     "mean": 0.74,
+     "twins": 0.63,
+     "more than twins": 0.11,
+     "range": [
+      0.041,
+      0.186
+     ]
+    },
+    "move before": {
+     "median": 0.353,
+     "mean": 0.395,
+     "twins": 0.374,
+     "more than twins": 0.021,
+     "range": [
+      0.016,
+      0.027
+     ]
+    },
+    "half of the move is back within an hour, % of events": 40,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.103,
+     "wins %": 34
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.156,
+     "wins %": 45
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 525,
+    "days": 118,
+    "back after 1 min": {
+     "median": 0.023,
+     "mean": 0.008,
+     "twins": 0.006,
+     "more than twins": 0.002,
+     "range": [
+      -0.011,
+      0.015
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.048,
+     "mean": 0.013,
+     "twins": 0.015,
+     "more than twins": -0.002,
+     "range": [
+      -0.032,
+      0.026
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.06,
+     "mean": 0.022,
+     "twins": 0.01,
+     "more than twins": 0.011,
+     "range": [
+      -0.034,
+      0.056
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.081,
+     "mean": 0.0,
+     "twins": -0.001,
+     "more than twins": 0.001,
+     "range": [
+      -0.079,
+      0.086
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.131,
+     "mean": 0.234,
+     "twins": 0.196,
+     "more than twins": 0.038,
+     "range": [
+      0.014,
+      0.066
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.348,
+     "mean": 0.615,
+     "twins": 0.624,
+     "more than twins": -0.009,
+     "range": [
+      -0.076,
+      0.058
+     ]
+    },
+    "move before": {
+     "median": 0.35,
+     "mean": 0.416,
+     "twins": 0.394,
+     "more than twins": 0.022,
+     "range": [
+      0.015,
+      0.031
+     ]
+    },
+    "half of the move is back within an hour, % of events": 41,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.087,
+     "wins %": 36
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.1,
+     "wins %": 48
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 1191,
+    "days": 231,
+    "back after 1 min": {
+     "median": 0.005,
+     "mean": 0.001,
+     "twins": 0.0,
+     "more than twins": 0.001,
+     "range": [
+      -0.006,
+      0.007
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.005,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.018,
+      0.013
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.026,
+     "mean": -0.008,
+     "twins": 0.0,
+     "more than twins": -0.008,
+     "range": [
+      -0.036,
+      0.019
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.048,
+     "mean": 0.011,
+     "twins": 0.0,
+     "more than twins": 0.011,
+     "range": [
+      -0.036,
+      0.06
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.121,
+     "mean": 0.189,
+     "twins": 0.0,
+     "more than twins": 0.189,
+     "range": [
+      0.174,
+      0.205
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.423,
+     "mean": 0.657,
+     "twins": 0.0,
+     "more than twins": 0.657,
+     "range": [
+      0.597,
+      0.725
+     ]
+    },
+    "move before": {
+     "median": -0.03,
+     "mean": -0.039,
+     "twins": 0.0,
+     "more than twins": -0.039,
+     "range": [
+      -0.055,
+      -0.022
+     ]
+    },
+    "half of the move is back within an hour, % of events": 54,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.103,
+     "wins %": 28
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.089,
+     "wins %": 45
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 1201,
+    "days": 238,
+    "back after 1 min": {
+     "median": 0.003,
+     "mean": -0.005,
+     "twins": 0.0,
+     "more than twins": -0.005,
+     "range": [
+      -0.012,
+      0.001
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.008,
+     "mean": -0.012,
+     "twins": 0.0,
+     "more than twins": -0.012,
+     "range": [
+      -0.027,
+      0.003
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.013,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.025,
+      0.023
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.039,
+     "mean": -0.005,
+     "twins": 0.0,
+     "more than twins": -0.005,
+     "range": [
+      -0.065,
+      0.056
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.115,
+     "mean": 0.194,
+     "twins": 0.0,
+     "more than twins": 0.194,
+     "range": [
+      0.176,
+      0.211
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.382,
+     "mean": 0.63,
+     "twins": 0.0,
+     "more than twins": 0.63,
+     "range": [
+      0.575,
+      0.69
+     ]
+    },
+    "move before": {
+     "median": 0.01,
+     "mean": 0.007,
+     "twins": 0.0,
+     "more than twins": 0.007,
+     "range": [
+      -0.006,
+      0.021
+     ]
+    },
+    "half of the move is back within an hour, % of events": 53,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.112,
+     "wins %": 27
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.105,
+     "wins %": 45
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 645,
+    "days": 115,
+    "back after 1 min": {
+     "median": -0.001,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.014,
+      0.007
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.014,
+     "mean": 0.003,
+     "twins": 0.0,
+     "more than twins": 0.003,
+     "range": [
+      -0.018,
+      0.025
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.005,
+     "mean": -0.035,
+     "twins": 0.0,
+     "more than twins": -0.035,
+     "range": [
+      -0.066,
+      -0.005
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.018,
+     "mean": -0.055,
+     "twins": 0.0,
+     "more than twins": -0.055,
+     "range": [
+      -0.111,
+      0.007
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.13,
+     "mean": 0.19,
+     "twins": 0.0,
+     "more than twins": 0.19,
+     "range": [
+      0.17,
+      0.21
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.444,
+     "mean": 0.685,
+     "twins": 0.0,
+     "more than twins": 0.685,
+     "range": [
+      0.61,
+      0.771
+     ]
+    },
+    "move before": {
+     "median": -0.028,
+     "mean": -0.035,
+     "twins": 0.0,
+     "more than twins": -0.035,
+     "range": [
+      -0.06,
+      -0.011
+     ]
+    },
+    "half of the move is back within an hour, % of events": 50,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.097,
+     "wins %": 29
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.155,
+     "wins %": 40
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 615,
+    "days": 118,
+    "back after 1 min": {
+     "median": 0.003,
+     "mean": -0.003,
+     "twins": 0.0,
+     "more than twins": -0.003,
+     "range": [
+      -0.013,
+      0.007
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.015,
+     "mean": 0.003,
+     "twins": 0.0,
+     "more than twins": 0.003,
+     "range": [
+      -0.019,
+      0.024
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.026,
+     "mean": 0.012,
+     "twins": 0.0,
+     "more than twins": 0.012,
+     "range": [
+      -0.033,
+      0.056
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.058,
+     "mean": 0.009,
+     "twins": 0.0,
+     "more than twins": 0.009,
+     "range": [
+      -0.066,
+      0.11
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.105,
+     "mean": 0.184,
+     "twins": 0.0,
+     "more than twins": 0.184,
+     "range": [
+      0.159,
+      0.211
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.351,
+     "mean": 0.597,
+     "twins": 0.0,
+     "more than twins": 0.597,
+     "range": [
+      0.521,
+      0.675
+     ]
+    },
+    "move before": {
+     "median": 0.008,
+     "mean": 0.002,
+     "twins": 0.0,
+     "more than twins": 0.002,
+     "range": [
+      -0.024,
+      0.029
+     ]
+    },
+    "half of the move is back within an hour, % of events": 54,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.097,
+     "wins %": 30
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.091,
+     "wins %": 47
+    }
+   }
+  },
+  "from 50 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 460,
+    "days": 176,
+    "back after 1 min": {
+     "median": 0.01,
+     "mean": -0.01,
+     "twins": 0.003,
+     "more than twins": -0.013,
+     "range": [
+      -0.032,
+      0.005
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.04,
+     "mean": -0.001,
+     "twins": 0.021,
+     "more than twins": -0.022,
+     "range": [
+      -0.06,
+      0.019
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.056,
+     "mean": -0.018,
+     "twins": 0.039,
+     "more than twins": -0.057,
+     "range": [
+      -0.117,
+      -0.006
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.143,
+     "mean": 0.017,
+     "twins": 0.052,
+     "more than twins": -0.035,
+     "range": [
+      -0.118,
+      0.044
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.193,
+     "mean": 0.325,
+     "twins": 0.256,
+     "more than twins": 0.069,
+     "range": [
+      0.031,
+      0.112
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.525,
+     "mean": 0.819,
+     "twins": 0.716,
+     "more than twins": 0.103,
+     "range": [
+      0.013,
+      0.226
+     ]
+    },
+    "move before": {
+     "median": 0.521,
+     "mean": 0.574,
+     "twins": 0.532,
+     "more than twins": 0.042,
+     "range": [
+      0.032,
+      0.052
+     ]
+    },
+    "half of the move is back within an hour, % of events": 42,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.101,
+     "wins %": 40
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.083,
+     "wins %": 52
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 468,
+    "days": 185,
+    "back after 1 min": {
+     "median": 0.023,
+     "mean": -0.003,
+     "twins": 0.004,
+     "more than twins": -0.007,
+     "range": [
+      -0.031,
+      0.012
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.059,
+     "mean": 0.002,
+     "twins": -0.007,
+     "more than twins": 0.01,
+     "range": [
+      -0.026,
+      0.044
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.094,
+     "mean": 0.002,
+     "twins": -0.005,
+     "more than twins": 0.007,
+     "range": [
+      -0.046,
+      0.06
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.1,
+     "mean": 0.021,
+     "twins": -0.016,
+     "more than twins": 0.037,
+     "range": [
+      -0.091,
+      0.168
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.173,
+     "mean": 0.327,
+     "twins": 0.263,
+     "more than twins": 0.064,
+     "range": [
+      0.023,
+      0.102
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.472,
+     "mean": 0.775,
+     "twins": 0.76,
+     "more than twins": 0.015,
+     "range": [
+      -0.097,
+      0.145
+     ]
+    },
+    "move before": {
+     "median": 0.551,
+     "mean": 0.63,
+     "twins": 0.578,
+     "more than twins": 0.052,
+     "range": [
+      0.041,
+      0.064
+     ]
+    },
+    "half of the move is back within an hour, % of events": 42,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.098,
+     "wins %": 42
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.079,
+     "wins %": 50
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 249,
+    "days": 97,
+    "back after 1 min": {
+     "median": 0.032,
+     "mean": 0.01,
+     "twins": 0.002,
+     "more than twins": 0.008,
+     "range": [
+      -0.018,
+      0.037
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.024,
+     "mean": -0.003,
+     "twins": 0.009,
+     "more than twins": -0.012,
+     "range": [
+      -0.061,
+      0.04
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.117,
+     "mean": -0.039,
+     "twins": -0.037,
+     "more than twins": -0.001,
+     "range": [
+      -0.1,
+      0.084
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.124,
+     "mean": -0.062,
+     "twins": -0.088,
+     "more than twins": 0.026,
+     "range": [
+      -0.105,
+      0.154
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.224,
+     "mean": 0.346,
+     "twins": 0.287,
+     "more than twins": 0.059,
+     "range": [
+      0.002,
+      0.108
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.519,
+     "mean": 0.921,
+     "twins": 0.807,
+     "more than twins": 0.114,
+     "range": [
+      -0.047,
+      0.288
+     ]
+    },
+    "move before": {
+     "median": 0.542,
+     "mean": 0.626,
+     "twins": 0.586,
+     "more than twins": 0.04,
+     "range": [
+      0.028,
+      0.054
+     ]
+    },
+    "half of the move is back within an hour, % of events": 39,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.103,
+     "wins %": 42
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.162,
+     "wins %": 51
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 188,
+    "days": 85,
+    "back after 1 min": {
+     "median": 0.036,
+     "mean": 0.023,
+     "twins": 0.01,
+     "more than twins": 0.013,
+     "range": [
+      -0.019,
+      0.041
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.079,
+     "mean": 0.02,
+     "twins": 0.033,
+     "more than twins": -0.013,
+     "range": [
+      -0.074,
+      0.042
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.111,
+     "mean": 0.023,
+     "twins": 0.029,
+     "more than twins": -0.006,
+     "range": [
+      -0.084,
+      0.074
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.142,
+     "mean": -0.018,
+     "twins": 0.023,
+     "more than twins": -0.04,
+     "range": [
+      -0.177,
+      0.107
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.196,
+     "mean": 0.349,
+     "twins": 0.251,
+     "more than twins": 0.098,
+     "range": [
+      0.044,
+      0.16
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.474,
+     "mean": 0.79,
+     "twins": 0.752,
+     "more than twins": 0.037,
+     "range": [
+      -0.099,
+      0.165
+     ]
+    },
+    "move before": {
+     "median": 0.622,
+     "mean": 0.703,
+     "twins": 0.637,
+     "more than twins": 0.065,
+     "range": [
+      0.046,
+      0.088
+     ]
+    },
+    "half of the move is back within an hour, % of events": 40,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.08,
+     "wins %": 45
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.118,
+     "wins %": 52
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 507,
+    "days": 189,
+    "back after 1 min": {
+     "median": 0.007,
+     "mean": 0.0,
+     "twins": 0.0,
+     "more than twins": 0.0,
+     "range": [
+      -0.011,
+      0.01
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.016,
+     "mean": -0.005,
+     "twins": 0.0,
+     "more than twins": -0.005,
+     "range": [
+      -0.032,
+      0.022
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.044,
+     "mean": -0.01,
+     "twins": 0.0,
+     "more than twins": -0.01,
+     "range": [
+      -0.053,
+      0.033
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.072,
+     "mean": 0.025,
+     "twins": 0.0,
+     "more than twins": 0.025,
+     "range": [
+      -0.054,
+      0.112
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.141,
+     "mean": 0.237,
+     "twins": 0.0,
+     "more than twins": 0.237,
+     "range": [
+      0.213,
+      0.266
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.473,
+     "mean": 0.726,
+     "twins": 0.0,
+     "more than twins": 0.726,
+     "range": [
+      0.632,
+      0.816
+     ]
+    },
+    "move before": {
+     "median": -0.035,
+     "mean": -0.048,
+     "twins": 0.0,
+     "more than twins": -0.048,
+     "range": [
+      -0.079,
+      -0.017
+     ]
+    },
+    "half of the move is back within an hour, % of events": 57,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.105,
+     "wins %": 34
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.075,
+     "wins %": 48
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 512,
+    "days": 194,
+    "back after 1 min": {
+     "median": 0.0,
+     "mean": -0.019,
+     "twins": 0.0,
+     "more than twins": -0.019,
+     "range": [
+      -0.035,
+      -0.006
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.009,
+     "mean": -0.016,
+     "twins": 0.0,
+     "more than twins": -0.016,
+     "range": [
+      -0.045,
+      0.012
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.023,
+     "mean": 0.024,
+     "twins": 0.0,
+     "more than twins": 0.024,
+     "range": [
+      -0.017,
+      0.066
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.069,
+     "mean": 0.029,
+     "twins": 0.0,
+     "more than twins": 0.029,
+     "range": [
+      -0.083,
+      0.136
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.146,
+     "mean": 0.248,
+     "twins": 0.0,
+     "more than twins": 0.248,
+     "range": [
+      0.217,
+      0.28
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.452,
+     "mean": 0.7,
+     "twins": 0.0,
+     "more than twins": 0.7,
+     "range": [
+      0.609,
+      0.801
+     ]
+    },
+    "move before": {
+     "median": 0.002,
+     "mean": 0.008,
+     "twins": 0.0,
+     "more than twins": 0.008,
+     "range": [
+      -0.021,
+      0.038
+     ]
+    },
+    "half of the move is back within an hour, % of events": 55,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.116,
+     "wins %": 30
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.071,
+     "wins %": 48
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 259,
+    "days": 98,
+    "back after 1 min": {
+     "median": 0.009,
+     "mean": 0.01,
+     "twins": 0.0,
+     "more than twins": 0.01,
+     "range": [
+      -0.012,
+      0.032
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.023,
+     "mean": 0.011,
+     "twins": 0.0,
+     "more than twins": 0.011,
+     "range": [
+      -0.03,
+      0.058
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.053,
+     "mean": -0.013,
+     "twins": 0.0,
+     "more than twins": -0.013,
+     "range": [
+      -0.073,
+      0.047
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.071,
+     "mean": -0.032,
+     "twins": 0.0,
+     "more than twins": -0.032,
+     "range": [
+      -0.144,
+      0.08
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.158,
+     "mean": 0.249,
+     "twins": 0.0,
+     "more than twins": 0.249,
+     "range": [
+      0.216,
+      0.291
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.464,
+     "mean": 0.796,
+     "twins": 0.0,
+     "more than twins": 0.796,
+     "range": [
+      0.656,
+      0.954
+     ]
+    },
+    "move before": {
+     "median": -0.017,
+     "mean": -0.018,
+     "twins": 0.0,
+     "more than twins": -0.018,
+     "range": [
+      -0.066,
+      0.031
+     ]
+    },
+    "half of the move is back within an hour, % of events": 54,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.089,
+     "wins %": 36
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.132,
+     "wins %": 47
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 216,
+    "days": 91,
+    "back after 1 min": {
+     "median": 0.009,
+     "mean": -0.004,
+     "twins": 0.0,
+     "more than twins": -0.004,
+     "range": [
+      -0.026,
+      0.014
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.031,
+     "mean": 0.007,
+     "twins": 0.0,
+     "more than twins": 0.007,
+     "range": [
+      -0.039,
+      0.051
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.026,
+     "mean": -0.045,
+     "twins": 0.0,
+     "more than twins": -0.045,
+     "range": [
+      -0.119,
+      0.033
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.06,
+     "mean": -0.069,
+     "twins": 0.0,
+     "more than twins": -0.069,
+     "range": [
+      -0.198,
+      0.049
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.145,
+     "mean": 0.226,
+     "twins": 0.0,
+     "more than twins": 0.226,
+     "range": [
+      0.181,
+      0.275
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.471,
+     "mean": 0.744,
+     "twins": 0.0,
+     "more than twins": 0.744,
+     "range": [
+      0.624,
+      0.869
+     ]
+    },
+    "move before": {
+     "median": -0.005,
+     "mean": -0.004,
+     "twins": 0.0,
+     "more than twins": -0.004,
+     "range": [
+      -0.061,
+      0.058
+     ]
+    },
+    "half of the move is back within an hour, % of events": 54,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.093,
+     "wins %": 37
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.169,
+     "wins %": 47
+    }
+   }
+  },
+  "from 200 wan dollars": {
+   "first 8 months, longs liquidated": {
+    "events": 195,
+    "days": 108,
+    "back after 1 min": {
+     "median": 0.022,
+     "mean": 0.002,
+     "twins": 0.006,
+     "more than twins": -0.004,
+     "range": [
+      -0.038,
+      0.029
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.062,
+     "mean": 0.019,
+     "twins": 0.022,
+     "more than twins": -0.004,
+     "range": [
+      -0.092,
+      0.075
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.083,
+     "mean": -0.013,
+     "twins": 0.048,
+     "more than twins": -0.061,
+     "range": [
+      -0.169,
+      0.044
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.074,
+     "mean": 0.015,
+     "twins": 0.105,
+     "more than twins": -0.09,
+     "range": [
+      -0.261,
+      0.071
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.189,
+     "mean": 0.375,
+     "twins": 0.286,
+     "more than twins": 0.089,
+     "range": [
+      0.011,
+      0.182
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.546,
+     "mean": 0.965,
+     "twins": 0.72,
+     "more than twins": 0.245,
+     "range": [
+      0.059,
+      0.454
+     ]
+    },
+    "move before": {
+     "median": 0.597,
+     "mean": 0.7,
+     "twins": 0.637,
+     "more than twins": 0.064,
+     "range": [
+      0.044,
+      0.085
+     ]
+    },
+    "half of the move is back within an hour, % of events": 38,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.081,
+     "wins %": 46
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.085,
+     "wins %": 48
+    }
+   },
+   "first 8 months, shorts liquidated": {
+    "events": 154,
+    "days": 96,
+    "back after 1 min": {
+     "median": -0.008,
+     "mean": -0.049,
+     "twins": 0.02,
+     "more than twins": -0.068,
+     "range": [
+      -0.124,
+      -0.019
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.023,
+     "mean": -0.04,
+     "twins": 0.029,
+     "more than twins": -0.069,
+     "range": [
+      -0.142,
+      -0.001
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.036,
+     "mean": -0.098,
+     "twins": 0.01,
+     "more than twins": -0.108,
+     "range": [
+      -0.207,
+      0.002
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.065,
+     "mean": -0.226,
+     "twins": -0.016,
+     "more than twins": -0.21,
+     "range": [
+      -0.456,
+      -0.007
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.269,
+     "mean": 0.433,
+     "twins": 0.282,
+     "more than twins": 0.151,
+     "range": [
+      0.069,
+      0.237
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.669,
+     "mean": 1.053,
+     "twins": 0.77,
+     "more than twins": 0.283,
+     "range": [
+      0.064,
+      0.548
+     ]
+    },
+    "move before": {
+     "median": 0.65,
+     "mean": 0.786,
+     "twins": 0.724,
+     "more than twins": 0.062,
+     "range": [
+      0.043,
+      0.081
+     ]
+    },
+    "half of the move is back within an hour, % of events": 29,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.14,
+     "wins %": 39
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.326,
+     "wins %": 41
+    }
+   },
+   "last 4 months, longs liquidated": {
+    "events": 101,
+    "days": 61,
+    "back after 1 min": {
+     "median": -0.005,
+     "mean": -0.031,
+     "twins": 0.007,
+     "more than twins": -0.039,
+     "range": [
+      -0.084,
+      0.008
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.0,
+     "mean": -0.092,
+     "twins": 0.009,
+     "more than twins": -0.101,
+     "range": [
+      -0.199,
+      -0.002
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.076,
+     "mean": -0.141,
+     "twins": 0.006,
+     "more than twins": -0.147,
+     "range": [
+      -0.316,
+      0.003
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.059,
+     "mean": -0.187,
+     "twins": -0.012,
+     "more than twins": -0.174,
+     "range": [
+      -0.42,
+      0.039
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.395,
+     "mean": 0.529,
+     "twins": 0.323,
+     "more than twins": 0.206,
+     "range": [
+      0.105,
+      0.306
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.583,
+     "mean": 1.237,
+     "twins": 0.844,
+     "more than twins": 0.393,
+     "range": [
+      0.125,
+      0.682
+     ]
+    },
+    "move before": {
+     "median": 0.756,
+     "mean": 0.811,
+     "twins": 0.747,
+     "more than twins": 0.065,
+     "range": [
+      0.038,
+      0.099
+     ]
+    },
+    "half of the move is back within an hour, % of events": 39,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.192,
+     "wins %": 39
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.287,
+     "wins %": 47
+    }
+   },
+   "last 4 months, shorts liquidated": {
+    "events": 63,
+    "days": 43,
+    "back after 1 min": {
+     "median": -0.005,
+     "mean": -0.032,
+     "twins": -0.015,
+     "more than twins": -0.017,
+     "range": [
+      -0.072,
+      0.033
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.046,
+     "mean": -0.046,
+     "twins": 0.015,
+     "more than twins": -0.062,
+     "range": [
+      -0.195,
+      0.066
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.033,
+     "mean": -0.011,
+     "twins": -0.018,
+     "more than twins": 0.007,
+     "range": [
+      -0.194,
+      0.172
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.167,
+     "mean": 0.051,
+     "twins": -0.065,
+     "more than twins": 0.116,
+     "range": [
+      -0.139,
+      0.37
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.305,
+     "mean": 0.456,
+     "twins": 0.335,
+     "more than twins": 0.12,
+     "range": [
+      0.023,
+      0.219
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.515,
+     "mean": 0.858,
+     "twins": 0.833,
+     "more than twins": 0.025,
+     "range": [
+      -0.223,
+      0.261
+     ]
+    },
+    "move before": {
+     "median": 0.747,
+     "mean": 0.871,
+     "twins": 0.789,
+     "more than twins": 0.083,
+     "range": [
+      0.047,
+      0.121
+     ]
+    },
+    "half of the move is back within an hour, % of events": 41,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.146,
+     "wins %": 44
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.049,
+     "wins %": 57
+    }
+   },
+   "after the wave is over, first 8 months, longs liquidated": {
+    "events": 205,
+    "days": 111,
+    "back after 1 min": {
+     "median": 0.001,
+     "mean": -0.017,
+     "twins": 0.0,
+     "more than twins": -0.017,
+     "range": [
+      -0.033,
+      0.003
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.019,
+     "mean": -0.018,
+     "twins": 0.0,
+     "more than twins": -0.018,
+     "range": [
+      -0.06,
+      0.024
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.001,
+     "mean": -0.063,
+     "twins": 0.0,
+     "more than twins": -0.063,
+     "range": [
+      -0.15,
+      0.024
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.064,
+     "mean": 0.016,
+     "twins": 0.0,
+     "more than twins": 0.016,
+     "range": [
+      -0.129,
+      0.167
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.159,
+     "mean": 0.278,
+     "twins": 0.0,
+     "more than twins": 0.278,
+     "range": [
+      0.232,
+      0.331
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.56,
+     "mean": 0.875,
+     "twins": 0.0,
+     "more than twins": 0.875,
+     "range": [
+      0.734,
+      1.023
+     ]
+    },
+    "move before": {
+     "median": -0.009,
+     "mean": -0.04,
+     "twins": 0.0,
+     "more than twins": -0.04,
+     "range": [
+      -0.1,
+      0.019
+     ]
+    },
+    "half of the move is back within an hour, % of events": 53,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.118,
+     "wins %": 37
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.084,
+     "wins %": 47
+    }
+   },
+   "after the wave is over, first 8 months, shorts liquidated": {
+    "events": 162,
+    "days": 100,
+    "back after 1 min": {
+     "median": 0.002,
+     "mean": -0.023,
+     "twins": 0.0,
+     "more than twins": -0.023,
+     "range": [
+      -0.053,
+      0.004
+     ]
+    },
+    "back after 5 min": {
+     "median": -0.003,
+     "mean": -0.061,
+     "twins": 0.0,
+     "more than twins": -0.061,
+     "range": [
+      -0.123,
+      -0.005
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.037,
+     "mean": -0.024,
+     "twins": 0.0,
+     "more than twins": -0.024,
+     "range": [
+      -0.094,
+      0.049
+     ]
+    },
+    "back after 60 min": {
+     "median": -0.005,
+     "mean": -0.118,
+     "twins": 0.0,
+     "more than twins": -0.118,
+     "range": [
+      -0.331,
+      0.053
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.159,
+     "mean": 0.323,
+     "twins": 0.0,
+     "more than twins": 0.323,
+     "range": [
+      0.257,
+      0.389
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.545,
+     "mean": 0.857,
+     "twins": 0.0,
+     "more than twins": 0.857,
+     "range": [
+      0.663,
+      1.137
+     ]
+    },
+    "move before": {
+     "median": 0.032,
+     "mean": 0.028,
+     "twins": 0.0,
+     "more than twins": 0.028,
+     "range": [
+      -0.039,
+      0.09
+     ]
+    },
+    "half of the move is back within an hour, % of events": 50,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.161,
+     "wins %": 29
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.218,
+     "wins %": 41
+    }
+   },
+   "after the wave is over, last 4 months, longs liquidated": {
+    "events": 106,
+    "days": 64,
+    "back after 1 min": {
+     "median": 0.008,
+     "mean": -0.011,
+     "twins": 0.0,
+     "more than twins": -0.011,
+     "range": [
+      -0.054,
+      0.029
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.043,
+     "mean": -0.007,
+     "twins": 0.0,
+     "more than twins": -0.007,
+     "range": [
+      -0.081,
+      0.064
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.066,
+     "mean": -0.04,
+     "twins": 0.0,
+     "more than twins": -0.04,
+     "range": [
+      -0.157,
+      0.077
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.158,
+     "mean": -0.058,
+     "twins": 0.0,
+     "more than twins": -0.058,
+     "range": [
+      -0.283,
+      0.146
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.198,
+     "mean": 0.323,
+     "twins": 0.0,
+     "more than twins": 0.323,
+     "range": [
+      0.257,
+      0.396
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.492,
+     "mean": 0.966,
+     "twins": 0.0,
+     "more than twins": 0.966,
+     "range": [
+      0.708,
+      1.247
+     ]
+    },
+    "move before": {
+     "median": -0.018,
+     "mean": 0.04,
+     "twins": 0.0,
+     "more than twins": 0.04,
+     "range": [
+      -0.053,
+      0.131
+     ]
+    },
+    "half of the move is back within an hour, % of events": 58,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.107,
+     "wins %": 39
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.158,
+     "wins %": 53
+    }
+   },
+   "after the wave is over, last 4 months, shorts liquidated": {
+    "events": 67,
+    "days": 45,
+    "back after 1 min": {
+     "median": 0.021,
+     "mean": 0.014,
+     "twins": 0.0,
+     "more than twins": 0.014,
+     "range": [
+      -0.027,
+      0.054
+     ]
+    },
+    "back after 5 min": {
+     "median": 0.063,
+     "mean": 0.026,
+     "twins": 0.0,
+     "more than twins": 0.026,
+     "range": [
+      -0.102,
+      0.137
+     ]
+    },
+    "back after 15 min": {
+     "median": 0.031,
+     "mean": 0.016,
+     "twins": 0.0,
+     "more than twins": 0.016,
+     "range": [
+      -0.146,
+      0.199
+     ]
+    },
+    "back after 60 min": {
+     "median": 0.185,
+     "mean": 0.055,
+     "twins": 0.0,
+     "more than twins": 0.055,
+     "range": [
+      -0.124,
+      0.248
+     ]
+    },
+    "further within 5 min": {
+     "median": 0.153,
+     "mean": 0.23,
+     "twins": 0.0,
+     "more than twins": 0.23,
+     "range": [
+      0.15,
+      0.35
+     ]
+    },
+    "further within 60 min": {
+     "median": 0.486,
+     "mean": 0.73,
+     "twins": 0.0,
+     "more than twins": 0.73,
+     "range": [
+      0.554,
+      0.909
+     ]
+    },
+    "move before": {
+     "median": 0.084,
+     "mean": 0.13,
+     "twins": 0.0,
+     "more than twins": 0.13,
+     "range": [
+      0.042,
+      0.227
+     ]
+    },
+    "half of the move is back within an hour, % of events": 58,
+    "bought at the minute's close, sold 5 min later, after costs": {
+     "mean %": -0.074,
+     "wins %": 42
+    },
+    "the same, sold after 60 min": {
+     "mean %": -0.045,
+     "wins %": 58
+    }
+   }
+  }
+ }
+}

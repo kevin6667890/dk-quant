@@ -1,7 +1,7 @@
 'use strict';
 // Watches up to 10 Hyperliquid accounts (the exchange allows 10 users per address in its live feed) and says what they do: opened,
 // added, reduced, closed, turned round, liquidated. Read-only: it knows addresses, no keys, and places nothing.
-// WRITTEN AND TESTED, NOT RUNNING: nothing in server/ loads this file. How to put it on the server: README.md in this folder.
+// WRITTEN AND TESTED, NOT RUNNING: nothing in server/ loads this file. How to put it on the server: ../connect/apply.cjs.
 //
 // api: { connect(key, name, options) and drop(key) as in server/liq.cjs, log, file (state), event(e, text) called for every step,
 //   fill(u, f) every fill as it comes (for ../paper/live.cjs, may be left out), now() for tests }

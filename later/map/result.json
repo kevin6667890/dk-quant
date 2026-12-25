@@ -1,1 +1,206 @@
-{"BTC": {"turn": 1, "weights": {"5": 0.0, "10": 0.58, "20": 0.238, "33": 0.142, "50": 0.024, "100": 0.015}, "upto": "2026-12-24 23:55", "sizes": {"longs": {"hours": 2879, "explained by move and trading alone %": 66.2, "with the map %": 72.4, "rank correlation of map and real": 0.79, "of the move alone": 0.72}, "shorts": {"hours": 2879, "explained by move and trading alone %": 61.6, "with the map %": 68.1, "rank correlation of map and real": 0.76, "of the move alone": 0.66}}, "places": {"4 hours": {"before": {"days and sides": 709, "rows": 3472, "rank correlation beyond distance": 0.21, "range": [0.17, 0.25], "fullest row: real dollars against the usual": "1.39x", "emptiest row": "0.79x"}, "test": {"days and sides": 377, "rows": 2062, "rank correlation beyond distance": 0.19, "range": [0.14, 0.24], "fullest row: real dollars against the usual": "1.35x", "emptiest row": "0.79x"}}, "8 hours": {"before": {"days and sides": 564, "rows": 3101, "rank correlation beyond distance": 0.16, "range": [0.11, 0.2], "fullest row: real dollars against the usual": "1.25x", "emptiest row": "0.85x"}, "test": {"days and sides": 303, "rows": 1753, "rank correlation beyond distance": 0.18, "range": [0.13, 0.23], "fullest row: real dollars against the usual": "1.26x", "emptiest row": "0.80x"}}, "24 hours": {"before": {"days and sides": 199, "rows": 1110, "rank correlation beyond distance": 0.19, "range": [0.11, 0.26], "fullest row: real dollars against the usual": "1.15x", "emptiest row": "0.88x"}, "test": {"days and sides": 102, "rows": 623, "rank correlation beyond distance": 0.09, "range": [-0.02, 0.19], "fullest row: real dollars against the usual": "1.01x", "emptiest row": "0.92x"}}}}}
+{
+ "BTC": {
+  "turn": 1,
+  "weights": {
+   "5": 0.0,
+   "10": 0.58,
+   "20": 0.238,
+   "33": 0.142,
+   "50": 0.024,
+   "100": 0.015
+  },
+  "upto": "2026-12-24 23:55",
+  "sizes": {
+   "longs": {
+    "hours": 2879,
+    "explained by move and trading alone %": 66.2,
+    "with the map %": 72.4,
+    "rank correlation of map and real": 0.79,
+    "of the move alone": 0.72
+   },
+   "shorts": {
+    "hours": 2879,
+    "explained by move and trading alone %": 61.6,
+    "with the map %": 68.1,
+    "rank correlation of map and real": 0.76,
+    "of the move alone": 0.66
+   }
+  },
+  "places": {
+   "4 hours": {
+    "before": {
+     "days and sides": 709,
+     "rows": 3472,
+     "rank correlation beyond distance": 0.21,
+     "range": [
+      0.17,
+      0.25
+     ],
+     "fullest row: real dollars against the usual": "1.39x",
+     "emptiest row": "0.79x"
+    },
+    "test": {
+     "days and sides": 377,
+     "rows": 2062,
+     "rank correlation beyond distance": 0.19,
+     "range": [
+      0.14,
+      0.24
+     ],
+     "fullest row: real dollars against the usual": "1.35x",
+     "emptiest row": "0.79x"
+    }
+   },
+   "8 hours": {
+    "before": {
+     "days and sides": 564,
+     "rows": 3101,
+     "rank correlation beyond distance": 0.16,
+     "range": [
+      0.11,
+      0.2
+     ],
+     "fullest row: real dollars against the usual": "1.25x",
+     "emptiest row": "0.85x"
+    },
+    "test": {
+     "days and sides": 303,
+     "rows": 1753,
+     "rank correlation beyond distance": 0.18,
+     "range": [
+      0.13,
+      0.23
+     ],
+     "fullest row: real dollars against the usual": "1.26x",
+     "emptiest row": "0.80x"
+    }
+   },
+   "24 hours": {
+    "before": {
+     "days and sides": 199,
+     "rows": 1110,
+     "rank correlation beyond distance": 0.19,
+     "range": [
+      0.11,
+      0.26
+     ],
+     "fullest row: real dollars against the usual": "1.15x",
+     "emptiest row": "0.88x"
+    },
+    "test": {
+     "days and sides": 102,
+     "rows": 623,
+     "rank correlation beyond distance": 0.09,
+     "range": [
+      -0.02,
+      0.19
+     ],
+     "fullest row: real dollars against the usual": "1.01x",
+     "emptiest row": "0.92x"
+    }
+   }
+  }
+ },
+ "ETH": {
+  "turn": 1,
+  "weights": {
+   "5": 0.877,
+   "10": 0.091,
+   "20": 0.016,
+   "33": 0.011,
+   "50": 0.002,
+   "100": 0.002
+  },
+  "upto": "2026-12-24 23:55",
+  "sizes": {
+   "longs": {
+    "hours": 2879,
+    "explained by move and trading alone %": 65.9,
+    "with the map %": 73.0,
+    "rank correlation of map and real": 0.81,
+    "of the move alone": 0.72
+   },
+   "shorts": {
+    "hours": 2879,
+    "explained by move and trading alone %": 63.6,
+    "with the map %": 70.9,
+    "rank correlation of map and real": 0.79,
+    "of the move alone": 0.66
+   }
+  },
+  "places": {
+   "4 hours": {
+    "before": {
+     "days and sides": 1020,
+     "rows": 5591,
+     "rank correlation beyond distance": 0.18,
+     "range": [
+      0.15,
+      0.22
+     ],
+     "fullest row: real dollars against the usual": "1.17x",
+     "emptiest row": "0.77x"
+    },
+    "test": {
+     "days and sides": 493,
+     "rows": 2810,
+     "rank correlation beyond distance": 0.17,
+     "range": [
+      0.12,
+      0.21
+     ],
+     "fullest row: real dollars against the usual": "1.21x",
+     "emptiest row": "0.84x"
+    }
+   },
+   "8 hours": {
+    "before": {
+     "days and sides": 716,
+     "rows": 4453,
+     "rank correlation beyond distance": 0.18,
+     "range": [
+      0.14,
+      0.21
+     ],
+     "fullest row: real dollars against the usual": "1.18x",
+     "emptiest row": "0.77x"
+    },
+    "test": {
+     "days and sides": 373,
+     "rows": 2345,
+     "rank correlation beyond distance": 0.17,
+     "range": [
+      0.12,
+      0.22
+     ],
+     "fullest row: real dollars against the usual": "1.11x",
+     "emptiest row": "0.86x"
+    }
+   },
+   "24 hours": {
+    "before": {
+     "days and sides": 255,
+     "rows": 1636,
+     "rank correlation beyond distance": 0.13,
+     "range": [
+      0.06,
+      0.19
+     ],
+     "fullest row: real dollars against the usual": "1.13x",
+     "emptiest row": "0.88x"
+    },
+    "test": {
+     "days and sides": 134,
+     "rows": 861,
+     "rank correlation beyond distance": 0.22,
+     "range": [
+      0.14,
+      0.3
+     ],
+     "fullest row: real dollars against the usual": "1.36x",
+     "emptiest row": "0.79x"
+    }
+   }
+  }
+ }
+}
