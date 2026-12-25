@@ -159,7 +159,10 @@ module.exports = function createWhales(api) {
   }
   function lost(x, row, why) { stat.unsure++; tell(x[0], x[2], 'v', x[2] * x[3]); note({ ...row, unknown: why }); }
   async function askOrders(u, a) {
-    const old = a.o, was = a.ohit, before = a.oat; a.oat = Date.now(); a.ohit = 0; a.oh = 0; try {
+    const old = a.o, before = a.oat; let was = a.ohit;
+    // A routine question can fall into the second in which the price gets there and our own price has not yet: orders within 0.2% of it are looked up too.
+    const at = old ? old.filter(x => mids[x[0]] && Math.abs(x[2] / mids[x[0]] - 1) < .002).map(x => x[6]) : []; if (at.length) was = new Set([...was || [], ...at]);
+    a.oat = Date.now(); a.ohit = 0; a.oh = 0; try {
       const l = await post({ type: 'frontendOpenOrders', ...whose(u) }), o = [];
       // Only orders that close a position: others open one when the price gets there (6 of 34 in a sample). Size 0 is the whole position.
       for (const x of l) if (x.isTrigger && +x.triggerPx > 0) { const held = a.p?.[x.coin]?.[0] || 0, side = x.side === 'B' ? 1 : -1; if (!x.reduceOnly && !(held * side < 0)) continue; const z = Math.min(+x.sz || Infinity, Math.abs(held) || +x.sz); if (z > 0 && z < Infinity) o.push([x.coin, side, +x.triggerPx, z, /^Take/.test(x.orderType) ? 'tp' : 'sl', /above/.test(x.triggerCondition) ? 1 : -1, x.oid, 0]); }
@@ -169,7 +172,7 @@ module.exports = function createWhales(api) {
       // Stops of 100,000 dollars or more that went although the price never came: withdrawn or moved. Without them a study would only know the ones that were hit.
       if (old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (x[2] * x[3] >= BIG && !left.has(x[6]) && !(was && was.has(x[6]))) note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], removed: 1, seen: before }); }
       if (was && old) { const left = new Set(o.map(x => x[6])); const l = old.filter(x => was.has(x[6]) && !left.has(x[6])).sort((x, y) => y[2] * y[3] - x[2] * x[3]); for (const x of l.slice(0, 12)) await fate(u, x); for (const x of l.slice(12)) lost(x, { t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3] }, 'not asked'); }
-    } catch { stat.failed++; if (was) { a.ohit = was; a.oat = before; a.owait = Date.now() + 15000; } } // what the price reached is not forgotten
+    } catch { stat.failed++; if (was && was.size > at.length) { a.ohit = was; a.oat = before; a.owait = Date.now() + 15000; } } // what the price reached is not forgotten
   }
   // Holders of 100,000 dollars or more in an hour that ended at t (hl.cjs): asked within 20 minutes unless they were asked since.
   function seen(users, t) {
