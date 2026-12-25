@@ -3015,6 +3015,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Newly known trades or payments change what the past looked like.
  let soonAt=0;function soon(){clearTimeout(soonAt);soonAt=setTimeout(()=>{persist();if(active())loadHistory();},300);}
  async function addFlows(by,list){
+  cfg.flows=cfg.flows.filter(f=>!(f.wait&&f.by===by&&list.some(x=>x.id===f.id&&!x.q))); // 0: called off, it never leaves
   const now=Date.now(),watched=now-(flowsRead[by]||0)<200000,known=new Set(cfg.flows.map(f=>f.id));flowsRead[by]=now;let n=0,more=0;
   for(const f of list){
    if(known.has(f.id)||!(Math.abs(f.q)>0)||!(f.t>now-95*DAY)||n>=30)continue;let p=stable(f.s)?1:null;
@@ -3031,17 +3032,17 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // contracts: positions at OKX, whose profit moves the balance without any trade that is listed here. What moves then is profit or loss;
  // deposits and withdrawals still come from the exchange's own lists.
  function spot(by,was,q,debt,pos,contracts){
-  const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=l=>{for(const f of l){delete f.wait;f.used=1;f.t=now;}};
+  const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=l=>{for(const f of l){delete f.wait;f.used=1;f.t=now;f.usd=at(f);}},at=f=>{const p=f.s&&f.q?price(f.s).p:0;return p>0?f.q*p:f.usd;}; // at the prices of this moment, like the balance
   // Connected for the first time: what is in it was there before, so it is no profit of today.
   if(!was.q){cfg.flows.push({id:'e'+now+by,t:now,usd:worthOf(q,debt,pos),by});land(mine);return;}
   const skip=[...was.skip,...unpriced],p=s=>price(s).p,after=worthOf(q,debt,pos,skip),all=after-worthOf(was.q,was.debt,was.pos,skip),since=last-120000,traded=cfg.legs.filter(x=>x.t>since).reduce((n,x)=>n+Math.abs(x.q)*(p(x.s)||0),0)+(pos?[...new Set([...pos,...(was.pos||[])].map(x=>x.s))].reduce((n,s)=>{const z=l=>(l||[]).filter(x=>x.s===s).reduce((a,x)=>a+x.q,0);return n+Math.abs(z(pos)-z(was.pos))*(p(s)||0);},0):0);
   // OKX: both sides are the same prices, so without a trade nothing but money moves the sum. Bybit's profit is by its own mark price, hence 0.3%.
-  const sum=mine.reduce((n,f)=>n+f.usd,0),room=Math.max(20,pos?Math.abs(after)*.003:0)+traded*.03,ok=v=>Math.abs(v)<=room;
+  const sum=mine.reduce((n,f)=>n+at(f),0),room=Math.max(20,pos?Math.abs(after)*.003:0)+traded*.03,ok=v=>Math.abs(v)<=room;
   // Listed ones have come in once the balance has moved by them: all together or one alone, whichever fits best, and better than none.
-  let best=null;for(const l of mine.length>1?[mine,...mine.map(f=>[f])]:mine.length?[mine]:[]){const d=Math.abs(all-l.reduce((n,f)=>n+f.usd,0));if(d<Math.abs(all)&&(contracts||ok(d))&&(!best||d<best.d))best={d,l};}
+  let best=null;for(const l of mine.length>1?[mine,...mine.map(f=>[f])]:mine.length?[mine]:[]){const d=Math.abs(all-l.reduce((n,f)=>n+at(f),0));if(d<Math.abs(all)&&(contracts||ok(d))&&(!best||d<best.d))best={d,l};}
   if(best){land(best.l);return;}const old=mine.filter(f=>now-f.wait>DAY);if(old.length){land(old);return;}
   // After a pause nothing is guessed: too much can have happened in between.
-  if(!last||now-last>200000)return;if(ok(all)){if(!pos&&!traded&&Math.abs(all)>=.5)(drift[by]||=[]).push({t:now,v:all}),drift[by].splice(0,drift[by].length-50);return;}if(contracts)return;
+  if(!last||now-last>200000){if(!contracts&&!ok(all))land(mine);return;}if(ok(all)||contracts){if(Math.abs(all)>=.5)(drift[by]||=[]).push({t:now,v:all}),drift[by].splice(0,drift[by].length-50);return;}
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
@@ -3385,7 +3386,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const changed=(a,b)=>a.size!==b.size||[...b].some(([k,v])=>!a.has(k)||Math.abs(v-a.get(k))>Math.max(1e-9,Math.abs(a.get(k))*.001));
  // Deposits and withdrawals: not profit and not loss. The withdrawal fee is not part of the amount, so it stays a cost.
  async function paid(a){
-  try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))if(n(x.state)>=0)l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:-n(x.amt)});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
+  try{const l=[];for(const x of await ask(a,'dep'))if(['1','2'].includes(String(x.state)))l.push({id:'d'+x.depId,t:n(x.ts),s:coin(x.ccy),q:n(x.amt)});for(const x of await ask(a,'wd'))l.push({id:'w'+x.wdId,t:n(x.ts),s:coin(x.ccy),q:n(x.state)>=0?-n(x.amt):0});if(acc!==a)return;delete bad.paid;await dkPnl.flows('okx',l);}catch(e){bad.paid={text:e.message};}
  }
  async function costs(a){
   try{
@@ -3493,7 +3494,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   }finally{busy=false;if(acc===a&&$('settings').classList.contains('visible')&&!box.querySelector('input'))render();}
  }
  async function paid(a){
-  const l=[],no=[];for(const [p,f] of [['dep',x=>x.status===3&&{id:'D'+x.txID+(x.txIndex||''),t:n(x.successAt),q:n(x.amount)}],['inner',x=>x.status===2&&{id:'I'+x.id,t:n(x.createdTime)*(n(x.createdTime)<1e11?1000:1),q:n(x.amount)}],['wd',x=>!/cancel|reject|fail/i.test(x.status)&&{id:'W'+x.withdrawId,t:n(x.createTime),q:-n(x.amount)}]])try{for(const x of (await ask(a,p)).rows||[]){const y=f(x);if(y)l.push({...y,s:x.coin});}}catch(e){no.push(e.message);}
+  const l=[],no=[];for(const [p,f] of [['dep',x=>x.status===3&&{id:'D'+x.txID+(x.txIndex||''),t:n(x.successAt),q:n(x.amount)}],['inner',x=>x.status===2&&{id:'I'+x.id,t:n(x.createdTime)*(n(x.createdTime)<1e11?1000:1),q:n(x.amount)}],['wd',x=>({id:'W'+x.withdrawId,t:n(x.createTime),q:/cancel|reject|fail/i.test(x.status)?0:-n(x.amount)})]])try{for(const x of (await ask(a,p)).rows||[]){const y=f(x);if(y)l.push({...y,s:x.coin});}}catch(e){no.push(e.message);}
   if(acc!==a)return;note2=no[0]||'';if(l.length||!no.length)await dkPnl.flows('by',l);
  }
  async function build(){
