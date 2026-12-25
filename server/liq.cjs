@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 47;
+const VERSION = 48;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -252,10 +252,8 @@ const okxAccount = require('./okx.cjs')({ sendTo: (c, text) => { if (c.readyStat
 const home = require('./home.cjs')({ gone: p => journal.run(p), onTrade: push.trade, held: push.watched, connect, drop, links, log, clients: () => wss.clients, file: path.join(path.dirname(FILE), 'pages.json'), sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
 const oi = require('./oi.cjs')({ log, dir: path.join(path.dirname(FILE), 'oi'), read: home.read, coins: () => ['BTCUSDT', 'ETHUSDT', ...home.coins()] });
 const dayOf = t => { const q = parts(t); return { start: midnight(q.year, q.month, q.day), end: midnight(q.year, q.month, q.day + 1) }; };
-const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), hour: async (t, f, big) => { await board.hour(t, f); caught(t, big || []); traders.hour(t, big || []); }, want: t => traders.want(t), seen: (l, t) => whales.seen(l, t) });
-// What was recognised at once against the file of that hour (big: its liquidations of 25,000 dollars or more, [time, last fill, coin,
-// side, dollars, quantity, account, fill numbers]). Fill by fill, by the exchange's own numbers: every fill can answer for one only.
-// Until program 42 the same coin and side within three minutes was enough, so one line of the file could vouch for many.
+const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), hour: async (t, f, big) => { await board.hour(t, f); caught(t, big || []); traders.hour(t, (big || []).filter(x => x[4] >= 2.5e4)); }, want: t => traders.want(t), seen: (l, t) => whales.seen(l, t) });
+// What was recognised at once against the file of that hour: fill by fill, by the exchange's own numbers (match in hl.cjs).
 let liveRate = null, liveSince = 0; // since when the live list has the fill numbers
 function caught(t, big) {
   if (t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
