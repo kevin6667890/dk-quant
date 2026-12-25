@@ -54,7 +54,14 @@ module.exports = function createTraders(api) { // api: { dir, log, ask(body) -> 
     const l = []; for (const [u, x] of got) { const q = x[w]; if (!q || !q[2] || (lose ? q[0] >= 0 : q[0] <= 0)) continue; l.push([u, x.v, q[0], q[1], q[2], q[3], ...(api.holding(u) || [])]); }
     return l.sort((a, b) => lose ? a[2] - b[2] : b[2] - a[2]).slice(0, SHOW);
   }
-  const near = q => { let best = null, d = Infinity; for (const x of rows(q.t - 5 * MIN)) { if (x[0] > q.t + 5 * MIN) break; const e = Math.abs(x[3] / q.usd - 1) + Math.abs(x[0] - q.t) / HOUR; if (q.c && x[1] !== q.c && x[1].split(':').at(-1) !== q.c && baseOf(x[1]) !== q.c || e > .15) continue; if (e < d) { d = e; best = x; } } return best; };
+  // Whose liquidation a line of the board is. The lines and these rows come from the same count, so the same time to the millisecond, coin,
+  // side and amount is that one. A line taken from the live list has another time than the file that replaced it: then only if one single
+  // account fits, within two minutes and 3%. Two accounts that fit equally well: nobody is named (many), rather than the wrong one.
+  function near(q) {
+    const same = x => !q.c || x[1] === q.c || x[1].split(':').at(-1) === q.c || baseOf(x[1]) === q.c, l = rows(q.t - 2 * MIN).filter(x => x[0] <= q.t + 2 * MIN && same(x) && (!q.s || x[2] === q.s)), off = x => Math.abs(x[3] - q.usd);
+    for (const fit of [x => x[0] === q.t && off(x) <= 1, x => off(x) <= q.usd * .03]) { const m = l.filter(fit), who = new Set(m.map(x => x[5])); if (who.size > 1) return { many: true }; if (m.length) return { x: m.sort((a, b) => off(a) - off(b) || Math.abs(a[0] - q.t) - Math.abs(b[0] - q.t))[0] }; }
+    return { x: null };
+  }
   return {
     refresh, next, hour, want: t => !big.has(t) || t > Date.now() - 26 * HOUR && big.get(t).some(x => x.length < 7),
     prepare() { try { fs.mkdirSync(bigDir, { recursive: true }); for (const f of fs.readdirSync(bigDir)) { const t = Date.parse(f.slice(0, 13) + ':00:00Z'); if (f.endsWith('.json') && t > 0) try { big.set(t, JSON.parse(fs.readFileSync(path.join(bigDir, f), 'utf8'))); } catch { /* read again */ } } } catch (e) { fail(e); } try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); board = d.board; for (const [u, x] of d.got) got.set(u, x); readAt = board?.at ? Math.max(...[...got.values()].map(x => x.at), 0) : 0; todo = (board?.list || []).filter(u => !got.has(u)); if (todo.length) readAt = Date.now(); } catch { /* the first time */ } },
@@ -63,7 +70,7 @@ module.exports = function createTraders(api) { // api: { dir, log, ask(body) -> 
       if (q.op !== 'traders') return false; const say = o => { if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify({ k: 'traders', ...o })); return true; };
       if (q.a === 'list') { const w = WINDOWS.includes(q.w) ? q.w : 'month', lose = !!q.lose; return say({ a: 'list', w, lose, at: Math.min(...[...got.values()].map(x => x.at), Date.now()), done: got.size, all: board?.list.length || 0, active: board?.active || 0, n: board?.n || 0, x: list(w, lose) }); }
       if (q.a === 'busts') return say({ a: 'busts', upto: big.size ? Math.max(...big.keys()) + HOUR : null, x: busts(Date.now() - 24 * HOUR) });
-      if (q.a === 'who' && q.t > 0 && q.usd > 0) return say({ a: 'who', i: +q.i || 0, x: near({ t: +q.t, usd: +q.usd, c: typeof q.c === 'string' ? q.c.slice(0, 30) : '' }) }); return true;
+      if (q.a === 'who' && q.t > 0 && q.usd > 0) return say({ a: 'who', i: +q.i || 0, x: null, ...near({ t: +q.t, usd: +q.usd, c: typeof q.c === 'string' ? q.c.slice(0, 30) : '', s: q.long === 1 ? 'SELL' : q.long === 0 ? 'BUY' : '' }) }); return true;
     },
     status: () => ({ ...stat, accounts: got.size, waiting: todo.length, board: board && { at: new Date(board.at).toISOString(), n: board.n, active: board.active }, hours: big.size }),
   };
