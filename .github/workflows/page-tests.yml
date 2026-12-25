@@ -34,12 +34,11 @@ jobs:
           pip install -q playwright==1.63.0
           python -m playwright install --with-deps webkit
           sudo apt-get install -y -q fonts-inter fonts-noto-cjk >/dev/null
-          export FONTCONFIG_FILE=$PWD/tools/fonts.conf; fc-match system-ui; fc-match Inter
+          sudo cp tools/fonts.conf /etc/fonts/conf.d/56-prefer-inter.conf && sudo fc-cache -f
           fc-match system-ui | grep Inter && fc-match Inter | grep Inter && fc-match 'sans-serif:lang=zh-cn' | grep 'Noto Sans CJK'
       - run: sh tools/page-tests.sh ${{ matrix.tests }}
         env:
           LOGS: /tmp/page-tests
-          FONTCONFIG_FILE: ${{ github.workspace }}/tools/fonts.conf
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
