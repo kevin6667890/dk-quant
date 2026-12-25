@@ -1,9 +1,10 @@
-// Who is asked first, and how soon again: 40 large positions that are due must not wait behind 400 empty accounts; an empty one that
+// Who is asked first, and how soon again: 40 large positions that are due must not wait behind 400 empty and 500 new accounts; an empty one that
 // trades is asked at once; what is empty for days is forgotten. Invented exchange. node tools/queue-test.cjs
 const fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qu-')), MIN = 60000, now = Date.now(); let ok = 0, wrong = 0, feed;
 const is = (n, c, x = '') => { c ? ok++ : wrong++; console.log(c ? '✓' : '✗', n, x); }, id = (k, n) => '0x' + k + String(n).padStart(39 - k.length + 1, '0');
 const P = (z, l) => ({ BTC: [z, 50000, l, 1, 0] }), rows = [], pos = {}, put = (u, over, n, p, v = 0) => { rows.push(JSON.stringify([u, v, now - 9e6, now - over * MIN, n, p, null, 0])); if (p?.BTC) pos[u] = p.BTC; };
 for (let i = 0; i < 400; i++) put(id('e', i), 300, 3, {}); for (let i = 0; i < 40; i++) put(id('b', i), 5, 0, P(20, 30000)); for (let i = 0; i < 20; i++) put(id('c', i), 1, 0, P(20, 47000)); for (let i = 0; i < 40; i++) put(id('d', i), 60, 0, P(.1, 47000 - 8000));
+for (let i = 0; i < 500; i++) rows.push(JSON.stringify([id('7', i), 2e5, 0, now - 400 * MIN, 0, null, null, 0]));
 put(id('f', 1), -600, 5, {}); put(id('f', 2), -600, 5, {}, 5000); put(id('a', 1), -600, 3, {}); put(id('a', 2), -600, 3, {}); put(id('b', 99), -50, 0, P(20, 30000));
 fs.writeFileSync(dir + '/accounts.jsonl', rows.join('\n') + '\n'); const asked = [], J = d => ({ ok: true, status: 200, json: async () => d });
 globalThis.fetch = async (u, o) => { const q = o?.body && JSON.parse(o.body); if (!q) throw Error('off'); if (q.type === 'metaAndAssetCtxs') return J(q.dex ? [{ universe: [] }, []] : [{ universe: [{ name: 'BTC' }] }, [{ openInterest: '100000', markPx: '50000' }]]); if (q.type === 'clearinghouseState') { asked.push(q.user); const p = pos[q.user]; return J({ assetPositions: p ? [{ position: { coin: 'BTC', szi: String(p[0]), entryPx: '50000', liquidationPx: String(p[2]) } }] : [] }); } return J([]); };
@@ -11,12 +12,12 @@ const si = globalThis.setInterval, hourly = []; globalThis.setInterval = (f, ms)
 // Restoring spreads what is due over 30 s, so the order is looked at after that.
 const w = require('../server/whales.cjs')({ connect: (k, v, o) => { feed = o.handle; }, tap() { }, log() { }, dir }); w.start(); const trade = (u, usd) => feed({ channel: 'trades', data: [{ coin: 'BTC', px: '50000', sz: String(usd / 50000), users: [u, id('9', 9)] }] }), wait = s => new Promise(r => setTimeout(r, s * 1000));
 (async () => {
-  await wait(1); const s0 = w.status(); is('what the rules add up to', s0.can === 340 && s0.need.large === 1 && s0.need.close === 4, JSON.stringify(s0.need));
+  await wait(1); const s0 = w.status(); is('what the rules add up to', s0.can === 340 && s0.need.large === 1 && s0.need.close === 2, JSON.stringify(s0.need));
   for (let i = 0; i < 6; i++) trade(id('a', 1), 4000); trade(id('a', 2), 3000); trade(id('b', 99), 40000); await wait(9); is('24,000 dollars do not matter yet', !asked.includes(id('a', 1))); trade(id('a', 1), 4000); await wait(14); is('28,000 do: the empty account is asked within seconds, after those close to liquidation', asked.includes(id('a', 1))); is('small trades and a holder that hardly moved are left alone', !asked.includes(id('a', 2)) && !asked.includes(id('b', 99)));
   trade(id('b', 99), 90000); await wait(8); is('a holder that traded a tenth of its position is asked', asked.includes(id('b', 99)));
   await wait(28); const kind = u => u[2], n = k => asked.filter(u => kind(u) === k).length, last = k => asked.findLastIndex((u, i) => kind(u) === k && asked.indexOf(u) === i); console.log('asked', asked.length, { close: n('c'), large: n('b'), small: n('d'), empty: n('e') });
-  is('all large and close ones have had their turn', new Set(asked.filter(u => 'bc'.includes(kind(u)))).size === 61, new Set(asked.filter(u => 'bc'.includes(kind(u)))).size); is('although 400 empty ones were due hours before', n('e') < 400 && w.status().line.empty > 0, n('e'));
+  is('all large and close ones have had their turn', new Set(asked.filter(u => 'bc'.includes(kind(u)))).size === 61, new Set(asked.filter(u => 'bc'.includes(kind(u)))).size); is('although 400 empty and 500 new ones were due hours before', n('e') === 0 && n('7') > 20, [n('e'), n('7')]);
   const s = w.status(); is('no large one is late', s.late === 0, JSON.stringify(s.line)); hourly.forEach(f => f()); w.stop(); const m = new Map(fs.readFileSync(dir + '/accounts.jsonl', 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(x => [x[0], x])), next = u => Math.round((m.get(u)[3] - m.get(u)[2]) / MIN);
-  is('far away: about an hour', next(id('b', 1)) >= 54 && next(id('b', 1)) <= 66, next(id('b', 1))); is('6% away: about five minutes', next(id('c', 1)) >= 4 && next(id('c', 1)) <= 6, next(id('c', 1))); const e = asked.find(u => kind(u) === 'e'); is('empty: about a day', !e || next(e) > 1290, e && next(e));
+  is('far away: about an hour', next(id('b', 1)) >= 54 && next(id('b', 1)) <= 66, next(id('b', 1))); is('6% away: about ten minutes', next(id('c', 1)) >= 9 && next(id('c', 1)) <= 11, next(id('c', 1))); is('empty: about a day', next(id('a', 1)) >= 160, next(id('a', 1)));
   is('empty for days and found by a trade: forgotten; from the leaderboard: kept', !m.has(id('f', 1)) && m.has(id('f', 2))); console.log(ok, 'right,', wrong, 'wrong'); process.exit(wrong ? 1 : 0);
 })();

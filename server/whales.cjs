@@ -50,12 +50,21 @@ module.exports = function createWhales(api) {
   // How far the nearest liquidation of any position worth showing is, as a share of the price.
   function near(a) { let d = 9; for (const c in a.p) { const p = a.p[c]; if (p[2] > 0 && mids[c] && usd(c, p) >= 2.5e4) d = Math.min(d, Math.abs(p[2] / mids[c] - 1)); } return d; }
   const size = a => { let s = 0; for (const c in a.p) s += usd(c, a.p[c]); return s; };
-  // How often an account is asked. Empty ones once a day: they are asked at once when they trade (traded).
-  function wait(a, s = size(a), d = s < 1000 ? 9 : near(a)) { if (s < 1000) return a.n > 1 ? 24 * 60 * MIN : 3 * 60 * MIN; const big = s >= BIG; if (d < .03) return big ? MIN : 4 * MIN; if (d < .1) return big ? 5 * MIN : 15 * MIN; if (d < .2) return big ? 25 * MIN : 90 * MIN; return big ? 60 * MIN : 180 * MIN; }
-  // Who goes first among those that are due: price reached, close to it, large and new or just traded, large, small, never asked, empty.
-  function rank(a) { if (a.hit) return a.hit >= 2.5e4 ? -2 : -1; if (!a.p) return a.v >= BIG ? 2 : 5; const s = size(a); if (s < 1000) return a.hot ? 2 : 6; const d = near(a); return d < .03 ? 0 : d < .1 ? 1 : a.hot ? 2 : s >= BIG ? 3 : 4; }
+  // How often an account is asked. This is only for what nobody sees, such as margin moved: whose price is reached is asked within a
+  // second (reached), who trades within minutes (traded). Empty ones once a day.
+  function wait(a, s = size(a), d = s < 1000 ? 9 : near(a)) { if (s < 1000) return a.n > 1 ? 24 * 60 * MIN : 3 * 60 * MIN; const big = s >= BIG; if (d < .03) return big ? 3 * MIN : 10 * MIN; if (d < .1) return big ? 10 * MIN : 30 * MIN; if (d < .2) return big ? 25 * MIN : 90 * MIN; return big ? 60 * MIN : 180 * MIN; }
+  // Among those that are due: 0 price reached or within 3%, 1 within 10%, 2 just traded, 3 large, 4 small, 5 never asked, 6 empty.
+  function rank(a) { if (a.hit) return 0; if (!a.p) return 5; const s = size(a); if (s < 1000) return a.hot ? 2 : 6; const d = near(a); return d < .03 ? 0 : d < .1 ? 1 : a.hot ? 2 : s >= BIG ? 3 : 4; }
+  // The next to be asked, 60 at most: ranks 0 to 2 in order; then large, never asked and small ones share what is left, so that none
+  // of them waits for ever, the large ones with the most turns; empty ones only when nobody else is due.
+  function queue(now) {
+    const by = [[], [], [], [], [], [], []]; let n = 0; for (const [u, a] of accounts) if (a.due <= now) { n++; const r = rank(a); by[r].push([a.hit ? a.hit >= 2.5e4 ? -1 : 0 : r === 5 && a.v < BIG ? 2 : 1, a.due, u, a]); }
+    stat.waiting = n; for (const l of by) l.sort((x, y) => x[0] - y[0] || x[1] - y[1]); const out = [...by[0], ...by[1], ...by[2]].slice(0, 60), at = [0, 0, 0, 0, 0, 0, 0];
+    while (out.length < 60) { const before = out.length; for (const r of [3, 5, 3, 4, 3, 5, 3]) if (at[r] < by[r].length && out.length < 60) out.push(by[r][at[r]++]); if (out.length === before) break; }
+    return out.concat(by[6].slice(0, 60 - out.length));
+  }
   // A known account trades: once it adds up to 25,000 dollars (for a holder also a tenth of what it holds) its position is asked again.
-  function traded(a, v) { a.tr = (a.tr || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10)) return; a.hot = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + (s < 1000 ? 2 : 5) * MIN)); }
+  function traded(a, v) { a.tr = (a.tr || 0) + v; if (a.hot || a.tr < 2.5e4 || !a.at) return; const s = size(a); if (s >= 1000 && a.tr < Math.max(5e4, s / 10)) return; a.hot = 1; stat.hot++; a.n = 0; a.due = Math.min(a.due, Math.max(Date.now() + 5000, a.at + 2 * MIN)); }
   // Found through a trade, without a position on four days: forgotten until it trades again. Those of the leaderboard stay.
   function tidy() { for (const [u, a] of accounts) if (!a.v && a.at && a.n > 4 && !a.o && !a.hot && size(a) < 1000) { accounts.delete(u); stat.forgotten++; } }
   const note = x => { lines.push(J(x)); if (lines.length > 50000) lines = lines.slice(-50000); };
@@ -108,8 +117,7 @@ module.exports = function createWhales(api) {
   function work() {
     const now = Date.now(); if (now < pause) return; points = Math.min(POINTS / 6, points + (POINTS - ORDERS) / 60 / 4); orderPoints = Math.min(80, orderPoints + ORDERS / 60 / 4);
     if (now - turnAt > 2000) { // who is due: price reached first, then the closest to it, then the longest overdue
-      turnAt = now; turn = []; for (const [u, a] of accounts) if (a.due <= now) turn.push([rank(a), a.due, u, a]);
-      stat.waiting = turn.length; turn.sort((x, y) => x[0] - y[0] || x[1] - y[1]); turn.length = Math.min(turn.length, 60);
+      turnAt = now; turn = queue(now);
     }
     if (!turn.length && points > POINTS / 12 && now - idleAt > 1000) { // nothing is due: the largest positions that were asked longest ago
       idleAt = now; const l = []; for (const [u, a] of accounts) if (a.p && now - a.at > 2 * MIN && size(a) >= BIG) l.push([0, a.at, u, a]); l.sort((x, y) => x[1] - y[1]); turn = l.slice(0, 12);
@@ -177,9 +185,9 @@ module.exports = function createWhales(api) {
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), text: J({ k: 'whales', s, ...(levels(c) || { none: true }) }) }; if (cache.size > 60) cache.clear(); cache.set(c, r); } if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r.text); return true; },
-    // need: questions a minute that the rules above add up to, of `can`; late: of the large positions, how many are more than ten minutes overdue
+    // need: questions a minute that the rules above add up to, of `can`; late: how many large positions are more than ten minutes overdue, worstMinutes: the longest since one was asked
     status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
-      const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', over = now - a.due; if (a.p) need[r] += MIN / wait(a); if (over > 0) line[r]++; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, over); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
+      const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', w = a.p ? wait(a) : 0; if (a.p) need[r] += MIN / w; if (a.due < now) line[r]++; const over = now - a.at - w * 1.1; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, now - a.at); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },
   };
 };
 module.exports.baseOf = baseOf;
