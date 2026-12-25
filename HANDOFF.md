@@ -1,4 +1,4 @@
-# DK Quant 交接（2026-12-25 凌晨，V106）
+# DK Quant 交接（2026-12-25 凌晨，V107）
 
 给接手的 AI：先读完这份，再看 `CHANGELOG.md` 最上面几条，然后才动代码。
 
@@ -8,7 +8,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页就是一个 `index.html`
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 42 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 43 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -45,6 +45,7 @@
 | `flow.cjs` | 订单簿（币安、OKX、Bybit、Bitget）和逐笔 |
 | `home.cjs` | 主页报价、K 线、代取币安历史、网页运行报告 |
 | `hist.cjs` | 爆仓逐笔永久保存，一天一个文件，次日压缩 |
+| `lag.cjs` | 每分钟各家成交晚了多少（BTC、ETH） |
 | `oi.cjs` | OI 永久保存，每 5 分钟一次，每个币一个 csv（币安只留 30 天） |
 | `board.cjs` | 爆仓榜统计：按天、币种、交易所（启动时从 `liq/` 重算） |
 | `journal.cjs` | 服务器日志、页面运行记录归档（14 天） |
@@ -60,7 +61,7 @@
 | `okx.cjs` | 转发 OKX、Bybit 只读查询，只认固定地址，不保存 |
 | `install.sh` `update.sh` `check.py` | 安装、自动更新、体检 |
 
-状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`oi/`（OI 历史，格式见 `oi.cjs` 开头）、`levels/`（每分钟止损和爆仓价分布，2026-12-25 起）、`hl/`（Hyperliquid 爆仓，每小时一个文件，**不要并进 `liq/`**，晚到的行会盖掉压缩好的整天）、`whales/`（账户和大仓位变化）、`log/`（日志，14 天）、`sync.json`、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
+状态存在服务器 `/var/lib/dk-quant/`：`liq/`（爆仓历史，2026-12-23 起，格式见 `hist.cjs` 开头）、`oi/`（OI 历史，格式见 `oi.cjs` 开头）、`levels/`（每分钟止损和爆仓价分布，2026-12-25 起）、`lag/`（各家延迟）、`hl/`（Hyperliquid 爆仓，每小时一个文件，**不要并进 `liq/`**，晚到的行会盖掉压缩好的整天）、`whales/`（账户和大仓位变化）、`log/`（日志，14 天）、`sync.json`、`liq-state.json`、`pages.json`、`push.json`（含推送签名密钥和手机订阅，删了手机要重新开启推送）。
 
 **`index.html` 里找代码（搜这些字）：**`const HOME=` 服务器报价与切换 · `function flowMessage` 订单簿和逐笔 · `function paintDerivatives` 画订单簿 · `function drawLive` 画 K 线 · `c.tipDraw=` 画最后一根 K 线 · `window.dkPnl=` 盈亏 · `V65: OKX account` · `V67: Bybit account` · `V63: phone notifications` · `V75: phones` 手机版（样式一段、脚本一段，用户手机是 iPhone 17 Pro Max；手机不用 black-translucent，否则 iOS 26 会把顶部糊掉） · `const MARK_LIST` K 线上的爆仓、止损、结构（`markUnder`、`markOver`） · `const SES_ICON` 交易时段和节假日 · `const chartRoom` 右边留空 · `V90: the same settings` 设备同步 · `window.dkBoard=` 爆仓榜和下载 · `V97: errors` 网页报错
 
@@ -115,13 +116,11 @@
 - **先放着，他说以后再说（2026-12-25）**：
   - **筛稳定账户、纸上跟单**：抽查 470 个账户，94 个能用，按 30 天前的成绩挑、看后 30 天：全部 49% 赚钱、中位 -1.2%；以前赚钱的 39 个 56%、+4.7%；赚得猛回撤也大的 19 个 47%、-18.9%；赚钱且回撤低于 20% 的只有 1 个。样本太小，下不了结论。要做就先扩大到几千个，只记纸面，不下真单。
   - **账户页**（爆仓页加“账户”标签，点进去看净值、持仓、操作和每次盈亏）：效果图给过，等他点头。
-- **GPT 审查 V104 后核实的问题，分三批改，每批单独上线（2026-12-25 定的）**。第一批（会说错话的）在 V105 做完。第二批：原始数据（原始成交时间、收到时间、算法版本、爆仓一对一核对）。第三批：真实 P&L（买卖、充提、划转、手续费、利息都要算）和日历、OI 历史、CVD、十字光标。不许动界面、行情频率、逐笔速度和订单簿深度。还没改的：
+- **GPT 审查 V104 后核实的问题，分三批改，每批单独上线（2026-12-25 定的）**。第一批（会说错话的）在 V105 做完。第二批（原始数据）在服务器 43 做完，逐笔本身他说不存。第三批：真实 P&L（买卖、充提、划转、手续费、利息都要算）和日历、OI 历史、CVD、十字光标。不许动界面、行情频率、逐笔速度和订单簿深度。还没改的：
   - P&L 的“今日”、日历用当前持仓回算，当天买卖过就不准；日历第一次写下的值以后不改，也不在设备间同步。
   - 图上“止损已触发”的金额是挂单金额，不是成交金额。
-  - `liq.cjs` 的 `caught()`：没有一对一，`wrong` 是 0 说明不了多少。
-  - `flow.cjs` 的 `extra()`：九家的成交时间最多只往前留 200 毫秒，原始时间没留；显示的“约 X 秒”看不出其中一家慢。
   - 1 分钟图的 CVD 只从已加载的第一根算起；日线、周线每根清零；十字光标移动时 RSI、CVD 右边的数字不跟着变。
-  - `oi/` 存了但网页还没用。`update.sh` 上线前只查语法。`levels/` 和 `whales/` 里没有算法版本、仓位多久前确认的，爆仓记录没有同时留发生时间和得知时间，撤掉的止损没记。
+  - `oi/` 存了但网页还没用。`update.sh` 上线前只查语法。
 - **以后做**：回测“价格靠近大片爆仓区后怎么走”，数据攒几周再说，用 Python 单独算。
 - AWS 积分 120 美元，2027-12-23 到期。每月约 12 美元，大约用到 2027 年 10 月下旬；**10 月初决定续不续**，不续要先导出历史数据。余额在管理账户的账单控制台，网址末尾是 `/costmanagement/home#/credits`。
 - 港股节假日表只到 2027 年底，美股到 2028 年底，到时要补（`HK_SHUT`、`US_SHUT`）。
@@ -133,6 +132,6 @@
 
 - **常用**：`v96.py` 单位、股票、手机、下载 · `v92.py` 拖动、穿过价位 · `v91.py` 时段 · `v90.py` 同步 · `v89.py` 爆仓和结构 · `v97.py` 网页报错 · `v75.py` 手机版 · `v68.py` 账户和净值 · `v63e.py` 推送
 - `hl-test.cjs` 假亚马逊（加 `big` 测整个大小）· `v99.py` 爆仓榜和整个服务器，路径不写死
-- **服务器**：`whales-test.cjs` 假 Hyperliquid · `unsure-test.cjs` 查不到时怎么说 · `whales-check.cjs` 跟官方对账 · `journal-test.cjs` 日志 · `download-test.cjs` 下载
+- **服务器**：`whales-test.cjs` 假 Hyperliquid · `unsure-test.cjs` 查不到时怎么说 · `raw-test.cjs` 原始数据和一对一核对 · `whales-check.cjs` 跟官方对账 · `journal-test.cjs` 日志 · `download-test.cjs` 下载
 - `px.cjs` 转接真服务器（不转发运行报告，免得测试占掉真记录）· `px2.cjs` 转接本地服务器 · `safe.py` 新旧两版对比 · `leak.py` 内存
 - 两个测试不能同时跑，会抢 8791 端口。测 iPad 要开触屏模式（`has_touch`、`is_mobile`）。

@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V106 · 全球行情终端</title>
+<title>V107 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -163,7 +163,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-work{display:flex;flex:1;gap:4px;min-height:0;overflow:auto}
 .lc-main{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:310px}
 .lc-canvas{display:block;flex:1;width:100%;min-height:260px;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.lc-width{flex:none;display:grid;place-items:center;width:8px;touch-action:none;cursor:ew-resize;color:#b6b6b6;background:#242424;border-radius:5px}
+.lc-width::before{content:"";position:absolute;inset:48px -12px 0 -10px} /* 30 px for the finger, below the buttons */
+.lc-width{position:relative;z-index:5;flex:none;display:grid;place-items:center;width:8px;touch-action:none;cursor:ew-resize;color:#b6b6b6;background:#242424;border-radius:5px}
 .lc-note{color:#a6a6a6;font-size:11px;line-height:1.4}
 .lc-side{display:grid;flex:none;grid-template-rows:auto minmax(120px,1fr);gap:4px;width:clamp(220px,18vw,290px);min-height:0;overflow:auto;padding:0 0 0 5px;border-left:1px solid #3b3b3b;font-size:13px;font-variant-numeric:tabular-nums}
 .lc-side[hidden]{display:none}
@@ -389,7 +390,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .push-row .pu{color:#999;font-size:12px;width:28px;flex:none;white-space:nowrap}
 .push-row.lv input{width:110px}.push-row.lv select{width:auto;flex:1}
 .push-msg{font-size:13px;line-height:1.6;color:#ccc;margin:8px 0}
-.diag-h{margin:16px 0 6px;font-size:15px}
+.diag-h{margin:20px 0 6px;padding-top:14px;border-top:1px solid #333;font-size:15px}.settings-box h4{margin:10px 0 2px;font-size:13px;color:#cfcfcf}
+.set-tools{margin-top:20px;border-top:1px solid #333}.set-tools summary{display:flex;justify-content:space-between;padding:14px 0 6px;color:#8d8d8d;font-size:14px;list-style:none;cursor:pointer}.set-tools summary::-webkit-details-marker{display:none}.set-tools summary::after{content:"›";font-size:18px;line-height:1}.set-tools[open] summary::after{transform:rotate(90deg)}
 .diag-box{font-size:12px;line-height:1.6;color:#bbb;background:#0d0d0d;border:1px solid #2a2a2a;border-radius:6px;padding:8px 10px;max-height:220px;overflow:auto;white-space:pre-wrap;font-variant-numeric:tabular-nums}
 .diag-actions{display:flex;gap:8px;margin-top:8px}
 .dk-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-8px);z-index:400;background:#161616;color:#eee;border:1px solid #3a3a3a;border-radius:8px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
@@ -537,7 +539,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-side .lc-bookrow{height:1.4em;line-height:1.4em}
 .lc-side .lc-bookstatus{display:none}
 .lc-side .lc-bookscroll{transition:opacity .18s}
-.lc-side .lc-bookscroll.book-stale{opacity:.66}
+.lc-side .lc-bookscroll.book-stale>:not(.lc-stopped){opacity:.66}
+.lc-stopped{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);padding:5px 14px;border:1px solid #6d5522;border-radius:7px;background:#2b2413;color:#f0b84a;font-size:16px;font-weight:650;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}.lc-stopped[hidden]{display:none}
 
 
 /* Horizontal five-band book; red increase / green decrease flashes use only fixed DOM and CSS. */
@@ -765,10 +768,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .settings-box{display:flex;flex-direction:column;width:100%;height:100%;max-height:none;padding:8px 16px 20px;border:0;border-radius:0;background:#000}
  .settings-box>*{flex:none}.settings-close,.settings-box>p:not(:has(input)){display:none}
  .settings-box h2{font-size:0;margin:0}.settings-box h2::after{content:"设置";font-size:25px;font-weight:750}
- .settings-box .diag-h{margin:20px 0 6px;font-size:18px}
- .diag-h:has(+#sync-box),#sync-box{order:1}.diag-h:has(+#push-box),#push-box{order:1}.diag-h:has(+#okx-box),#okx-box{order:2}.diag-h:has(+#bybit-box),#bybit-box{order:3}
- #symbol-settings{order:4;margin-top:22px}.settings-box>p:has(#move-threshold){order:5;font-size:14px}#settings-save{order:6}
- .diag-h:has(+#diag-box),#diag-box{order:7}.settings-box>.diag-actions{order:8}
+ .settings-box .diag-h{margin:20px 0 6px;font-size:18px}.settings-box h4{font-size:15px}.set-tools summary{min-height:44px;align-items:center;font-size:16px}
+ .set-a,#push-box,#sync-box{order:1}.settings-box>p:has(#move-threshold){order:1;font-size:14px}.set-b,#okx-box,#bybit-box{order:2}
+ #symbol-settings{order:4;margin-top:22px}#settings-save{order:5;margin-top:12px}.set-tools{order:7}
  .settings-box :is(input,select,button){font-size:16px}.settings-box .action{min-height:44px}.settings-grid input{min-height:42px}#symbol-settings{grid-template-columns:auto minmax(0,1fr) auto}.mv{display:flex;gap:6px}.mv button{min-height:42px;padding:0 11px;border:1px solid #3a3a3a;border-radius:8px;background:#1c1c1c;color:#e4e4e4;font:600 15px system-ui}
  .push-row{font-size:15px}.push-row small{font-size:12.5px}
  /* Chart */
@@ -825,7 +827,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside><section id="liq-board" aria-label="爆仓榜" hidden></section></div>
 </div>
 <nav class="phone-nav" id="phone-nav" aria-label="页面"><button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>行情</button><button type="button" data-tab="liq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>爆仓</button><button type="button" data-tab="pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/></svg>P&amp;L</button><button type="button" data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>设置</button></nav>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>隧道股份固定；其余11格均为可自定义的币安 USDT 永续合约。上证、日经、KOSPI、SPY、QQQ 显示在顶部指数栏。所有卡片可拖动排序；点击卡片查看 K 线。价格精度自动匹配交易所最小报价单位。</p><div class="settings-grid" id="symbol-settings"></div><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h">手机推送</h3><div id="push-box"></div><h3 class="diag-h">OKX 账户（只读）</h3><div id="okx-box"></div><h3 class="diag-h">Bybit 账户（只读）</h3><div id="bybit-box"></div><h3 class="diag-h">设备同步</h3><div id="sync-box"></div><h3 class="diag-h">运行诊断</h3><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div><p>注意：永续合约不是股票现货；有真实成交才更新成交价。TradingView K线由其嵌入服务提供，可能受到网络及地区限制。数据源被封锁或不可用时会明确显示。</p></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>拖动卡片排序，点卡片看 K 线。</p><div class="settings-grid" id="symbol-settings"></div><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h set-a">提醒</h3><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><div id="push-box"></div><h3 class="diag-h set-b">账户（只读）</h3><h4 class="set-b">OKX</h4><div id="okx-box"></div><h4 class="set-b">Bybit</h4><div id="bybit-box"></div><h3 class="diag-h set-a">设备同步</h3><div id="sync-box"></div><details class="set-tools"><summary>排查工具</summary><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div></details></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V97: errors of the page's own code, for the run reports (dkErr.take). What could not be sent is kept for the next start. */
@@ -2091,10 +2093,17 @@ function paintTape(c,added){
  }
 }
 function stopDerivatives(c){clearTimeout(c.pollTimer);if(c.audio)c.audio.close().catch(()=>{});for(const fn of c.extraCleanup||[])fn();clearInterval(c.oiTimer);clearInterval(c.panelTimer);for(const t of c.extraTimers||[])clearTimeout(t);for(const ws of c.extraSockets||[]){ws.onclose=null;ws.close();}}
+// V107: a book that has stopped says so and for how long; paler numbers alone look like a quiet market.
+function bookStopped(c,now,stale){
+ const at=c.bookSeen||0,s=stale&&at?Math.floor((now-at)/1000):0,text=s<6?'':s<120?'停了 '+s+' 秒':'停了 '+Math.floor(s/60)+' 分钟';let el=c.bookUI.stopped;
+ if(!el){if(!text)return;el=c.bookUI.stopped=document.createElement('div');el.className='lc-stopped';c.bookUI.scroll.append(el);}
+ if(el.hidden!==!text)el.hidden=!text;if(text&&el.textContent!==text)el.textContent=text;
+}
 function paintDerivatives(c){
  if(liveChart!==c||!c.bookUI)return;
  const ui=c.bookUI,now=Date.now(),book=mergedVenueBook(c,now);
- if(!book||now-book.at>6000){ui.scroll.classList.add('book-stale');ui.fx.mark('a',-1);ui.fx.mark('b',-1);c.bookMarkPrev=null;return;}
+ if(book&&book.at>(c.bookSeen||0))c.bookSeen=book.at;const stopped=!book||now-book.at>6000;bookStopped(c,now,stopped);
+ if(stopped){ui.scroll.classList.add('book-stale');ui.fx.mark('a',-1);ui.fx.mark('b',-1);c.bookMarkPrev=null;return;}
  ui.scroll.classList.toggle('book-stale',!!book.backup);if(c.lastBook===book)return;c.lastBook=book;
  const ref=book.bestBid??(book.b instanceof Map?bookBest(book.b,true):+book.b[0]?.[0]);if(!(ref>0))return;
  c.bookBase=book.rows?.sb||bookBase(ref,c.bookBase);const step=book.rows?.st||bookStepAt(c.bookBase,bookOff),dec=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
@@ -2444,17 +2453,18 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>m.pos-py>=(big?20:18)||py-m.pos>=(big?20:18)+(m.live?sub:0))){g.fillStyle='#aaa';g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
  for(let i=0;i<marks.length;i++){
  const m=marks[i],yy=Math.round(m.pos),height=heights[i],ty=yy-Math.floor(height/2);
- g.fillStyle=m.color||(m.live?'#505050':'#696969');
+ // V107: the live price is the brightest on the scale; averages and bands keep their colour as a strip and in the number.
+ g.fillStyle=m.color?'#000':(m.live?'#ececec':'#696969');
  g.fillRect(pw+2,ty,axis-3,height);
- if(m.color){g.fillStyle='rgba(165,165,165,0.18)';g.fillRect(pw+2,ty,axis-3,height);}
+ if(m.color){g.fillStyle=m.color;g.globalAlpha=.17;g.fillRect(pw+2,ty,axis-3,height);g.globalAlpha=1;g.fillRect(pw+2,ty,3,height);}
  g.font=(m.color ? smallFont : fontSize)+'px system-ui';
- g.fillStyle=m.color?'#10141a':'#fff';
+ g.fillStyle=m.color||(m.live?'#0c0c0c':'#fff');
  g.fillText(m.cursor?fmt(hi-(m.at-top)/(bottom-top)*(hi-lo)):fmt(m.v),pw+6,yy,axis-10);
  if(m.live)rest=ty+height;
  }
  g.restore();
  // Painted here with the axis, and by the timer below when a second passes without a trade.
- let shown='';c.paintCount=rest==null?null:force=>{const text=barLeft(c);if(!force&&text===shown)return;shown=text;g.save();g.fillStyle='#505050';g.fillRect(pw+2,rest,axis-3,sub);g.font=(big?Math.min(15,fontSize*.92):12)+'px system-ui';g.textBaseline='middle';g.fillStyle='#e6e6e6';g.fillText(text,pw+6,rest+sub/2-1,axis-10);g.restore();};c.paintCount?.(true);
+ let shown='';c.paintCount=rest==null?null:force=>{const text=barLeft(c);if(!force&&text===shown)return;shown=text;g.save();g.fillStyle='#ececec';g.fillRect(pw+2,rest,axis-3,sub);g.font=(big?Math.min(15,fontSize*.92):12)+'px system-ui';g.textBaseline='middle';g.fillStyle='#3a3a3a';g.fillText(text,pw+6,rest+sub/2-1,axis-10);g.restore();};c.paintCount?.(true);
  }
 
  if(!fast)paintAxis(price);
@@ -2543,6 +2553,8 @@ function initSettings(){
  $('settings-open').onclick=()=>{populateSettings();$('settings').classList.add('visible');};
  $('settings-close').onclick=()=>$('settings').classList.remove('visible');
  $('settings').onclick=e=>{if(e.target===$('settings'))$('settings').classList.remove('visible');};
+ // V107: it stands apart from the button now, so it is kept at once.
+ $('move-threshold').onchange=e=>{const v=Math.min(30,Math.max(.05,Number(e.target.value)||.3));e.target.value=v;config.move=alertSettings.move=v;saveConfig();};
  $('settings-save').onclick=()=>{
   const next={},names=new Set();for(const a of assets.filter(a=>a.type==='perp')){const value=$('symbol-input-'+a.id).value.trim().toUpperCase();if(!/^[A-Z0-9]{2,20}USDT$/.test(value)||names.has(value)){alert('USDT合约名无效或重复：'+value);return;}if(validContracts.size&&validContracts.get(value)!=='TRADING'&&value!==a.binance){alert('币安未返回正在交易的USDT永续：'+value);return;}names.add(value);next[a.id]=value;}
   config.move=alertSettings.move=Math.max(.05,Number($('move-threshold').value)||.3);
