@@ -19,7 +19,7 @@ module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {};
   const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, unsure: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation,
-  // g closed, r reduced (its fills were seen and none was a liquidation), u position closed or reduced and v order gone, nobody knows how.
+  // n triggered but nothing filled, g closed, r reduced (its fills were seen and none was a liquidation), u position closed or reduced and v order gone, nobody knows how.
   // For r and u also what the position was worth, so that the page can say how much of it went.
   const done = {}, tell = (c, price, kind, v, was = v) => { if (!(v >= 1000)) return; const l = done[c] ||= []; l.push([Date.now(), Math.round(Math.log(price) * 2000), kind, v, was]); if (l.length > 3000) l.splice(0, 1000); };
   // Lowest and highest price of every quarter minute for two hours, so that a wick between two questions is not missed. Fixed arrays
@@ -79,7 +79,7 @@ module.exports = function createWhales(api) {
   const orderWait = a => a.o ? (stopNear(a) < .01 ? 5 : 20) * MIN : a.oh ? 10 * MIN : 120 * MIN;
   let spare = 0;
   function nextOrders(now) {
-    let best = null, top = 0; for (const e of accounts) { const a = e[1]; if (!a.p) continue; const over = (now - a.oat) / orderWait(a); if (over < 1) continue; const s = size(a); if (a.o ? s < 1000 : s < 5e5) continue; const r = Math.min(20, over) * (a.o ? 1000 : a.oh ? 100 : 1) * Math.cbrt(Math.min(s, 5e7) / 5e5); if (r > top) { top = r; best = e; } } return best;
+    let best = null, top = 0; for (const e of accounts) { const a = e[1]; if (!a.p || now < (a.owait || 0)) continue; const over = (now - a.oat) / orderWait(a); if (over < 1) continue; const s = size(a); if (a.o ? s < 1000 : s < 5e5) continue; const r = Math.min(20, over) * (a.o ? 1000 : a.oh ? 100 : 1) * Math.cbrt(Math.min(s, 5e7) / 5e5); if (r > top) { top = r; best = e; } } return best;
   }
   // The next to be asked, 60 at most: ranks 0 to 2 in order; then large, never asked and small ones share what is left, so that none
   // of them waits for ever, the large ones with the most turns; empty ones only when nobody else is due.
@@ -126,13 +126,15 @@ module.exports = function createWhales(api) {
   // What is not known is called unknown: no answer, no fill of this coin to be seen, or more fills than one answer holds. Asked three times.
   function unsure(x, why) { stat.unsure++; tell(x.c, x.level, 'u', x.lost, x.lost / (1 - x.left)); note({ t: Date.now(), u: x.u, c: x.c, unknown: why }); }
   function again(x, why) { x.tries = (x.tries || 0) + 1; if (x.tries > 2) unsure(x, why); else setTimeout(() => { doubt.push(x); doubts(); }, 5000 * x.tries); }
-  // Do this coin's fills lead from the size it had to the size it has now? Direction and amount, to one percent. The exchange says with
-  // each fill what the position was before it, so an earlier fill or a later one does not matter.
+  // Do this coin's fills lead from the size it had when it was last seen to the size it has now? Only fills after that moment (the answer
+  // is up to three seconds older than its time here), each beginning where the one before it ended, and to the last unit: the exchange's
+  // numbers are exact, only the sums here are rounded. Until program 47 a sale before the last look could vouch for a later one.
   function addsUp(l, x) {
-    const f = l.filter(f => f.coin === x.c).sort((a, b) => a.time - b.time), slack = Math.max(1e-9, Math.abs(x.size - x.now) * .01), same = (a, b) => Math.abs(a - b) <= slack;
+    const near = (a, b) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a), Math.abs(b)), f = l.filter(f => f.coin === x.c && f.time >= x.since - 3000).sort((a, b) => a.time - b.time);
+    // Several fills of one moment can come in any order: the one that begins where we are is next.
     for (let i = 0; i < f.length; i++) {
-      if (f[i].startPosition === undefined ? f[i].time < x.since || i && f[i - 1].time >= x.since : !same(+f[i].startPosition, x.size)) continue;
-      for (let k = i, z = x.size; k < f.length; k++) { z += (f[k].side === 'B' ? 1 : -1) * f[k].sz; if (same(z, x.now)) return true; }
+      if (f[i].startPosition === undefined ? i : !near(+f[i].startPosition, x.size)) continue; const rest = f.slice(f.findIndex(q => q.time === f[i].time)); let z = x.size;
+      while (rest.length) { const t = rest[0].time, k = rest.findIndex(q => q.time === t && (q.startPosition === undefined || near(+q.startPosition, z))); if (k < 0) break; const q = rest.splice(k, 1)[0]; z += (q.side === 'B' ? 1 : -1) * q.sz; if (near(z, x.now)) return true; }
     }
     return false;
   }
@@ -154,12 +156,21 @@ module.exports = function createWhales(api) {
   // Without a clear answer it is neither.
   async function fate(u, x, tries = 0) {
     let s = '', at; try { const d = (await post({ type: 'orderStatus', user: whose(u).user, oid: x[6] })).order; s = d?.status || ''; at = d?.statusTimestamp; } catch { stat.failed++; } const row = { t: Date.now(), u, c: x[0], order: x[4], price: x[2], size: x[3], at };
-    if (s === 'filled' || s === 'triggered') { stat.triggered++; tell(x[0], x[2], x[4] === 'sl' ? 's' : 'p', x[2] * x[3]); note({ ...row, triggered: 1 }); } else if (/cancel/i.test(s)) { stat.withdrawn++; note({ ...row, withdrawn: s }); }
+    if (s === 'filled' || s === 'triggered') { stat.triggered++; await really(u, x, row); } else if (/cancel/i.test(s)) { stat.withdrawn++; note({ ...row, withdrawn: s }); }
     else if (tries < 2) setTimeout(() => fate(u, x, tries + 1), 5000 * (tries + 1)); else lost(x, row, s || 'no answer');
+  }
+  // What a triggered order of 25,000 dollars or more really traded: its fills carry its number. A limit order can trigger and fill in
+  // part or not at all (n). Smaller ones, and those without an answer, keep the size of the order.
+  async function really(u, x, row, tries = 0) {
+    const order = x[2] * x[3], kind = x[4] === 'sl' ? 's' : 'p'; if (order < 2.5e4 || !row.at) { tell(x[0], x[2], kind, order); note({ ...row, triggered: 1 }); return; }
+    let z = 0, sum = 0, failed = false; try { for (const f of await post({ type: 'userFillsByTime', user: whose(u).user, startTime: row.at - 2000 })) if (f.oid === x[6] && f.coin === x[0]) { z += +f.sz; sum += f.px * f.sz; } } catch { stat.failed++; failed = true; }
+    if ((failed || z < x[3] * .999) && tries < 1) { setTimeout(() => really(u, x, row, tries + 1), 6000); return; }
+    if (failed) { tell(x[0], x[2], kind, order); note({ ...row, triggered: 1 }); return; }
+    if (sum) tell(x[0], x[2], kind, sum); else tell(x[0], x[2], 'n', order); note({ ...row, triggered: 1, filled: +z.toPrecision(8), usd: Math.round(sum) });
   }
   function lost(x, row, why) { stat.unsure++; tell(x[0], x[2], 'v', x[2] * x[3]); note({ ...row, unknown: why }); }
   async function askOrders(u, a) {
-    const old = a.o, before = a.oat; let was = a.ohit;
+    const old = a.o, before = a.oat, hit = a.ohit; let was = hit;
     // A routine question can fall into the second in which the price gets there and our own price has not yet: orders within 0.2% of it are looked up too.
     const at = old ? old.filter(x => mids[x[0]] && Math.abs(x[2] / mids[x[0]] - 1) < .002).map(x => x[6]) : []; if (at.length) was = new Set([...was || [], ...at]);
     a.oat = Date.now(); a.ohit = 0; a.oh = 0; try {
@@ -172,7 +183,7 @@ module.exports = function createWhales(api) {
       // Stops of 100,000 dollars or more that went although the price never came: withdrawn or moved. Without them a study would only know the ones that were hit.
       if (old) { const left = new Set(o.map(x => x[6])); for (const x of old) if (x[2] * x[3] >= BIG && !left.has(x[6]) && !(was && was.has(x[6]))) note({ t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3], removed: 1, seen: before }); }
       if (was && old) { const left = new Set(o.map(x => x[6])); const l = old.filter(x => was.has(x[6]) && !left.has(x[6])).sort((x, y) => y[2] * y[3] - x[2] * x[3]); for (const x of l.slice(0, 12)) await fate(u, x); for (const x of l.slice(12)) lost(x, { t: a.oat, u, c: x[0], order: x[4], price: x[2], size: x[3] }, 'not asked'); }
-    } catch { stat.failed++; if (was && was.size > at.length) { a.ohit = was; a.oat = before; a.owait = Date.now() + 15000; } } // what the price reached is not forgotten
+    } catch { stat.failed++; a.ohit = hit; a.oat = before; a.owait = Date.now() + 15000; } // as if it had not been asked: nothing the price reached is forgotten
   }
   // Holders of 100,000 dollars or more in an hour that ended at t (hl.cjs): asked within 20 minutes unless they were asked since.
   function seen(users, t) {
@@ -260,8 +271,8 @@ const low = body => new Promise((ok, no) => { lows.push([body, ok, no]); });
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); note({ t: Date.now(), start: api.version ?? null }); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
     message(ws, q) { if (q.op !== 'whales') return false; const s = String(q.s || '').slice(0, 20), c = q.x ? 'xyz:' + (ALIAS[s] || s) : s; let r = cache.get(c); if (!r || Date.now() - r.t > 1500) { r = { t: Date.now(), d: { k: 'whales', s, ...(levels(c) || { none: true }) } }; if (cache.size > 60) cache.clear(); cache.set(c, r); }
-      // Pages up to V104 have no words for r, u and v: they do not get them. Until server 41 they were told g, closed, which was wrong.
-      const k = q.v >= 2 ? 'text' : 'early'; r[k] ||= J(k === 'text' || !r.d.done ? r.d : { ...r.d, done: r.d.done.filter(x => !'ruv'.includes(x[2])) }); if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r[k]); return true; },
+      // Pages up to V109 have no word for n, those up to V104 none for r, u and v: they do not get them. Until server 41 they were told g, closed, which was wrong.
+      const k = q.v >= 3 ? 'text' : q.v === 2 ? 'mid' : 'early'; r[k] ||= J(k === 'text' || !r.d.done ? r.d : { ...r.d, done: r.d.done.filter(x => !(k === 'mid' ? 'n' : 'nruv').includes(x[2])) }); if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(r[k]); return true; },
     // need: questions a minute that the rules above add up to, of `can`; late: how many large positions are more than ten minutes overdue, worstMinutes: the longest since one was asked
     status() { let held = 0, big = 0, stops = 0, never = 0, late = 0, worst = 0; const now = Date.now(), need = { close: 0, large: 0, small: 0, empty: 0 }, line = { close: 0, large: 0, small: 0, never: 0, empty: 0 }, stopsOf = { with: 0, withLate: 0, others: 0, othersLate: 0, can: (ORDERS + spare) / 20 }; for (const [, a] of accounts) { if (!a.at) never++; const s = a.p ? size(a) : 0;
       const r = a.p ? near(a) < .1 && s >= 1000 ? 'close' : s >= BIG ? 'large' : s >= 1000 ? 'small' : 'empty' : 'never', w = a.p ? wait(a) : 0; if (a.o && s >= 1000 || s >= 5e5) { const k = a.o ? 'with' : 'others'; stopsOf[k]++; if (now - a.oat > orderWait({ o: a.o }) * 1.25) stopsOf[k + 'Late']++; } if (a.p) need[r] += MIN / w; if (a.due < now) line[r]++; const over = now - a.at - w * 1.1; if ((r === 'large' || r === 'close' && s >= BIG) && over > 10 * MIN) { late++; worst = Math.max(worst, now - a.at); } if (s >= 1000) held++; if (s >= BIG) big++; if (a.o) stops++; } for (const k in need) need[k] = Math.round(need[k]); return { can: Math.round((POINTS - ORDERS) / 2), spent: Math.round(spentNow()), priceAge: midAt ? Math.round((now - midAt) / 1000) : null, toCheck: doubt.length + looking, stopsOf, need, line, late, worstMinutes: Math.round(worst / MIN), accounts: accounts.size, never, holding: held, over100K: big, withStops: stops, cover: Object.fromEntries(['BTC', 'ETH', 'SOL', 'HYPE', 'xyz:ANT', 'xyz:NVDA', 'xyz:GOLD', 'xyz:MU', 'xyz:SNDK'].map(c => [c, cover(c)])), ...stat }; },

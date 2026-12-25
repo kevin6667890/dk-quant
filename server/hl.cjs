@@ -50,15 +50,17 @@ module.exports = function createHl(api) {
     status: () => { const top = have.size ? Math.max(...have) : null; return { key: on, upto: top === null ? null : new Date(top + HOUR).toISOString(), hours: have.size, last, added, waits: waits && !have.has(Date.parse(waits.hour + ':00:00Z')) ? waits : null, issue }; },
   };
 };
-// big: the file's liquidations of 25,000 dollars or more, [time, last fill, coin, side, dollars, quantity, account, fill numbers];
-// mine: what was recognised at once, { u, symbol, t, got, amount, fills }. Each fill of the file can vouch for one of mine only.
-module.exports.match = function match(big, mine, t, knows) {
-  const fills = new Map(), usd = l => Math.round(l.reduce((a, q) => a + q[4], 0)), used = new Set(), late = []; let wrong = 0, wrongUSD = 0, twice = 0;
-  for (const q of big) for (const id of q[7]) fills.set(q[6] + q[2] + id, q);
-  const got = new Set(); for (const x of mine) {
-    const own = String(x.u).split('@')[0] + x.symbol; let hit = 0; for (const id of x.fills) { const k = own + id; if (!fills.has(k)) continue; if (used.has(k)) twice++; else hit++; used.add(k); got.add(fills.get(k)); }
-    if (hit) late.push(x.got - x.t); else if (x.t >= t && x.t < t + HOUR && x.amount >= 2.6e4) { wrong++; wrongUSD += x.amount; }
+// big: the file's liquidations of 1,000 dollars or more, [time, last fill, coin, side, dollars, quantity, account, fill numbers, dollars of
+// each fill]; mine: what was recognised at once, { u, symbol, t, got, amount, fills }. Counted are those of 25,000 or more, each thing apart:
+// file and found: events and dollars (found dollars only of the fills that were seen) · fills: seen of all, those of missed events too ·
+// wrong: reported events of which the file knows no fill · strange: single fills in otherwise right reports that the file does not know.
+module.exports.match = function match(all, mine, t, knows) {
+  const LEAST = 2.5e4, fills = new Map(), used = new Set(), late = [], got = new Set(), sum = l => Math.round(l.reduce((a, b) => a + b, 0)), key = (q, i) => q[6] + q[2] + q[7][i]; let wrong = [], strange = 0, twice = 0;
+  for (const q of all) q[7].forEach((id, i) => fills.set(q[6] + q[2] + id, q));
+  for (const x of mine) {
+    const own = String(x.u).split('@')[0] + x.symbol; let hit = 0, odd = 0; for (const id of x.fills) { const k = own + id; if (!fills.has(k)) { odd++; continue; } if (used.has(k)) twice++; else hit++; used.add(k); got.add(fills.get(k)); }
+    if (hit) { late.push(x.got - x.t); strange += odd; } else if (odd && x.t >= t && x.t < t + HOUR && x.amount >= LEAST) wrong.push(x.amount);
   }
-  const part = big.filter(q => got.has(q)), miss = big.filter(q => !got.has(q)), all = part.flatMap(q => q[7].map(id => q[6] + q[2] + id)), known = miss.filter(q => knows(q[6], q[2])).length; late.sort((a, b) => a - b);
-  return { file: [big.length, usd(big)], found: [part.length, usd(part)], fills: [all.filter(k => used.has(k)).length, all.length], missed: { known, unknown: miss.length - known }, wrong: [wrong, Math.round(wrongUSD)], twice, seconds: late.length ? [Math.round(late[late.length >> 1] / 1000), Math.round(late.at(-1) / 1000)] : null };
+  const big = all.filter(q => q[4] >= LEAST), part = big.filter(q => got.has(q)), miss = big.filter(q => !got.has(q)), seen = q => q[7].map((_, i) => i).filter(i => used.has(key(q, i))), known = miss.filter(q => knows(q[6], q[2])).length; late.sort((a, b) => a - b);
+  return { file: [big.length, sum(big.map(q => q[4]))], found: [part.length, sum(part.flatMap(q => seen(q).map(i => q[8]?.[i] ?? q[4] / q[7].length)))], fills: [sum(big.map(q => seen(q).length)), sum(big.map(q => q[7].length))], missed: { known, unknown: miss.length - known }, wrong: [wrong.length, sum(wrong)], strange, twice, seconds: late.length ? [Math.round(late[late.length >> 1] / 1000), Math.round(late.at(-1) / 1000)] : null };
 };
