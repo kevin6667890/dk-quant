@@ -42,7 +42,7 @@ module.exports = function createWhales(api) {
   let pause = 0, points = 0, orderPoints = 0, busy = 0, lines = [], writing = false, saving = false, sent = 0;
   // What was really spent in the last 60 s, by the exchange's own prices: whoever goes over 1200 gets nothing for a while, so a
   // question that would is held back. Fills cost more the more there are (one point per 20), known only afterwards.
-  const COST = { clearinghouseState: 2, orderStatus: 2, frontendOpenOrders: 20, userFillsByTime: 20, metaAndAssetCtxs: 20 }, spent = []; let sum = 0;
+  const COST = { clearinghouseState: 2, orderStatus: 2, frontendOpenOrders: 20, userFillsByTime: 20, metaAndAssetCtxs: 20, portfolio: 20 }, spent = []; let sum = 0;
   for (let k = 0; k < 60; k++) { spent.push([Date.now() - 60000 + k * 1000, POINTS / 60]); sum += POINTS / 60; } // the program before a restart spent too
   const pay = n => { spent.push([Date.now(), n]); sum += n; stat.peak = Math.max(stat.peak, Math.round(spentNow())); };
   const spentNow = () => { const from = Date.now() - 60500; while (spent.length && spent[0][0] < from) sum -= spent.shift()[1]; return sum; };
@@ -178,7 +178,7 @@ module.exports = function createWhales(api) {
   function seen(users, t) {
     let n = 0; const now = Date.now(); for (const [u, dex, v] of users) { const k = (u + (dex ? '@' + dex : '')).toLowerCase(), a = accounts.get(k), soon = Math.random() * 20 * MIN; if (!a) { add(k, v, soon); if (accounts.has(k)) n++; } else if (a.at && a.at < t && !size(a)) a.due = Math.min(a.due, now + soon); } return n;
   }
-  let turn = [], turnAt = 0, idleAt = 0;
+  let turn = [], turnAt = 0, idleAt = 0, lowAt = 0; const lows = []; // questions of traders.cjs, one every 12 s at most
   function work() {
     const now = Date.now(); if (now < pause) return; points = Math.min(POINTS / 6, points + (POINTS - ORDERS - spare) / 60 / 4); orderPoints = Math.min(80, orderPoints + (ORDERS + spare) / 60 / 4);
     if (now - turnAt > 2000) { // who is due: price reached first, then the closest to it, then the longest overdue
@@ -193,7 +193,8 @@ module.exports = function createWhales(api) {
     if ((orderPoints >= 20 || points >= 40) && busy < 14 && room60(20)) { // a stop whose price was passed goes first, also out of the other budget
       let best = null; for (const e of accounts) if (e[1].ohit && now - e[1].oat > 4000 && now > (e[1].owait || 0)) { best = e; break; }
       if (best) { if (orderPoints >= 20) orderPoints -= 20; else points -= 20; busy++; askOrders(...best).finally(() => { busy--; }); return; }
-      if (orderPoints < 20) return; best = nextOrders(now);
+      if (orderPoints < 20) return; if (lows.length && now - lowAt >= 11500) { lowAt = now; orderPoints -= 20; const [body, ok, no] = lows.shift(); busy++; post(body).then(ok, no).finally(() => { busy--; }); return; }
+      best = nextOrders(now);
       if (best) { orderPoints -= 20; busy++; askOrders(...best).finally(() => { busy--; }); }
     }
   }
@@ -249,8 +250,12 @@ module.exports = function createWhales(api) {
   // Minutes since the positions of a coin, and its stops, were last asked: [median, 90%, median, 90%].
   function ages(c) { const now = Date.now(), p = [], o = []; for (const [, a] of accounts) { if (a.p?.[c]) p.push(now - a.at); if (a.o && a.o.some(x => x[0] === c)) o.push(now - a.oat); } const m = (l, q) => l.length ? +(l[Math.floor(l.length * q)] / MIN).toFixed(1) : null; for (const l of [p, o]) l.sort((x, y) => x - y); return [m(p, .5), m(p, .9), m(o, .5), m(o, .9)]; }
   const cache = new Map();
+  // For traders.cjs: a question out of the budget for orders, once there is room and nothing urgent waits.
+const low = body => new Promise((ok, no) => { lows.push([body, ok, no]); });
+  // The largest position of an account: [coin, long or short, dollars].
+  function holding(u) { let best = null; for (const k of [u, u + '@xyz']) { const p = accounts.get(k)?.p; for (const c in p) { const v = usd(c, p[c]); if (!best || v > best[2]) best = [c, p[c][0] > 0 ? 1 : 0, Math.round(v)]; } } return best; }
   return {
-    ages, note, knows: (u, c) => accounts.has(c.startsWith('xyz:') ? u + '@xyz' : u),
+    low, holding, ages, note, knows: (u, c) => accounts.has(c.startsWith('xyz:') ? u + '@xyz' : u),
     seen, levels, mark: c => marks[c], parts: () => ({ accounts: accounts.size, slots: [...track.values()].reduce((a, t) => a + t.n, 0), done: Object.values(done).reduce((a, l) => a + l.length, 0), lines: lines.length, spent: spent.length, told: told.size, cache: cache.size }),
     start() { try { fs.mkdirSync(dir, { recursive: true }); restore(); note({ t: Date.now(), start: api.version ?? null }); } catch (e) { log('Hyperliquid accounts:', e.message); } market(); setInterval(market, 5 * MIN); setTimeout(daily, accounts.size > 5000 ? 30 * MIN : 5000); setInterval(work, 250); setInterval(tidy, 60 * MIN); setInterval(reached, 1000); setInterval(flush, 5000); setInterval(save, 5 * MIN); pack(); setInterval(pack, 60 * MIN); },
     stop() { try { if (lines.length) fs.appendFileSync(dayFile(), lines.join('\n') + '\n'); const h = fs.openSync(file + '.new', 'w'); for (const s of text()) fs.writeSync(h, s); fs.closeSync(h); fs.renameSync(file + '.new', file); } catch { /* the last regular save stays */ } },
