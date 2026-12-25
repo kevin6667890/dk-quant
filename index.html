@@ -1290,13 +1290,14 @@ function homeServer(){
  for(const c of livePanels)if(c.ws){c.ws.onclose=null;c.ws.close();c.ws=null;}homeAsk();for(const c of livePanels)fillLive(c);
 }
 setInterval(()=>{const now=Date.now();if(document.hidden){HOME.since=now;return;}if(!HOME.direct&&now-Math.max(HOME.last,HOME.since)>4000)homeDirect();},500);
-// Re-reads the last candles without touching the view, for closed ones that ended while the live feed was interrupted.
+// Re-reads the last candles without touching the view, for closed ones that ended while the live feed was interrupted: from the
+// first hole on, however long the page was away. Candles that fall off on the left go into the day's CVD before the first one.
 async function fillLive(c){
  if(!c.bars?.length||c.filling)return;c.filling=true;const gen=c.gen;
- try{const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+c.interval+'&limit=60',6000);if(!chartAlive(c)||c.gen!==gen||!Array.isArray(rows))return;
+ try{const step=chartIntervals[c.interval],h=c.bars.findIndex((b,i,a)=>i&&b.t-a[i-1].t>step*1.5),need=Math.ceil((Date.now()-c.bars.at(h>0?h-1:-1).t)/step)+2,rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+c.interval+'&limit='+Math.min(600,Math.max(60,need||0)),6000);if(!chartAlive(c)||c.gen!==gen||!Array.isArray(rows))return;
   const by=new Map(c.bars.map(b=>[b.t,b]));
   for(const k of rows)if(+k[6]<Date.now()-1500&&!by.get(+k[0])?.closed)by.set(+k[0],{t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:+k[6],closed:true});
-  c.bars=[...by.values()].sort((a,b)=>a.t-b.t).slice(-600);queueLive(c);
+  const all=[...by.values()].sort((a,b)=>a.t-b.t);c.bars=all.slice(-600);if(all.length>600)cvdPast(c);queueLive(c);
  }catch{}finally{c.filling=false;}
 }
 async function binanceDirect(path,timeout=4500){const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);try{const r=await fetch('https://fapi.binance.com'+path,{signal:ctrl.signal,cache:'no-store'});if(!r.ok){const e=Error('HTTP '+r.status);e.status=r.status;const h=r.headers.get('Retry-After');if(h)e.retryAfter=/^\d+(?:\.\d+)?$/.test(h)?Number(h)*1000:Math.max(0,Date.parse(h)-Date.now());throw e;}return await r.json();}finally{clearTimeout(timer);}}
