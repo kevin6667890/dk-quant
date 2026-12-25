@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V101 · 全球行情终端</title>
+<title>V102 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2194,10 +2194,42 @@ const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回
 let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
 const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
-function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
+function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct()||vpOn());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
 function markSet(k){MARKS.on[k]=!MARKS.on[k];safeStorage.set(MARK_KEY,JSON.stringify(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}
+// V102: volume by price of what is on the screen (VPVR), iPad and computer, crypto only: for stocks Binance's volume says little.
+// Finer candles than the chart's own are read (at most 3,000), each one's volume is spread evenly from its low to its high.
+// Counted again when the view has been still for a moment, and once a minute; nothing is asked while it is off.
+const VP_ITEM=['vp','VPVR','哪个价位成交最多 · 加密货币'],VP_STEPS=[['1m',6e4],['5m',3e5],['15m',9e5],['1h',36e5],['4h',144e5],['1d',864e5]],vpChunks=new Map();
+const vpOn=()=>!!MARKS.on.vp&&!phoneMQ.matches,vpCoin=s=>{const b=s.replace(/USDT$/,'');return !tradfi.has(s)&&!NOT_US.has(b)&&!HK_CODES.test(b);};
+async function vpChunk(sym,n,ms,k){
+ const id=[sym,n,k].join('|'),size=1000*ms,e=vpChunks.get(id)||{rows:[],at:0,full:false,p:null};vpChunks.delete(id);vpChunks.set(id,e);if(vpChunks.size>16)vpChunks.delete(vpChunks.keys().next().value);
+ if(e.full||Date.now()-e.at<50000)return e.rows;if(e.p)return e.p;
+ e.p=(async()=>{const from=e.rows.length?e.rows.at(-1)[0]:k*size,asked=Date.now(),d=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(sym)+'&interval='+n+'&startTime='+from+'&endTime='+((k+1)*size-1)+'&limit=1000',8000);if(!Array.isArray(d))throw Error('klines');
+  const l=d.map(x=>[+x[0],+x[2],+x[3],+x[5]]);e.rows=[...e.rows.filter(x=>x[0]<from),...l];e.at=asked;e.full=asked>(k+1)*size+5000;return e.rows;})();
+ try{return await e.p;}finally{e.p=null;}
+}
+function vpCount(rows,n){
+ let lo=Infinity,hi=0,all=0;for(const x of rows){if(x[2]<lo)lo=x[2];if(x[1]>hi)hi=x[1];}if(!(hi>lo))return null;const w=(hi-lo)/n,b=Array(n).fill(0),at=p=>Math.max(0,Math.min(n-1,Math.floor((p-lo)/w)));
+ for(const [,h,l,v] of rows){if(!(v>0))continue;all+=v;const i=at(l),j=at(h);if(i===j||!(h>l)){b[i]+=v;continue;}for(let q=i;q<=j;q++)b[q]+=v*Math.max(0,Math.min(h,lo+(q+1)*w)-Math.max(l,lo+q*w))/(h-l);}
+ if(!all)return null;let m=0;for(let i=1;i<n;i++)if(b[i]>b[m])m=i;let i=m,j=m,sum=b[m];while(sum<all*.7&&(i>0||j<n-1)){const d=i>0?b[i-1]:-1,u=j<n-1?b[j+1]:-1;if(u>=d)sum+=b[++j];else sum+=b[--i];} // grows to the busier side until 70%
+ return {lo,w,b,max:b[m],poc:lo+(m+.5)*w,low:lo+i*w,high:lo+(j+1)*w,i,j};
+}
+function vpAsk(c,arr,rows){
+ const own=chartIntervals[c.interval],from=arr[0].t,to=arr.at(-1).t+own,key=[c.gen,from,to,rows,c.offset<1?Math.floor(Date.now()/60000):''].join('|');if(c.vpKey===key)return;c.vpKey=key;clearTimeout(c.vpTimer);
+ c.vpTimer=setTimeout(async()=>{const gen=c.gen,s=VP_STEPS.find(([,ms])=>(to-from)/ms<=3000);try{let l;
+   if(!s||s[1]>=own)l=c.bars.filter(b=>b.t>=from&&b.t<to).map(b=>[b.t,b.h,b.l,b.v]);else{l=[];const size=1000*s[1];for(let k=Math.floor(from/size);k<=Math.floor((Math.min(to,Date.now())-1)/size);k++){l.push(...await vpChunk(c.sym,s[0],s[1],k));if(c.vpKey!==key)return;}l=l.filter(x=>x[0]>=from&&x[0]<to);}
+   if(c.vpKey!==key||c.gen!==gen||!chartAlive(c)||!vpOn())return;c.vp={gen,step:s&&s[1]<own?s[0]:c.interval,n:l.length,...vpCount(l,rows)};queueLive(c);
+  }catch{if(c.vpKey===key)c.vpTimer=setTimeout(()=>{if(c.vpKey===key&&chartAlive(c)){c.vpKey='';queueLive(c);}},10000);}},c.vp?.gen===c.gen?300:50);
+}
+function vpUnder(c,g,k){
+ if(!vpOn()||!vpCoin(c.sym)||!k.arr.length)return;vpAsk(c,k.arr,Math.max(24,Math.min(80,Math.round((k.bottom-k.top)/8))));const v=c.vp;if(!v||v.gen!==c.gen||!v.b)return;k.vp=v;
+ for(let i=0;i<v.b.length;i++){const a=k.y(v.lo+(i+1)*v.w),h=k.y(v.lo+i*v.w)-a;if(a>k.bottom||a+h<k.top)continue;g.fillStyle=i>=v.i&&i<=v.j?'rgba(176,184,222,.24)':'rgba(176,184,222,.11)';g.fillRect(0,a+.5,k.pw*.2*v.b[i]/v.max,Math.max(1,h-1));}
+}
+function vpOver(k,put,rule){
+ const v=k.vp;if(!v)return;const f=p=>digits(p,p>=1000?0:p>=10?2:p>=1?3:5),size=k.dual?11:12;for(const [p,t,col,dash,d] of [[v.poc,'成交最多 ','rgba(214,220,250,.6)',[],-9],[v.high,'70% 上沿 ','rgba(176,184,222,.42)',[2,4],-9],[v.low,'70% 下沿 ','rgba(176,184,222,.42)',[2,4],10]]){if(p<=k.lo||p>=k.hi)continue;const yy=k.y(p);rule(0,k.pw,yy,col,dash,1);put(t+f(p),size,'#c6cdec',[[6,yy+d,'left'],[6,yy-d,'left'],[k.pw*.2+8,yy+d,'left'],[k.pw*.2+8,yy-d,'left']]);}
+}
 function markInit(c){
- const menu=c.host.querySelector('.mk-menu');menu.innerHTML=MARK_LIST.map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
+ const menu=c.host.querySelector('.mk-menu');menu.innerHTML=[...MARK_LIST,...(phoneMQ.matches?[]:[VP_ITEM])].map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
  c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;};
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
@@ -2238,7 +2270,7 @@ function markCalc(c){
 // Zones and bars go under the candles; k carries the measures of drawLive.
 function markUnder(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=fill;g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=edge;g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
- k.amounts=[];k.tiny=[];k.boxes=[];sesUnder(c,g,k);const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;
+ k.amounts=[];k.tiny=[];k.boxes=[];sesUnder(c,g,k);const S=k.s=markStruct()?markCalc(c):null;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.lineWidth=1;vpUnder(c,g,k);
  if(S&&on.ob)for(const o of S.ob)area(X(o.i),y(o.hi),y(o.lo),o.s>0?'rgba(240,72,90,.15)':'rgba(31,178,111,.15)',o.s>0?'rgba(240,72,90,.4)':'rgba(31,178,111,.4)');
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3))area(X(f.i),y(f.hi),y(f.lo),'rgba(120,160,255,.15)','rgba(140,175,255,.38)');
  if(on.liq){
@@ -2279,7 +2311,7 @@ function markOver(c,g,k){
   for(const e of S.ev.filter(e=>e.b>=start).slice(k.dual?-3:-6)){const x0=Math.max(0,X(e.a)),x1=X(e.b),yy=y(e.p),col=e.t==='BOS'?'#b9a4ff':'#ffa94d',d=e.s>0?-9:10;rule(x0,x1,yy,col,[5,3]);put(e.t,12,col,[[(x0+x1)/2,yy+d,'center'],[x0,yy+d,'left'],[(x0+x1)/2,yy-d,'center'],[x0-4,yy,'right']]);}}
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3)){const yy=(y(f.lo)+y(f.hi))/2,xx=Math.max(4,X(f.i)+12);put('FVG',12,'#a9c2ff',[[xx,yy,'left'],[xx+40,yy,'left'],[pw*.62,yy,'left']]);}
  if(S&&on.ob)for(const o of S.ob){const yy=(Math.max(top,y(o.hi))+Math.min(bottom,y(o.lo)))/2,xx=Math.max(4,X(o.i)+12);put('OB',13,o.s>0?'#ff8794':'#5fd79f',[[xx,yy,'left'],[xx+36,yy,'left'],[pw*.5,yy,'left']]);}
- k.late();
+ vpOver(k,put,rule);k.late();
  g.restore();
 }
 // V92: empty space to the right of the last candle, in candles; c.room is its share of the width, at most half. Drag the chart
