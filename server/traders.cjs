@@ -5,6 +5,7 @@
 // portfolio is asked (20 points, one every 12 s out of the budget for orders) and the lists are made of perpDay, perpWeek, perpMonth.
 // Everything about a single account is asked by the page itself, straight from the exchange. State: traders.json, big/<UTC hour>.json
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const { baseOf } = require('./whales.cjs');
 const FILE = process.env.HL_BOARD || 'https://stats-data.hyperliquid.xyz/Mainnet/leaderboard', MIN = 60000, HOUR = 60 * MIN, EVERY = 3 * HOUR, WINDOWS = ['day', 'week', 'month'], TAKE = { month: 50, week: 40, day: 40 }, SHOW = 30;
 
 async function read(url) { // the candidates, the month first
@@ -52,7 +53,7 @@ module.exports = function createTraders(api) { // api: { dir, log, ask(body) -> 
     const l = []; for (const [u, x] of got) { const q = x[w]; if (!q || !q[2] || (lose ? q[0] >= 0 : q[0] <= 0)) continue; l.push([u, x.v, q[0], q[1], q[2], q[3], ...(api.holding(u) || [])]); }
     return l.sort((a, b) => lose ? a[2] - b[2] : b[2] - a[2]).slice(0, SHOW);
   }
-  const near = q => { let best = null, d = Infinity; for (const x of rows(q.t - 5 * MIN)) { if (x[0] > q.t + 5 * MIN) break; const e = Math.abs(x[3] / q.usd - 1) + Math.abs(x[0] - q.t) / HOUR; if (q.c && x[1] !== q.c && x[1].split(':').at(-1) !== q.c && x[1].replace(/^k/, '') !== q.c || e > .15) continue; if (e < d) { d = e; best = x; } } return best; };
+  const near = q => { let best = null, d = Infinity; for (const x of rows(q.t - 5 * MIN)) { if (x[0] > q.t + 5 * MIN) break; const e = Math.abs(x[3] / q.usd - 1) + Math.abs(x[0] - q.t) / HOUR; if (q.c && x[1] !== q.c && x[1].split(':').at(-1) !== q.c && baseOf(x[1]) !== q.c || e > .15) continue; if (e < d) { d = e; best = x; } } return best; };
   return {
     refresh, next, hour, want: t => !big.has(t),
     prepare() { try { fs.mkdirSync(bigDir, { recursive: true }); for (const f of fs.readdirSync(bigDir)) { const t = Date.parse(f.slice(0, 13) + ':00:00Z'); if (f.endsWith('.json') && t > 0) try { big.set(t, JSON.parse(fs.readFileSync(path.join(bigDir, f), 'utf8'))); } catch { /* read again */ } } } catch (e) { fail(e); } try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); board = d.board; for (const [u, x] of d.got) got.set(u, x); readAt = board?.at ? Math.max(...[...got.values()].map(x => x.at), 0) : 0; todo = (board?.list || []).filter(u => !got.has(u)); if (todo.length) readAt = Date.now(); } catch { /* the first time */ } },
