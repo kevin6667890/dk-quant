@@ -32,7 +32,7 @@ const { baseOf } = require('./whales.cjs');
 // The other side of these trades carries the same mark, so only the account that is named in it counts.
 function collector() {
   const pos = new Map(), open = new Map(), rows = [], big = []; let fills = 0, bad = 0;
-  const close = q => rows.push([q.t, 'Hyperliquid', q.c, baseOf(q.c), q.s === 'A' ? 'SELL' : 'BUY', +(q.usd / q.z).toPrecision(8), +q.z.toPrecision(12), Math.round(q.usd * 100) / 100, 0]) && q.usd >= 1e3 && big.push([q.t, q.last, q.c, q.s === 'A' ? 'SELL' : 'BUY', Math.round(q.usd), +q.z.toPrecision(12), q.u, q.ids, q.each]);
+  const close = q => rows.push([q.t, 'Hyperliquid', q.c, baseOf(q.c), q.s === 'A' ? 'SELL' : 'BUY', +(q.usd / q.z).toPrecision(8), +q.z.toPrecision(12), Math.round(q.usd * 100) / 100, 0]) && q.usd >= 1e3 && big.push([q.t, q.last, q.c, q.s === 'A' ? 'SELL' : 'BUY', Math.round(q.usd), +q.z.toPrecision(12), q.u, q.ids, q.each, Math.round(q.lost)]);
   return {
     line(s) {
       if (!s) return; let l; try { l = JSON.parse(s).events; } catch { bad++; return; }
@@ -40,7 +40,7 @@ function collector() {
         fills++; const c = f.coin, z = +f.sz, px = +f.px; if (c[0] === '@' || c.includes('/') || !(z > 0) || !(px > 0)) continue; // spot
         if (!c.includes(':') || c.startsWith('xyz:')) pos.set(u + ' ' + c, Math.abs(+f.startPosition + (f.side === 'B' ? z : -z)) * px); // what is held after this trade
         const q = f.liquidation; if (!q || q.liquidatedUser?.toLowerCase() !== u.toLowerCase()) continue;
-        const id = u + c + f.side, o = open.get(id); if (o && f.time - o.last < 60000) { o.z += z; o.usd += z * px; o.last = f.time; o.ids.push(f.tid); o.each.push(Math.round(z * px)); } else { if (o) close(o); open.set(id, { t: f.time, last: f.time, c, s: f.side, z, usd: z * px, u: u.toLowerCase(), ids: [f.tid], each: [Math.round(z * px)] }); }
+        const id = u + c + f.side, o = open.get(id), lost = (+f.fee || 0) - (+f.closedPnl || 0); /* what these trades cost the account */ if (o && f.time - o.last < 60000) { o.z += z; o.usd += z * px; o.last = f.time; o.ids.push(f.tid); o.each.push(Math.round(z * px)); o.lost += lost; } else { if (o) close(o); open.set(id, { t: f.time, last: f.time, c, s: f.side, z, usd: z * px, u: u.toLowerCase(), ids: [f.tid], each: [Math.round(z * px)], lost }); }
       }
     },
     end() {
