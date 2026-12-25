@@ -34,7 +34,9 @@ jobs:
           pip install -q playwright==1.63.0
           python -m playwright install --with-deps webkit
           sudo apt-get install -y -q fonts-inter fonts-noto-cjk >/dev/null
-          fc-match Inter | grep Inter && fc-match 'sans-serif:lang=zh-cn' | grep 'Noto Sans CJK'
+          # The charts write in system-ui: the iPhone's own letters are about as wide as Inter, Ubuntu's DejaVu is much wider.
+          mkdir -p ~/.config/fontconfig && echo '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match></fontconfig>' > ~/.config/fontconfig/fonts.conf && fc-cache -f >/dev/null
+          fc-match system-ui | grep Inter && fc-match Inter | grep Inter && fc-match 'sans-serif:lang=zh-cn' | grep 'Noto Sans CJK'
       - run: sh tools/page-tests.sh ${{ matrix.tests }}
         env:
           LOGS: /tmp/page-tests
