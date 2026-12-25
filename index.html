@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V114 · 全球行情终端</title>
+<title>V115 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -36,9 +36,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .compact-toolbar .action.icon{min-width:44px;padding-left:10px;padding-right:10px;font-size:17px}
 .idx-bar{display:flex;flex:1 1 auto;flex-wrap:wrap;justify-content:space-around;align-items:center;align-content:flex-start;column-gap:14px;row-gap:40px;height:28px;margin:0 10px 0 18px;min-width:0;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums;user-select:none}
 .idx{display:flex;gap:7px;align-items:baseline;line-height:28px}
-.idx b{font-size:clamp(11px,.95vw,14px);font-weight:500;color:#8e8e8e;order:0}
-.idx em{font-size:clamp(11px,.95vw,14px);font-style:normal;font-weight:600;color:#8e8e8e;order:2}
-.idx i{font-size:clamp(14px,1.3vw,19px);font-style:normal;font-weight:700;color:#ececec;order:1}
+.idx b{font-size:calc(clamp(11px,.95vw,14px)*var(--ix,1));font-weight:500;color:#8e8e8e;order:0}
+.idx em{font-size:calc(clamp(11px,.95vw,14px)*var(--ix,1));font-style:normal;font-weight:600;color:#8e8e8e;order:2}
+.idx i{font-size:calc(clamp(14px,1.3vw,19px)*var(--ix,1));font-style:normal;font-weight:700;color:#ececec;order:1}
 .idx em.up{color:var(--up)}.idx em.down{color:var(--down)}
 .idx.shut b,.idx.shut em,.idx.shut i{color:#6b6b6b}.tile.shut .price,.tile.shut .delta,.tile.shut .pct,.tile.shut .top-pct{color:#7a7a7a}.tile.shut .spark{opacity:.45}
 .action{border:1px solid #464646;background:#282828;border-radius:8px;color:#ebebeb;font-size:12px;font-weight:680;padding:9px 11px;white-space:nowrap}
@@ -588,6 +588,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
 .tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.85}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.65}
+.idx[data-dim="1"]:not(.shut) :is(b,i,em){opacity:.8}.idx[data-dim="2"]:not(.shut) :is(b,i,em){opacity:.5}
+.idx-bar[data-tight] .ses,.idx-bar[data-tight="2"] i{display:none}
 .idx .ses{order:0;margin:0;align-self:center}.idx .ses svg{width:13px;height:13px}
 @container(max-width:290px){.name .ses u{display:none}}@container(max-width:205px){.name:has(.ses) small{display:none}.name .ses{margin-left:4px}.name .ses svg{width:14px;height:14px}}
 .mk-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:12;width:264px;box-sizing:border-box;padding:5px;background:#161616;border:1px solid #484848;border-radius:9px;box-shadow:0 8px 24px #000}
@@ -2207,7 +2209,8 @@ function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove(
 function sesIndex(k,at){if(!marketShut(k,at))return 'day';const [zone,a,b]=HOURS[k],d=new Date(Date.now()+zone*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();return b&&m>=a[1]&&m<b[0]&&d.getUTCDay()%6&&!(at>0&&new Date(at+zone*3600000).toISOString().slice(0,10)!==d.toISOString().slice(0,10))?'lunch':'shut';}
 function sesPaint(){
  const now=Date.now();for(const a of assets){const el=$('tile-'+a.id)?.querySelector('.name');if(!el)continue;const m=a.type==='perp'?sesMarket(a.binance):'sh';const s=m==='sh'?sesIndex('sh',state[a.id].quoteAt):m?session(m,now):null,dim=m==='sh'||!s||s==='day'?'':s==='pre'||s==='post'?'1':'2',tile=$('tile-'+a.id);sesMark(el,s,true);if((tile.dataset.dim||'')!==dim){if(dim)tile.dataset.dim=dim;else delete tile.dataset.dim;}}
- for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(el)sesMark(el,x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),false);}
+ for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(!el)continue;const s=x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),dim=phoneMQ.matches||!s||s==='day'?'':s==='pre'||s==='post'?'1':'2';sesMark(el,s,false);if((el.dataset.dim||'')!==dim){if(dim)el.dataset.dim=dim;else delete el.dataset.dim;}}
+ idxFit();
 }
 // Behind a stock's candles: black while the exchange is open, slightly grey before and after, slightly blue overnight. Other
 // charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours, gold's on 8:20.
@@ -2606,20 +2609,29 @@ $('chart-modal').addEventListener('click',e=>{if(e.target===$('chart-modal'))clo
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTradingChart();});
 // V17: shared, bounded multi-venue liquidation engine. No private API keys.
 // Header index bar. 上证 / 日经225 / KOSPI come from Eastmoney (real index points; 上证 falls back to Tencent);
-// if Eastmoney has no data for 日经 / KOSPI three times running, Binance's Japan / Korea ETF perps stand in, labelled ETF,
+// if Eastmoney has no data for 日经 / KOSPI three times running, Binance's Japan / Korea ETF perps stand in, labelled 日本 / 韩国 (with ETF on phones),
 // and Eastmoney keeps being asked so the real index comes back as soon as it answers.
 // SPY / QQQ are Binance USDT perps (24 h change).
-const IDX=[{k:'sh',name:'上证',em:'1.000001',tc:'s_sh000001'},{k:'n225',name:'日经225',em:'100.N225',alt:'EWJUSDT',altName:'日本ETF'},{k:'ks11',name:'KOSPI',em:'100.KS11',alt:'EWYUSDT',altName:'韩国ETF'},{k:'spy',name:'SPY',bn:'SPYUSDT'},{k:'qqq',name:'QQQ',bn:'QQQUSDT'}];
+const IDX=[{k:'sh',name:'上证',em:'1.000001',tc:'s_sh000001'},{k:'n225',name:'日经225',em:'100.N225',alt:'EWJUSDT',altName:'日本',altLong:'日本ETF'},{k:'ks11',name:'KOSPI',em:'100.KS11',alt:'EWYUSDT',altName:'韩国',altLong:'韩国ETF'},{k:'spy',name:'SPY',bn:'SPYUSDT'},{k:'qqq',name:'QQQ',bn:'QQQUSDT'}];
 const idxState=Object.fromEntries(IDX.map(x=>[x.k,{p:null,pct:null,miss:0,useAlt:false}]));
 // V71: grey while the exchange is closed: outside its hours (their own time, no daylight saving there), or on a holiday, when the
-// quote still carries an earlier date. SPY / QQQ and the ETF stand-ins trade around the clock on Binance and stay as they are.
+// quote still carries an earlier date. SPY / QQQ and the ETF stand-ins follow the US session like the cards (data-dim, V115).
 const HOURS={sh:[8,[570,690],[780,900]],n225:[9,[540,690],[750,930]],ks11:[9,[540,930]]};
 function marketShut(k,quoteAt,now=Date.now()){const [zone,...open]=HOURS[k],local=t=>new Date(t+zone*3600000),d=local(now),m=d.getUTCHours()*60+d.getUTCMinutes(),day=x=>x.toISOString().slice(0,10);
  return d.getUTCDay()%6===0||!open.some(([a,b])=>m>=a&&m<b)||quoteAt>0&&day(local(quoteAt))!==day(d);}
 function shutMark(el,on){if(el&&el.classList.contains('shut')!==on){el.classList.toggle('shut',on);if(el.dataset.idx)el.title=on?'休市':'';}}
+// V115: all five on one line. The bar wraps and hides its second line, so with long numbers the last one, QQQ, was gone. Smaller gaps first,
+// then smaller letters (--ix), on an upright iPad without the marks and at last without the prices (data-tight); measured only when a text's length or the width has changed. Phones have their own layout.
+let idxSize='';
+function idxFit(){
+ const bar=$('idx-bar');if(!bar?.children.length||phoneMQ.matches||!bar.clientWidth)return;const l=[...bar.children],key=bar.clientWidth+l.map(e=>[...e.children].map(x=>x.tagName==='SPAN'?'*':x.textContent.replace(/\d/g,'0')).join()).join('|');if(key===idxSize)return;idxSize=key;
+ bar.style.columnGap='';bar.style.removeProperty('--ix');delete bar.dataset.tight;const one=()=>l.every(e=>e.offsetTop<=l[0].offsetTop+4);if(one())return;bar.style.columnGap='8px';
+ for(const t of ['','1','2']){if(t)bar.dataset.tight=t;for(let k=100;k>=(t==='2'?62:70);k-=3){bar.style.setProperty('--ix',k/100);if(one())return;}}
+}
+addEventListener('resize',()=>{idxSize='';idxFit();});document.fonts?.ready.then(()=>{idxSize='';idxFit();});
 function idxRender(){const bar=$('idx-bar');if(!bar)return;if(!bar.children.length)bar.innerHTML=IDX.map(x=>`<span class="idx" data-idx="${x.k}"><b></b><em></em><i>—</i></span>`).join('');
  for(const x of IDX){const st=idxState[x.k],el=bar.querySelector(`[data-idx="${x.k}"]`),[nb,pe,pi]=[el.children[0],el.children[1],el.children[2]];
-  const name=st.useAlt?x.altName:x.name,price=st.p==null?'—':digits(st.p,st.p>=1000?0:2),pct=st.pct==null?'':(st.pct>0?'+':'')+st.pct.toFixed(2)+'%',cls=st.pct>0?'up':st.pct<0?'down':'';
+  const name=st.useAlt?phoneMQ.matches?x.altLong:x.altName:x.name,price=st.p==null?'—':digits(st.p,st.p>=1000?0:2),pct=st.pct==null?'':(st.pct>0?'+':'')+st.pct.toFixed(2)+'%',cls=st.pct>0?'up':st.pct<0?'down':'';
   if(nb.textContent!==name)nb.textContent=name;if(pi.textContent!==price)pi.textContent=price;if(pe.textContent!==pct)pe.textContent=pct;if(pe.className!==cls)pe.className=cls;shutMark(el,!!HOURS[x.k]&&!st.useAlt&&marketShut(x.k,st.at));}
  for(const a of assets)if(a.type==='stock')shutMark($('tile-'+a.id),marketShut('sh',state[a.id].quoteAt));sesPaint();}
 setInterval(()=>{if(!document.hidden)sesPaint();},5000);
