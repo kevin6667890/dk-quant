@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 54;
+const VERSION = 55;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -265,7 +265,7 @@ const download = require('./download.cjs')({ log, late: d => hl.files().filter((
   if (kind === '1') { back(); l.pop(); } else if (kind === '7') while (l.length < 7) back(); else if (kind !== '0') { const m = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== m) { l.shift(); break; } } if (kind === 'l') { l.length = 1; back(); l.pop(); const p = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== p) { l.shift(); break; } } } }
   return l.map(d => ({ ...d, day: name(d.start + 3600000) })); } });
 const sync = require('./sync.cjs')({ file: path.join(path.dirname(FILE), 'sync.json'), log, sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
-const whales = require('./whales.cjs')({ connect, log, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
+const whales = require('./whales.cjs')({ connect, log, clients: () => wss.clients, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
 const traders = require('./traders.cjs')({ log, dir: path.join(path.dirname(FILE), 'traders'), ask: b => whales.low(b), holding: u => whales.holding(u), live: () => live });
 const lag = require('./lag.cjs')({ log, dir: path.join(path.dirname(FILE), 'lag'), lags: () => flow.lags() });
 const levels = require('./levels.cjs')({ log, dir: path.join(path.dirname(FILE), 'levels'), version: VERSION, ages: c => whales.ages(c), levels: c => whales.levels(c), mark: c => whales.mark(c) });
