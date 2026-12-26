@@ -92,13 +92,14 @@ module.exports = function createPush(api) {
     }
   }, 1000);
   function liq(x) {
-    if (x.orderOnly || !(x.amount > 0)) return; const now = Date.now(); if (now - x.t > 60000) return;
-    liqs.push({ t: now, base: x.base, long: x.side === 'SELL', v: x.amount }); if (liqs[0].t < now - WINDOW) liqs = liqs.filter(y => now - y.t < WINDOW);
+    // part: one of Hyperliquid, known only once its fills were looked up, so it may be some minutes old: for the single ones only.
+    if (x.orderOnly || !(x.amount > 0)) return; const now = Date.now(), age = now - x.t; if (age > (x.part ? 600000 : 60000)) return;
+    if (!x.part) liqs.push({ t: now, base: x.base, long: x.side === 'SELL', v: x.amount }); if (liqs[0]?.t < now - WINDOW) liqs = liqs.filter(y => now - y.t < WINDOW);
     if (!S.subs.length) return; const [all, long] = since(now), side = x.side === 'SELL' ? '多单' : '空单', c = x.base + 'USDT';
     for (const u of S.subs) {
       if (silent(u.set)) continue;
-      if (u.set.one && x.amount >= u.set.oneM * 1e6 && once(u, 'o' + x.base + side, x.amount, 600000)) { send(u, { title: `${nameOf(c)} ${side}爆仓 ${wan(x.amount)}美元`, body: `成交价 ${price(x.price)} · ${x.venue}`, tag: 'o' + x.base, c }); save(); }
-      if (u.set.burst && all >= u.set.burstM * 1e6 && once(u, 'burst', all, HOLD)) {
+      if (u.set.one && x.amount >= u.set.oneM * 1e6 && once(u, 'o' + x.base + side, x.amount, 600000)) { send(u, { title: `${nameOf(c)} ${side}爆仓 ${wan(x.amount)}美元`, body: `成交价 ${price(x.price)} · ${x.venue}` + (age > 60000 ? ` · ${Math.round(age / 60000)} 分钟前` : ''), tag: 'o' + x.base, c }); save(); }
+      if (!x.part && u.set.burst && all >= u.set.burstM * 1e6 && once(u, 'burst', all, HOLD)) {
         const by = {}; for (const y of liqs) by[y.base] = (by[y.base] || 0) + y.v; const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3);
         send(u, { title: `连环爆仓 5分钟 ${wan(all)}美元`, body: `${long * 2 >= all ? '多单占 ' + Math.round(100 * long / all) : '空单占 ' + Math.round(100 - 100 * long / all)}% · ` + top.map(([b, v]) => `${nameOf(b + 'USDT')} ${wan(v)}`).join('，'), tag: 'burst', c: top[0][0] + 'USDT' }); save();
       }

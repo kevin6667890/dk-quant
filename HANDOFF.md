@@ -12,7 +12,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页是 `index.html`，加上点开才加载的 `accounts.js`（账户页）
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 55 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 56 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩

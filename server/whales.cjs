@@ -8,7 +8,7 @@ const J = JSON.stringify, URL_ = 'https://api.hyperliquid.xyz/info', MIN = 60000
 // Hyperliquid allows 1200 points a minute per address. A position costs 2, an account's orders 20.
 // Stocks and metals are a separate area ("xyz") with its own positions: an account seen there has a second entry, address@xyz,
 // and its coins are called xyz:NVDA. The page uses Binance's names (ALIAS).
-const LIMIT = 1180, POINTS = 1160, ORDERS = 300, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
+const LIMIT = 1180, POINTS = 960 /* the routine; what is left is there at once when many prices are reached together */, ORDERS = 300, MAX = 60000, BIG = 1e5, KEEP = 1e4, MIN_FREE = 3e9;
 
 // api: { connect, tap(coin, trade), log, dir, liq(x) a confirmed liquidation of 25,000 dollars or more, seconds old }
 const ALIAS = { XAU: 'GOLD', XAG: 'SILVER', XPT: 'PLATINUM', XPD: 'PALLADIUM', BZ: 'BRENTOIL', SKHYNIX: 'SKHX', SAMSUNG: 'SMSN' };
@@ -17,7 +17,7 @@ const BACK = Object.fromEntries(Object.entries(ALIAS).map(([a, b]) => [b, a])), 
 const whose = key => { const [user, dex] = key.split('@'); return dex ? { user, dex } : { user }; };
 module.exports = function createWhales(api) {
   const { connect, log, dir } = api, accounts = new Map(), mids = {}, oi = {}, marks = {}, lev = {}; // lev: the highest leverage of a coin
-  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, unsure: 0, quiet: 0, quietFound: 0, quietLeft: 0, gate: 0, early: 0, earlyWrong: 0, issue: '' };
+  const stat = { asked: 0, failed: 0, limited: 0, gone: 0, confirmed: 0, triggered: 0, confirmedUSD: 0, withdrawn: 0, hot: 0, forgotten: 0, peak: 0, unchecked: 0, unsure: 0, quiet: 0, quietFound: 0, quietLeft: 0, gate: 0, byFeed: 0, early: 0, earlyWrong: 0, issue: '' };
   // What happened lately at a level, per coin: [time, step, kind, dollars]; s stop, p take profit, l liquidation,
   // n triggered but nothing filled, g closed, r reduced (its fills were seen and none was a liquidation), u position closed or reduced and v order gone, nobody knows how.
   // Orders that went without triggering once the price was there: w withdrawn, h moved to another price, j made smaller at the same price,
@@ -58,7 +58,7 @@ module.exports = function createWhales(api) {
   const spentNow = () => { const from = Date.now() - 60500; while (spent.length && spent[0][0] < from) sum -= spent.shift()[1]; return sum; };
   // One gate for every question: nobody goes over the limit, nobody asks during a pause, and those that wait are let in by rank, then by
   // age. 0 an order the price has reached, 1 a position it has reached, 2 the fills of a liquidation, 3 all else.
-  const gate = []; const room60 = (n, rank = 3) => Date.now() >= pause && !(gate.length && gate[0][0] <= rank) && spentNow() + n <= LIMIT;
+  const gate = []; const room60 = (n, rank = 3) => Date.now() >= pause && !(gate.length && gate[0][0] <= rank) && spentNow() + n <= (rank < 3 ? LIMIT : POINTS + 20);
   function open() { const now = Date.now(); while (gate.length) { const [, t, need, cost, ok, no] = gate[0]; if (now - t > 3 * MIN) { gate.shift(); no(Error('no room')); continue; } if (now < pause || spentNow() + need > LIMIT) return; gate.shift(); pay(cost); ok(); } }
   let opening = false; const keepOpen = () => { open(); if (!gate.length || opening) return; opening = true; setTimeout(() => { opening = false; keepOpen(); }, 50); };
   const post = async (body, rank = 3) => {
@@ -156,6 +156,17 @@ module.exports = function createWhales(api) {
   function sweep(u, c, z, px) { const k = u + ' ' + c, now = Date.now(); let q = took.get(k); if (!q || now - q.t > 20000) took.set(k, q = { t: now, z: 0, usd: 0 }); q.t = now; q.z += z; q.usd += z * px; }
   setInterval(() => { const old = Date.now() - 3 * MIN; for (const [k, q] of took) if (q.t < old) took.delete(k); }, MIN).unref?.();
   function early(x) { const q = swept(x.u, x.c), z = (1 - x.left) * Math.abs(x.size); if (!q || Math.abs(q.z / z - 1) > .02 || Math.abs(q.usd / q.z / x.level - 1) > .03) return; stat.early++; x.early = tell(x.c, x.level, 'l', q.usd); }
+  // A whole position taken off at its liquidation price, by the feed alone: gone, without spending a question on it. In the fall of 25 December,
+  // 22:55, three hundred of them waited up to a minute for one. The account is asked a minute later all the same.
+  function sold() {
+    const now = Date.now(); for (const [k, q] of took) {
+      if (q.done || now - q.t < 300 || now - q.t > 5000) continue; const [u, c] = k.split(' '), a = accounts.get(u), w = a?.p?.[c]; if (!w || Math.abs(q.z / Math.abs(w[0]) - 1) > .02 || !crossed(c, w, a.at)) continue;
+      q.done = 1; stat.gone++; stat.byFeed++; const lost = Math.abs(w[0]) * w[2], prev = a.at; delete a.p[c]; if (a.o) { const l = a.o.filter(x => x[0] !== c || passed(x, a.oat)); a.o = l.length ? l : null; }
+      if (!Object.keys(a.p).some(c => crossed(c, a.p[c], a.at))) a.hit = 0; a.due = Math.min(a.hit ? a.due : Infinity, now + MIN); note({ t: now, u, c, was: w.slice(0, 3), left: 0, seen: prev, feed: 1 });
+      if (lost < 2.5e4) { tell(c, w[2], 'u', lost); continue; } const x = { u, c, from: Math.max(prev - MIN, now - 120 * MIN), level: w[2], lost, left: 0, size: w[0], now: 0, since: prev, t: now }; doubt.push(x); early(x); doubts();
+    }
+  }
+  setInterval(sold, 250).unref?.();
   const doubt = []; let looking = 0;
   function doubts() {
     while (looking < 3 && doubt.length) {

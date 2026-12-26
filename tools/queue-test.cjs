@@ -12,7 +12,7 @@ const si = globalThis.setInterval, hourly = []; globalThis.setInterval = (f, ms)
 // Restoring spreads what is due over 30 s, so the order is looked at after that.
 const w = require('../server/whales.cjs')({ connect: (k, v, o) => { feed = o.handle; }, tap() { }, log() { }, dir }); w.start(); const trade = (u, usd) => feed({ channel: 'trades', data: [{ coin: 'BTC', px: '50000', sz: String(usd / 50000), users: [u, id('9', 9)] }] }), wait = s => new Promise(r => setTimeout(r, s * 1000));
 (async () => {
-  await wait(3); const s0 = w.status(); is('what the rules add up to', s0.can === 430 && s0.need.large === 1 && s0.need.close === 4, JSON.stringify(s0.need));
+  await wait(3); const s0 = w.status(); is('what the rules add up to', s0.can === 330 && s0.need.large === 1 && s0.need.close === 4, JSON.stringify(s0.need));
   for (let i = 0; i < 6; i++) trade(id('a', 1), 4000); trade(id('a', 2), 3000); trade(id('b', 99), 40000); await wait(9); is('24,000 dollars do not matter yet', !asked.includes(id('a', 1))); trade(id('a', 1), 4000); await wait(14); is('28,000 do: the empty account is asked within seconds, after those close to liquidation', asked.includes(id('a', 1))); is('small trades and a holder that hardly moved are left alone', !asked.includes(id('a', 2)) && !asked.includes(id('b', 99)));
   trade(id('b', 99), 90000); await wait(8); is('a holder that traded a tenth of its position is asked', asked.includes(id('b', 99)));
   await wait(28); const kind = u => u[2], n = k => asked.filter(u => kind(u) === k).length, last = k => asked.findLastIndex((u, i) => kind(u) === k && asked.indexOf(u) === i); console.log('asked', asked.length, { close: n('c'), large: n('b'), small: n('d'), empty: n('e') });
