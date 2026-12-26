@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V117 · 全球行情终端</title>
+<title>V118 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2266,7 +2266,7 @@ function markInit(c){
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
-function markAsk(){if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:3,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
+function markAsk(){if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:4,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
 setInterval(markAsk,1000);
 // Every trade: a level that the price reaches is redrawn as passed at once, and the server is asked every 2.5 s for what became of it.
 function markTick(c,p){const d=MARKS.on.liq?MARKS.data.get(markCoin(c)):null;if(!d||d.none||!d.px)return;const was=[d.lo,d.hi];if(p<d.lo)d.lo=p;else if(p>d.hi)d.hi=p;else return;const hit=([i])=>{const v=Math.exp(i/2000);return v>was[1]&&v<=d.hi||v<was[0]&&v>=d.lo;};let any=false;for(const [k,l] of [['l',d.liq],['s',d.stops]])for(const x of l)if(hit(x)){any=true;markTouch(d,k+x[0]);}if(any){d.fast=Date.now()+20000;queueLive(c);}}
@@ -2274,16 +2274,18 @@ function markTick(c,p){const d=MARKS.on.liq?MARKS.data.get(markCoin(c)):null;if(
 // is dashed until the server has asked (column 4 of its rows is what it still has to ask); what is still there afterwards is held:
 // solid again and marked for five minutes, so that it does not look like a new order. A trade back and forth within 30 s of that
 // answer changes nothing unless the server asks again.
-function markTouch(d,id,server){const now=Date.now(),q=d.touch.get(id);if(!q)d.touch.set(id,{at:now,held:0});else if(q.held&&(server||now-q.held>30000)){q.at=now;q.held=0;}}
+function markTouch(d,id,server){const now=Date.now(),q=d.touch.get(id);if(id[0]==='s'&&!server)d.seen?.set(+id.slice(1),now);if(!q)d.touch.set(id,{at:now,held:0});else if(q.held&&(server||now-q.held>30000)){q.at=now;q.held=0;}}
 function markSettle(d){
  const now=Date.now(),rows=new Map();let changed=false;for(const [k,l] of [['l',d.liq],['s',d.stops]])for(const x of l){rows.set(k+x[0],x);if(x[3]>0)markTouch(d,k+x[0],true);}
  for(const [id,q] of d.touch){const x=rows.get(id),i=+id.slice(1),was=q.held;
-  if(d.done.some(y=>y[1]===i&&y[0]>q.at-60000&&(id[0]==='l'?'lgru':'spvn').includes(y[2]))||(q.held?now-q.held>300000:!x&&now-q.at>900000)){d.touch.delete(id);changed=true;continue;}
+  if(d.done.some(y=>y[1]===i&&y[0]>q.at-60000&&(id[0]==='l'?'lgru':'spvnwhjkWHJK').includes(y[2]))||(q.held?now-q.held>300000:!x&&now-q.at>900000)){d.touch.delete(id);changed=true;continue;}
   if(x&&!(x[3]>0)&&x[1]+x[2]>0&&now-q.at>=3000)q.held||=now;if(q.held!==was)changed=true;}
  return changed;
 }
 const markWaits=(d,id)=>d.touch?.get(id)?.held===0,markHeld=(d,id)=>d.touch?.get(id)?.held>0;
-function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s);const px=livePanels.find(c=>markCoin(c)===q.s)?.latest?.p||q.px;const d={cover:q.cover,at:Date.now(),ask:old?.ask||Date.now(),fast:old?.fast||0,px,lo:px,hi:px,none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig,touch:old?.touch||new Map()},turned=markSettle(d);MARKS.data.set(q.s,d);for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig||turned||old.fast>Date.now())queueLive(c);}}
+// V118: orders withdrawn, moved, made smaller or void after the price was there are named too. In capitals: the server only saw the
+// price come close, so they count here if this page saw it touch the level (d.seen: step -> time).
+function markMessage(q){const sig=JSON.stringify([q.liq,q.stops,q.done]),old=MARKS.data.get(q.s),seen=old?.seen||new Map(),now=Date.now();for(const [i,t] of seen)if(now-t>12e5)seen.delete(i);q.done=(q.done||[]).filter(x=>!'WHJK'.includes(x[2])||seen.has(x[1])).map(x=>'WHJK'.includes(x[2])?[x[0],x[1],x[2].toLowerCase(),...x.slice(3)]:x);const px=livePanels.find(c=>markCoin(c)===q.s)?.latest?.p||q.px;const d={cover:q.cover,at:Date.now(),ask:old?.ask||Date.now(),fast:old?.fast||0,px,lo:px,hi:px,none:!!q.none,liq:q.liq||[],stops:q.stops||[],done:q.done||[],sig,touch:old?.touch||new Map(),seen},turned=markSettle(d);MARKS.data.set(q.s,d);for(const c of livePanels)if(markCoin(c)===q.s){markButtons(c);if(old?.sig!==sig||turned||old.fast>Date.now())queueLive(c);}}
 // A swing is a high (low) above (below) its three neighbours on both sides, so it is known three candles later and never moves.
 function markCalc(c){
  const B=c.bars,n=B.length-1,z=B[n],key=[c.gen,n,z?.t,z?.h,z?.l].join('|');if(c.mkKey===key)return c.mkVal;c.mkKey=key;const W=3,sw=[],ev=[],fvg=[],eq=[],ob=[];if(n<20)return c.mkVal={sw,ev,fvg,eq,ob};
@@ -2324,13 +2326,13 @@ function markUnder(c,g,k){
   for(const q of seen){const yy=y(q.p),past=q.gone+q.over;if(q.v>=10)q.w=wd(q.v);if(past>=1)ghost(q,yy);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);const kept=q.keep>=q.v/2&&q.v>=100;if(kept||big.includes(q))k.amounts.push([q.v,pw-q.w-5,yy,past>=10?'还剩':'',q.at/q.v,kept||past>=10?'#ffd27a':undefined,kept?' · 碰过没爆':'']);else k.tiny.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s)*.6:0)-4,yy,'rgba(255,214,140,.8)',past>=10?'剩':'']);}if(q.wait>=100){q.word=1;k.amounts.push([q.wait,pw-q.w-5,yy,'碰到 · 确认中',q.wt/q.wait,'#d9b46c']);} // just touched, being asked again
    if(q.s>=200){const w=wd(q.s)*.6;g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);const kept=q.keepS>=q.s/2;if(kept||bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.w)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s,kept?'#8fe0ff':undefined,kept?' · 碰过没触发':'']);else k.tiny.push([q.s,pw-Math.max(w,q.w)-4,yy,'rgba(143,224,255,.8)']);}}
   for(const q of seen)if(q.sw>=10){const w=wd(q.sw)*.6,yy=y(q.p);g.strokeStyle='rgba(95,212,255,.6)';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'碰到 · 确认中',q.swt/q.sw,'#6fb3c9']);}
-  const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200,n:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
+  const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200,n:200,w:200,h:200,j:200,k:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
   // V105: only what is known is said. g and r were looked up and are no liquidations; u and v could not be found out. Those of one row
   // that are no liquidations share one word.
   const at=new Map();for(const q of past.values()){q.p=Math.exp(q.i/q.v/2000);if(q.p<=lo||q.p>=hi)continue;q.row=rows.get(Math.round(q.i/q.v/m));if(!gone(q)){shown.push(q);continue;}const e=at.get(q.row);if(!e){at.set(q.row,q);shown.push(q);}else{e.i+=q.i;e.v+=q.v;e.was+=q.was;e.u=(e.u??(e.kind==='u'?e.v-q.v:0))+(q.kind==='u'?q.v:0);e.kind='m';e.p=Math.exp(e.i/e.v/2000);}}
   const wing=q=>seen.find(e=>e.r===q.row?.r)?.w||0;
   for(const q of shown){const yy=y(q.p);if('gurm'.includes(q.kind)||q.kind==='l'&&q.v<100)continue;if(q.v>=least[q.kind]){const w=wide*.6;g.strokeStyle=q.kind==='l'?'#ff9d5c':'#8a9aa3';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}}
-  const word=q=>({s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓',r:less(q),u:less(q),m:'仓位没了',v:'挂单没了',n:'触发了没成交'})[q.kind];least.m=300;
+  const word=q=>({s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓',r:less(q),u:less(q),m:'仓位没了',v:'挂单没了',n:'触发了没成交',w:'已撤单',h:'已改价',j:'撤掉 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%',k:'已作废'})[q.kind];least.m=300;
   for(const q of shown.filter(q=>q.v>=least[q.kind]).sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.phone?2:k.dual?3:5)){const box='gurm'.includes(q.kind),e=seen.find(e=>e.r===q.row?.r);if(e&&'lgurm'.includes(q.kind))e.word=1;k.amounts.push([q.v,pw-Math.max(box?0:wide*.6,wing(q))-5,box&&e?y(e.p):y(q.p),word(q),q.p,q.kind==='l'?'#ff9d5c':box?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):q.kind==='u'||q.kind==='v'||q.kind==='m'&&q.u>=q.v/2?' · 原因不明':'']);}
   for(const q of seen)if(!q.word&&!(q.v>=10)&&q.gone+q.over>=1)k.tiny.push([q.gone+q.over,pw-q.w-4,y(q.p),'rgba(255,214,140,.5)']);
  }
