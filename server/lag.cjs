@@ -9,7 +9,7 @@ module.exports = function createLag(api) {
   const { dir, log } = api, now = api.now || Date.now, day = t => new Date(t).toISOString().slice(0, 10), stat = { lines: 0, last: null, issue: '' }; let busy = false, newest = {};
   const fail = e => { if (stat.issue !== e.message) log('delays:', e.message); stat.issue = e.message; };
   async function take() {
-    const t = now(), l = api.lags(); let text = ''; newest = l; for (const s in l) if (Object.keys(l[s]).length) text += JSON.stringify([t, s, l[s]]) + '\n'; if (!text) return;
+    const t = now(), l = await api.lags(); let text = ''; newest = l; for (const s in l) if (Object.keys(l[s]).length) text += JSON.stringify([t, s, l[s]]) + '\n'; if (!text) return;
     try { const s = await fs.promises.statfs(dir); if (s.bavail * s.bsize < MIN_FREE) throw Error('disk nearly full'); await fs.promises.appendFile(path.join(dir, day(t) + '.jsonl'), text); stat.lines += text.split('\n').length - 1; stat.last = t; stat.issue = ''; } catch (e) { fail(e); }
   }
   async function pack() {

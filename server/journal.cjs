@@ -22,7 +22,7 @@ module.exports = function createJournal(api) {
     add, log, drop,
     start() {
       let last = null; try { const l = fs.readdirSync(dir).filter(f => /^\d{4}-\d\d-\d\d\.jsonl$/.test(f)).sort().at(-1); if (l) last = JSON.parse(fs.readFileSync(path.join(dir, l), 'utf8').trimEnd().split('\n').at(-1)); } catch { }
-      add('start', { version: api.version, node: process.version, before: !last ? 'first' : last[1] === 'stop' ? 'stopped normally' : 'ended without a stop (crash, memory limit or power)', lastSeen: last ? new Date(last[0]).toISOString() : null }); tidy(); setInterval(tidy, 21600000);
+      add('start', { version: api.version, node: process.version, before: !last ? 'first' : last[1] === 'stop' && last[2] !== 'the other process ended' ? 'stopped normally' : 'ended without a stop (crash, memory limit or power)', lastSeen: last ? new Date(last[0]).toISOString() : null }); tidy(); setInterval(tidy, 21600000);
       setInterval(() => { const now = Date.now(); late = Math.max(late, now - tick - 500); tick = now; }, 500);
       setInterval(() => { for (const [k, l] of lost) add('lost', [k, l.n, l.issue || '']); lost.clear(); }, 60000);
       setInterval(() => { let s; try { s = api.state(); } catch (e) { s = { error: e.message }; } add('state', { ...s, lateMs: Math.round(late) }); late = 0; }, 300000);

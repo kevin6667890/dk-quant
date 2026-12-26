@@ -1,12 +1,13 @@
 'use strict';
+if (!process.env.DK_BACK) { require('./front.cjs'); return; } // two processes: see front.cjs
 // DK Quant liquidation collector. Listens to every venue's public feed around the clock, keeps the last 4 h by minute,
 // today's hourly totals (Toronto day) and the last 30 min of events, and streams them to the page over one WebSocket.
-// The order book and trade tape for open charts are in flow.cjs, home quotes and candles in home.cjs; both use the same connection to the page.
+// The order book and trade tape for open charts are in flow.cjs (in the process that talks to the pages, front.cjs), home quotes and candles in home.cjs; both use the same connection to the page.
 // Read-only: public market data only, no keys, no orders. Needs Node 18+ and the "ws" package (Ubuntu: nodejs, node-ws).
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 56;
+const VERSION = 57;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -97,42 +98,7 @@ const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
 };
 
 // ---- Venue connections ----
-const links = new Map(), J = JSON.stringify;
-async function getJSON(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'dk-quant' } });
-  if (!r.ok) throw Error('HTTP ' + r.status); return r.json();
-}
-// o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw,
-// stale: reconnect after this many ms without data (calm: some coins trade seldom, so twice as long after every time in vain, up to ten
-// minutes, until data comes often again), alive(message) -> is this data, pace: ms between subscribe messages, deflate: offer compression. Reconnects forever.
-function connect(key, venue, o, attempt = 0) {
-  const old = links.get(key); if (old) drop(old);
-  const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
-  const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate });
-  let opened = 0;
-  const beat = setInterval(() => {
-    if (ws.readyState !== 1) return;
-    if (Date.now() - rec.last > 75000) { rec.issue = '超过 75 秒没有回应'; ws.terminate(); return; }
-    if (o.stale && Date.now() - rec.data > (o.patience || o.stale)) { rec.issue = '长时间没有数据'; if (o.calm) o.patience = Math.min(600000, (o.patience || o.stale) * 2); ws.terminate(); return; }
-    ws.ping(); if (o.ping) ws.send(o.ping());
-  }, 20000);
-  ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); (o.subs ? o.subs() : []).forEach((m, i) => { if (!o.pace) ws.send(m); else setTimeout(() => { if (ws.readyState === 1) ws.send(m); }, i * o.pace); }); });
-  ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
-  ws.on('message', (data, binary) => {
-    if (rec.dead) return; rec.last = Date.now();
-    let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : o.text ? o.text(String(data)) : data); } catch { return; }
-    if (q.error || q.event === 'error' || q.success === false) { rec.issue = String(q.error?.message || q.error || q.msg || q.message || q.ret_msg || '订阅被拒绝').slice(0, 160); return; }
-    if (o.alive ? o.alive(q) : q.op !== 'pong' && q.ret_msg !== 'pong') { if (o.patience) { rec.quick = rec.last - rec.data < o.stale / 4 ? (rec.quick || 0) + 1 : 0; if (rec.quick > 20) o.patience = 0; } rec.data = rec.last; }
-    try { o.handle(q, ws); } catch (e) { rec.issue = 'parse: ' + e.message; }
-  });
-  ws.on('error', e => { rec.issue = String(e.message).slice(0, 160); });
-  ws.on('close', () => {
-    clearInterval(beat); if (rec.dead) return; journal.drop(rec.venue, rec.issue); rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
-    const next = opened && Date.now() - opened > 60000 ? 0 : attempt + 1;
-    rec.timer = setTimeout(() => { if (rec.dead) return; connect(key, venue, o, next); const n = links.get(key); n.drops = rec.drops; n.issue = rec.issue; }, Math.min(60000, 1000 * 2 ** Math.min(attempt, 6)));
-  });
-}
-function drop(rec) { rec.dead = true; clearTimeout(rec.timer); if (rec.ws && rec.ws.readyState !== 3) rec.ws.terminate(); links.delete(rec.key); }
+const J = JSON.stringify, { links, connect, drop, getJSON } = require('./link.cjs')({ dropped: (venue, issue) => journal.drop(venue, issue) });
 
 const forceOrders = venue => q => {
   for (const d of Array.isArray(q) ? q : [q.data || q]) {
@@ -241,7 +207,7 @@ function htx(a) {
   setTimeout(() => { if (htxHeld.get(key) === n) htxHeld.delete(key); }, 3000);
 }
 
-const flow = require('./flow.cjs')({ connect, drop, links, okx, gate, getJSON, log, sendTo: (c, text) => { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } } });
+const flow = require('./flow-back.cjs')({ links, log, dropped: (v, issue) => journal.drop(v, issue), stop });
 
 const hist = require('./hist.cjs')({
   log, version: VERSION, dir: path.join(path.dirname(FILE), 'liq'),
@@ -380,7 +346,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, follow: follow.status(), upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576), clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, follow: follow.status(), upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/status\?d=/.test(req.url)) { // Caddy passes only /status and /liq
@@ -398,8 +364,8 @@ const wss = new WebSocket.Server({
 });
 wss.on('connection', (ws, req) => { ws.dkIp = req.dkIp;
   ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => { });
-  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (follow.message(ws, q) || home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || oi.message(ws, q) || traders.message(ws, q) || sync.message(ws, q) || q.op !== 'flow') return; ws.want = [q.s, q.n, q.o]; ws.wantTimer ||= setTimeout(() => { ws.wantTimer = 0; if (ws.readyState === 1) flow.watch(ws, ...ws.want); }, 30); });
-  ws.on('close', () => { flow.watch(ws, null); home.closed(ws); sync.closed(ws); });
+  ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (follow.message(ws, q) || home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || oi.message(ws, q) || traders.message(ws, q) || sync.message(ws, q)) return; });
+  ws.on('close', () => { home.closed(ws); sync.closed(ws); });
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
   ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
 });
@@ -419,17 +385,17 @@ function stop(why) { journal.stop(String(why || 'signal')); save(); hist.flush()
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
 function journalState() {
   const m = process.memoryUsage(), l = [...links.values()], h = hist.status(), w = whales.status();
-  return { memoryMB: Math.round(m.rss / 1048576), heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + '/' + l.length, down: l.filter(r => r.state !== '已连接').map(r => r.venue).slice(0, 12), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
+  return { memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + flow.links()[0] + '/' + (l.length + flow.links()[1]), down: [...l.filter(r => r.state !== '已连接').map(r => r.venue), ...flow.links()[2]].slice(0, 12), book: flow.late(), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
 }
 journal.start(); restore(); day(); hl.prepare(); traders.prepare(); { let l = []; try { l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)); } catch { } liveSince = l[0]?.since || Date.now(); l = l.filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } try { fs.writeFileSync(LIVE, [{ since: liveSince }, ...l].map(x => J(x) + '\n').join('')); } catch { } } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start(); lag.start(); traders.start();
-server.listen(PORT, '127.0.0.1', () => log('listening on', PORT));
+server.listen(0, '127.0.0.1', () => { log('listening on', PORT); flow.port(server.address().port); });
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
-keepList('OKX', okxSpecs); flow.start();
+keepList('OKX', async () => { await okxSpecs(); flow.specs(okx, gate); }); flow.start();
 keepList('Bybit', bybitList, () => resubscribe('Bybit', BASICS.map(b => b + 'USDT'), 250, bybitFeed));
-keepList('Gate', gateSpecs); startGate();
+keepList('Gate', async () => { await gateSpecs(); flow.specs(okx, gate); }); startGate();
 keepList('Kraken', krakenList); keepList('dYdX', dydxList); keepList('Lighter', lighterList);

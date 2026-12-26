@@ -175,7 +175,7 @@ module.exports = function createFlow(api) {
       if (old && text === old.text && now - old.at < 1000 && !clients.some(c => !c.flowOn || c.viewNew)) return; this.views.set(key, { text, at: now });
       for (const c of clients) { c.viewNew = false;
         if (!c.flowOn) { c.flowOn = true; api.sendTo(c, J({ k: 'f', s: this.sym, x: this.tape.slice(-60) })); }
-        if (c.bufferedAmount < 65536) api.sendTo(c, text); // a slow connection skips book frames instead of queueing them
+        if (c.bufferedAmount < 65536) api.sendTo(c, text, 1); // a slow connection skips book frames instead of queueing them
       }
     }
   }
