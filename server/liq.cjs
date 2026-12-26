@@ -6,7 +6,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 55;
+const VERSION = 56;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -89,7 +89,7 @@ function event(x) {
   }
   // part: Hyperliquid's accounts that are watched (whales.cjs). The files of hl.cjs have all of them, so only the live list and its
   // totals take these; the history, the leaderboard and the download do not, or they would be there twice.
-  if (x.part) { const own = { ...x, u, fills, got: now, version: VERSION }; live.push(own); if (live.length > 5000) live.shift(); board.part(x); try { fs.appendFileSync(LIVE, J(own) + '\n'); } catch { } } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
+  if (x.part) { const own = { ...x, u, fills, got: now, version: VERSION }; live.push(own); if (live.length > 5000) live.shift(); board.part(x); try { fs.appendFileSync(LIVE, J(own) + '\n'); } catch { } push.liq(x); } else { hist.add(x); board.add(x); push.liq(x); } queue.push(x); if (!flushTimer) flushTimer = setTimeout(flush, 40);
 }
 function flush() { flushTimer = 0; const e = queue; queue = []; send(JSON.stringify({ k: 'e', e })); }
 const fill = (venue, symbol, side, t, price, qty, amount, id, extra = {}) => {
