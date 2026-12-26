@@ -60,10 +60,10 @@ module.exports = function createWhales(api) {
   // age. 0 an order the price has reached, 1 a position it has reached, 2 the fills of a liquidation, 3 all else.
   const gate = []; const room60 = (n, rank = 3) => Date.now() >= pause && !(gate.length && gate[0][0] <= rank) && spentNow() + n <= LIMIT;
   function open() { const now = Date.now(); while (gate.length) { const [, t, need, cost, ok, no] = gate[0]; if (now - t > 3 * MIN) { gate.shift(); no(Error('no room')); continue; } if (now < pause || spentNow() + need > LIMIT) return; gate.shift(); pay(cost); ok(); } }
-  setInterval(open, 50).unref?.();
+  let opening = false; const keepOpen = () => { open(); if (!gate.length || opening) return; opening = true; setTimeout(() => { opening = false; keepOpen(); }, 50); };
   const post = async (body, rank = 3) => {
     const cost = COST[body.type] || 20, need = body.type === 'userFillsByTime' ? cost + 20 : cost; // many fills cost more, known only afterwards
-    await new Promise((ok, no) => { const e = [rank, Date.now(), need, cost, ok, no]; let i = gate.length; while (i && gate[i - 1][0] > rank) i--; gate.splice(i, 0, e); stat.gate = Math.max(stat.gate, gate.length); open(); });
+    await new Promise((ok, no) => { const e = [rank, Date.now(), need, cost, ok, no]; let i = gate.length; while (i && gate[i - 1][0] > rank) i--; gate.splice(i, 0, e); stat.gate = Math.max(stat.gate, gate.length); keepOpen(); });
     sent++; const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J(body), signal: AbortSignal.timeout(12000) });
     if (r.status === 429) { stat.limited++; pause = Date.now() + 60000; } if (!r.ok) { await r.body?.cancel(); throw Error('HTTP ' + r.status); } const d = await r.json(); if (body.type === 'userFillsByTime' && Array.isArray(d) && d.length >= 20) pay(Math.floor(d.length / 20)); return d;
   };
