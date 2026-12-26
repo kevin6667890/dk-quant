@@ -12,7 +12,7 @@
 
 - 网页：https://kevin6667890.github.io/dk-quant/ （GitHub Pages，推到 `main` 约 1 分钟生效）
 - 仓库：`kevin6667890/dk-quant`，公开。网页是 `index.html`，加上点开才加载的 `accounts.js`（账户页）
-- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 56 版
+- 服务器：AWS Lightsail 东京，`52.196.236.117`，域名 `52-196-236-117.sslip.io`，程序第 57 版
 - 服务器状态：https://52-196-236-117.sslip.io/status （公开）
 
 ## 2. 跟用户合作的规矩
@@ -51,6 +51,7 @@
 | `flow.cjs` | 订单簿（币安、OKX、Bybit、Bitget）和逐笔 |
 | `home.cjs` | 主页报价、K 线、代取币安历史、网页运行报告 |
 | `hist.cjs` | 爆仓逐笔永久保存，一天一个文件，次日压缩 |
+| `front.cjs` `flow-back.cjs` `link.cjs` | 第 57 版起两个进程：`front.cjs` 管网页连线和订单簿、逐笔，`liq.cjs`（`DK_BACK=1`）管其他；`link.cjs` 是两边各用一份的交易所连线 |
 | `follow.cjs` `watch.cjs` `live.cjs` `engine.cjs` | 盯人提醒和模拟跟单（V117）：`watch` 收他的每一笔，`live`、`engine` 记模拟账，`follow` 发通知、答网页 |
 | `traders.cjs` | 账户榜：谁赚谁亏、谁刚爆，只算永续合约 |
 | `lag.cjs` | 每分钟各家成交晚了多少（BTC、ETH） |
