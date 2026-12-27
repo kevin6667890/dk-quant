@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V119 · 全球行情终端</title>
+<title>V120 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3081,8 +3081,20 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
+ // V120: midnight's net worth from another device of his (sync below), for one that was not open then. o: { k day, t written at, v, i, a }.
+ // v holds what has come in and gone out since, as far as that device knows; i names those payments, so that here they are not taken off
+ // twice. a: which accounts and hand-typed amounts it is about; with others here it is not used and the day stays an estimate.
+ let far=null,farOn=false;const today=()=>dateKey(startDay(Date.now()));
+ function print(){if(!cfg.auto)return'';const l=[];for(const [a,q,miss] of [['okx',cfg.okxQ,cfg.okxMiss],['by',cfg.byQ,cfg.byMiss]])if(q){if(!cfg.uid?.[a])return'';l.push([a,cfg.uid[a],(miss||[]).slice().sort()]);}
+  if(!l.length)return'';l.push(Object.entries(cfg.extra||{}).filter(x=>x[1]).sort((a,b)=>a[0]<b[0]?-1:1),cfg.xdebt||0);let h=5381,g=52711;for(const c of JSON.stringify(l)){const n=c.codePointAt(0);h=Math.imul(h,33)^n;g=Math.imul(g,65599)+n|0;}return (h>>>0).toString(36)+(g>>>0).toString(36);}
+ function farDay(){ // the payments listed here: those that v holds, and later ones
+  let held=0,later=0;const lost=far.i.map(x=>/^j(\d{13})(okx|by)$/.exec(x)).filter(Boolean),in_=f=>far.i.includes(f.id)||lost.some(m=>m[2]===f.by&&(f.guess?Math.abs(f.t-m[1])<300000:f.t<=+m[1]&&m[1]-f.t<3600000));
+  for(const f of cfg.flows){if(f.id[0]==='e'||pending(f))continue;if(in_(f))held+=f.usd;else if(f.t>=far.t)later+=f.usd;}
+  return {open:far.v-held,flowed:held+later};}
+ function farLook(){const on=!!far&&!!cfg.auto&&far.k===dateKey(day)&&!cfg.snaps[far.k]&&far.a===print();if(on===farOn)return;farOn=on;if(on){opening=farDay().open;openingAt=far.t;openingReal=true;}else if(active())loadHistory();}
+ setInterval(()=>{if(active())farLook();},1000);
  let histAt=0,histTries=0; // a start of the day that could not be read is asked for again after 1, 2, 4 ... 32 minutes
- async function loadHistory(){histAt=Date.now();const g=++generation;day=startDay(Date.now());opening=null;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length||owing().length){historyStatus=rows.length?'负债没有报价，先不算':'录入持仓后显示';historyLoading=false;return;}
+ async function loadHistory(){histAt=Date.now();const g=++generation;day=startDay(Date.now());opening=null;farOn=false;history=[];daily={};lastHist=0;historyStatus='加载历史…';historyLoading=true;chartFirst=0;chartEnd=0;buildDays();el('pnl-chart-start').textContent=range===1?'00:00':range+' 天前';const rows=cfg.rows.slice(),held=rows.filter(r=>!stable(r.s));if(!rows.length||owing().length){historyStatus=rows.length?'负债没有报价，先不算':'录入持仓后显示';historyLoading=false;return;}
  const interval=range===1?'5m':range===7?'1h':range===30?'4h':'1d',limit=range===1?300:range===7?170:range===30?182:366;
  // Each held noncash asset requests only on open/range change/day rollover.
  // Hourly candles: Toronto's midnight is not a boundary of Binance's daily ones. 1000 hours are 41 days; older ones are in the archive.
@@ -3092,7 +3104,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const [ds,hs]=await Promise.all([Promise.allSettled(dayJobs),Promise.allSettled(chartJobs)]);
   if(g!==generation||!active())return;
   const maps=(rs)=>new Map(names.map((s,i)=>[s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
-  const dm=maps(ds),hm=maps(hs),snap=cfg.auto?cfg.snaps[dateKey(day)]:null;opening=snap?snap.v:valueAt(dm,day,'o');openingAt=snap?snap.t:day;openingReal=!!snap;
+  const dm=maps(ds),hm=maps(hs),snap=cfg.auto?cfg.snaps[dateKey(day)]:null;opening=snap?snap.v:valueAt(dm,day,'o');openingAt=snap?snap.t:day;openingReal=!!snap;farOn=false;farLook();
   const oldest=startDay(cfg.since||day);
   for(let i=-40;i<0;i++){const t=dayAt(day,i);if(t<early)continue;const next=dayAt(day,i+1),o=valueAt(dm,t,'o'),c=valueAt(dm,next,'o');if(o!==null&&c!==null){const result=c-o-(cfg.auto?paid(t,next,false):0);daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
   if(cfg.since)persist();
@@ -3195,7 +3207,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  if(!shown||shown.length!==a.quotes.length)shown=a.quotes.map(v=>v.p);
  let gross=0,profit=0,complete=true,costOK=true,changed=false;
  cfg.rows.forEach((r,i)=>{const target=a.quotes[i].p,prev=shown[i];if(target===null){shown[i]=null;complete=false;}else{shown[i]=!Number.isFinite(prev)||reducedMotion.matches?target:Math.abs((target-prev)*r.q)<.005?target:prev+(target-prev)*.42;gross+=val(r,shown[i]);if(r.c>0)profit+=(shown[i]-r.c)*r.q;else if(r.perp||shown[i]*r.q>50)costOK=false;}changed||=shown[i]!==prev;const n=mode==='full'&&rowEls[i];if(n){const p=shown[i],pl=p!==null&&r.c>0?(p-r.c)*r.q:null;paint(n[2],r.c>0?money(r.c):'—');paint(n[3],money(p));paint(n[4],p===null?'—':(r.perp?'名义 ':'')+money(Math.abs(p*r.q)));paint(n[5],signed(pl),pl);paint(n[6],p!==null&&r.c>0?pct((p/r.c-1)*100*(r.q<0?-1:1)):'—');}});
- const entered=cfg.since>0,owed=owing(),eq=complete&&entered&&!owed.length?gross-cfg.debt:null,flowed=cfg.auto&&opening!==null?paid(openingAt,now+1,openingReal):0,dayPL=eq!==null&&opening!==null?eq-opening-flowed:null,other=cfg.ccy==='USD'?'CNY':'USD';
+ const entered=cfg.since>0,owed=owing(),eq=complete&&entered&&!owed.length?gross-cfg.debt:null,past=farOn?farDay():null,flowed=past?past.flowed:cfg.auto&&opening!==null?paid(openingAt,now+1,openingReal):0,base=past?opening=past.open:opening,dayPL=eq!==null&&base!==null?eq-base-flowed:null,other=cfg.ccy==='USD'?'CNY':'USD';
  if(covered){rollingEq=eq;}else if(mode==='mini'){paint(el('pm-eq'),money(eq));paint(el('pm-alt'),eq===null?'—':money(eq,2,other));paint(el('pm-daily'),signed(dayPL),dayPL);paint(el('pm-daily-alt'),dayPL===null?'—':signed(dayPL,2,other),dayPL);paint(el('pm-pct'),dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);}else{paint(nodes.eq,money(eq));paint(nodes.alt,eq===null?'—':'≈ '+money(eq,2,other));paint(nodes.daily,signed(dayPL),dayPL);paint(nodes.pct,dayPL!==null&&opening>0?pct(dayPL/opening*100):'—',dayPL);paint(nodes.dailyAlt,dayPL===null?'—':'≈ '+signed(dayPL,2,other));paint(nodes.gross,complete&&entered?money(gross):'—');paint(nodes.profit,signed(complete&&costOK&&entered?profit:null),complete&&costOK&&entered?profit:null);paint(nodes.debt,entered&&!owed.length?money(cfg.debt):'—');
  paint(el('pnl-status'),!entered?'未配置':!complete?'等待主页报价':owed.length?'负债 '+owed.join('、')+' 没报价':holes().length?holes().join('、')+' 没报价，没算进去':a.stale?'报价较旧':(cfg.auto&&window.dkAccounts?.health()?.text)||'● LIVE');paint(el('pnl-chart-note'),historyStatus);paint(el('pnl-rate-label'),'USD/CNY '+cfg.fx.toFixed(4)+' · '+fxNote());
  for(const d of dailyEls){const k=dateKey(d.t),v=d.t===day?dayPL:cfg.archive[k]?.v??daily[k]??null;paint(d.v,signed(v,0),v);d.v.classList.toggle('est',Number.isFinite(v)&&!(d.t===day?openingReal:cfg.archive[k]?.real));}
@@ -3261,7 +3273,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
- window.dkPnl={active,page:on=>on?show('full'):close(),stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
+ window.dkPnl={zero:()=>{const k=today(),x=cfg.auto&&cfg.snaps[k],a=x&&print();return a?{k,t:x.t,v:Math.round((x.v+paid(x.t,Date.now()+1))*100)/100,i:cfg.flows.filter(f=>f.t>=x.t&&f.id[0]!=='e'&&!pending(f)).map(f=>f.id).slice(-40),a}:null;},
+  far(o){far=o&&typeof o.k==='string'&&o.t>0&&Number.isFinite(o.v)&&Array.isArray(o.i)&&typeof o.a==='string'&&o.a?o:null;if(active())farLook();},active,page:on=>on?show('full'):close(),stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
    if(Date.now()-(noPx.get(s)||0)<21600000)return;
    try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+s+'USDT',4000),p=Number((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)extraPx.set(s,{p,t:Date.now()});}catch(e){if(/HTTP 4(00|04)/.test(e.message)||e.status===400)noPx.set(s,Date.now());}},tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
@@ -3770,10 +3783,21 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <script>
 /* V90: the same settings on every device (server/sync.cjs). Once a second the settings are compared with what the server has;
    a difference made here is sent, one made elsewhere is applied. Changes made without a connection wait in dk_sync.
-   The order of the cards, positions, cost prices, account keys and the window layout stay on this device. */
+   The order of the cards, positions, cost prices, account keys and the window layout stay on this device.
+   V120: zero is midnight's net worth, so that the day's profit is the same on a device that was not open then. It leaves this page
+   encrypted (AES-GCM) with a key made from the group's; on the server's disk are only these letters and the hash of the group's key. */
 (()=>{
  const box=$('sync-box'),J=JSON.stringify;let S=null,on=false,note='',code=null,typing=false,busy=0,holding=0;
- try{const d=JSON.parse(safeStorage.get('dk_sync')||'null');if(d&&/^[\w-]{43}$/.test(d.key))S={key:d.key,known:d.known||{},n:d.n||1,make:!!d.make};}catch{}
+ try{const d=JSON.parse(safeStorage.get('dk_sync')||'null');if(d&&/^[\w-]{43}$/.test(d.key))S={key:d.key,known:d.known||{},n:d.n||1,make:!!d.make,dev:d.dev};}catch{}
+ // seen: what the group has at the moment, readable; mine: the last one made here. The device that wrote midnight down first stays the source.
+ let seen=null,mine=null,making=false;const b64=u=>btoa(String.fromCharCode(...u)),raw=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),me=()=>S.dev||(S.dev=b64(crypto.getRandomValues(new Uint8Array(6))),keep(),S.dev);
+ const lock=async key=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dk-zero '+key)),'AES-GCM',false,['encrypt','decrypt']);
+ const zeroKnown=()=>{try{return S.known.zero?JSON.parse(S.known.zero):undefined;}catch{return undefined;}};
+ async function openZero(t){const key=S?.key;if(!key||typeof t!=='string'||seen?.t===t)return;seen={t,o:null};let o={k:''};try{const b=raw(t);o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},await lock(key),b.slice(12))));}catch{}
+  if(S?.key!==key||seen?.t!==t)return;seen.o=o;window.dkPnl?.far(o.d===S.dev?null:o);}
+ function zero(){const had=zeroKnown(),x=window.dkPnl?.zero?.();if(!x||!S||making||had&&seen?.t===had&&!seen.o)return had;if(had&&seen?.t!==had){openZero(had);return had;}
+  const o=had?seen.o:null,d=me();if(o&&o.d!==d&&(o.k>x.k||o.k===x.k&&(o.t<x.t||o.t===x.t&&o.d<d)))return had;const text=J({...x,d});if(o&&J(o)===text)return had;if(mine?.text===text)return mine.t;
+  making=true;const key=S.key;(async()=>{try{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await lock(key),new TextEncoder().encode(text))),b=new Uint8Array(12+c.length);b.set(iv);b.set(c,12);if(S?.key===key)mine={text,t:b64(b)};}catch(e){console.warn('zero',e);}making=false;})();return had;}
  const keep=()=>safeStorage.set('dk_sync',J(S));
  const perps=()=>assets.filter(a=>a.type==='perp'),flags=['liq',...MARK_LIST.map(x=>x[0])];
  const FIELDS={ // read: the present value · write: checks and applies one from elsewhere
@@ -3784,6 +3808,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   marks:[()=>Object.fromEntries(flags.map(k=>[k,!!MARKS.on[k]])),v=>{for(const k of flags)if(typeof v[k]==='boolean')MARKS.on[k]=v[k];safeStorage.set(MARK_KEY,J(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}],
   // Accounts kept in the board. Nothing until the first one is kept here: an empty list must not wipe another device's.
   // Each device's own additions and removals since they last agreed are kept, so nobody's list replaces another's.
+  zero:[zero,v=>{openZero(v);}],
   fav:[()=>dkFav.get()||undefined,v=>{let was=[];try{was=JSON.parse(S.known.fav||'[]')||[];}catch{}const mine=dkFav.get()||[],add=mine.filter(u=>!was.includes(u)),gone=was.filter(u=>!mine.includes(u));dkFav.put([...add,...v.filter(u=>!add.includes(u)&&!gone.includes(u))]);}],
  };
  if(phoneMQ.matches)delete FIELDS.marks; // the phone's small chart has its own switches
@@ -3791,14 +3816,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const changed=()=>{const o={};for(const [k,f] of Object.entries(FIELDS)){const v=f[0]();if(J(v)!==S.known[k])o[k]=v;}return o;};
  const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(J({op:'sync',...o}));return true;}catch{return false;}};
  function take(set){if(!set||typeof set!=='object')return;let any=false;for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null&&J(set[k])!==J(f[0]())){try{f[1](set[k]);any=true;}catch(e){console.warn('sync',k,e);}}
-  for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null)S.known[k]=J(k==='fav'?set[k]:f[0]()); // also when it was not usable here: it is not sent back
+  for(const [k,f] of Object.entries(FIELDS))if(set[k]!=null)S.known[k]=J(k==='fav'||k==='zero'?set[k]:f[0]()); // also when it was not usable here: it is not sent back
   keep();if(any&&$('settings').classList.contains('visible'))populateSettings();}
  let sent={};
- function hello(){if(!S||!homeLinked())return;on=false;sent=changed();delete sent.fav;/* first what the others have */post({a:'hello',key:S.key,make:S.make?1:undefined,set:sent});}
+ function hello(){if(!S||!homeLinked())return;on=false;sent=changed();delete sent.fav;delete sent.zero;/* first what the others have */post({a:'hello',key:S.key,make:S.make?1:undefined,set:sent});}
  window.dkSyncLink=hello;
  window.dkSync=q=>{
   busy=0;if(q.err){note=q.err;holding=Date.now()+20000;return render();}
-  if(q.key){S={key:q.key,known:{},n:q.n,make:false};sent={};typing=false;note='配对好了，设置已经跟过来';} // joined: the group's settings win
+  if(q.key){S={key:q.key,known:{},n:q.n,make:false};sent={};seen=mine=null;typing=false;note='配对好了，设置已经跟过来';} // joined: the group's settings win
   if(!S)return;
   if(q.again)return hello();
   if(q.gone){S.make=true;S.known={};keep();return hello();}
@@ -3814,11 +3839,11 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function render(text=''){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
   if(!S){box.innerHTML='<p class="push-msg">币种、收藏的账户这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
-  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。</p>';
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。零点净值加密后会传，没在零点开着的设备靠它算今日盈亏。</p>';
   if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
  }
- box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=null;on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};
- render();hello();
+ box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=seen=mine=null;window.dkPnl?.far(null);on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};
+ render();hello();if(S)openZero(zeroKnown());
 })();
 </script>
 <script>
