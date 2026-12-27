@@ -119,7 +119,7 @@ module.exports = function createVenues(api) {
   const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, bybit = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0]));
   const id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()); };
   const WS = {
-    Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20@100ms'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
+    Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
     OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books5', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books5' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) seen('OKX', x, a.bids, a.asks, a.ts); } },
     Bybit: {
       url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }), sub: (l, o) => l.map(x => J({ op: o ? 'subscribe' : 'unsubscribe', args: ['orderbook.200.' + x] })), // ten times a second (50 levels would come fifty times); one each: a name it does not know makes it refuse all of a message

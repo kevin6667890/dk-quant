@@ -96,23 +96,25 @@ module.exports = function createEngine(api) {
   // The funding of the last eight hours as it was really settled, short at a and long at b, in %.
   function trail(c, a, b, now) { const x = R.get(a + '|' + c), y = R.get(b + '|' + c); if (!x || !y || now - Math.min(x.at, y.at) > 75 * MIN) return null; const s = r => r.l.reduce((n, [t, v]) => t > now - 8 * HOUR && t <= now ? n + v : n, 0); return 100 * (s(x) - s(y)); }
 
+  // Close enough to going in that the order book decides. Books cost far more work than quotes, and the machine is small.
+  const NEAR = new Set(['扣完成本不够', '等盘口', '能多收的不够成本', '等整点过 5 分', '太晚了']), close = (rule, c, r) => !open(rule, c) && (r.ok || NEAR.has(r.why) && r.net > -.2 || rule === 'gap' && r.dev >= .55 && r.day >= .2 && r.why !== '充提关着，价差合不上');
   // ---- The whole market, from the quotes alone: which coins deserve a full order book ----
   function scan(now) {
-    const l = [], hist = new Map(), settled = new Map(), ask = (m, c, a, b, s) => { for (const v of [a, b]) { const k = v + '|' + c; m.set(k, Math.max(s, m.get(k) ?? -1e9)); } }; let coins = 0;
+    const l = [], hist = new Map(), settled = new Map(), ask = (m, c, a, b, s) => { for (const v of [a, b]) { const k = v + '|' + c; m.set(k, Math.max(s, m.get(k) ?? -1e9)); } }; let coins = 0; const near = new Map();
     for (const [c, o] of Q) {
       const vs = api.names.filter(v => o[v] && now - o[v].t < MIN && o[v].vol >= VOLUME && !delisted(c, v, now)); if (vs.length < 2) continue; coins++; let best = null;
       for (const a of vs) for (const b of vs) {
         if (a === b) continue; const x = o[a], y = o[b], g = gapOf((x.b + x.a) / 2, (y.b + y.a) / 2), day = daily(c, a, b), n = normal(c, a, b, now), rough = (Math.abs(g) > .5 ? g : 0) + Math.min(6, day / 4);
         if (Math.abs(g) >= .5 || Math.abs(day) >= 1) { if (!n || now - n.at > HOUR) ask(hist, c, a, b, Math.abs(rough) + (n ? 0 : 5)); if (day >= 1) ask(settled, c, a, b, day); }
-        for (const rule in LOOK) { const r = LOOK[rule](c, a, b, g, n, null, now); if (r.net == null || r.why === '' || r.why === '历史不够') continue; const s = { c, a, b, rule, gap: g, ...r, score: r.net + (r.ok ? 3 : 0) + (r.why === '等盘口' || r.why === '扣完成本不够' ? 1 : 0) - (r.why === '可能不是同一个币' ? 100 : 0) }; if (s.score > -.3 && (!best || s.score > best.score)) best = s; }
+        for (const rule in LOOK) { const r = LOOK[rule](c, a, b, g, n, null, now); if (r.net == null || r.why === '' || r.why === '历史不够') continue; if (close(rule, c, r)) near.set(c, Math.max(near.get(c) ?? -9, r.net)); const s = { c, a, b, rule, gap: g, ...r, score: r.net + (r.ok ? 3 : 0) + (r.why === '等盘口' || r.why === '扣完成本不够' ? 1 : 0) - (r.why === '可能不是同一个币' ? 100 : 0) }; if (s.score > -.3 && (!best || s.score > best.score)) best = s; }
       }
       if (best) l.push(best);
     }
-    l.sort((p, q) => q.score - p.score); const hold = new Set([...positions, ...pending].map(p => p.coin)), next = new Map(); for (const c of hold) next.set(c, now); // open ones always; a coin stays for two minutes at least, so the exchanges are not asked to and fro
-    for (const s of l) { if (next.size >= 16) break; next.set(s.c, watch.get(s.c) ?? now); } for (const [c, t] of watch) if (!next.has(c) && now - t < 2 * MIN && next.size < 20) next.set(c, t); watch = next; for (const c of B.keys()) if (!watch.has(c)) B.delete(c);
+    l.sort((p, q) => q.score - p.score); const hold = new Set([...positions, ...pending].map(p => p.coin)), next = new Map(); // a coin stays for two minutes after it was last near, so the exchanges are not asked to and fro
+    for (const [c] of [...near].sort((p, q) => q[1] - p[1]).slice(0, 12)) next.set(c, now); for (const [c, t] of watch) if (!next.has(c) && t && now - t < 2 * MIN && next.size < 14) next.set(c, t); for (const c of hold) if (!next.has(c)) next.set(c, 0); watch = next; // 0: only held, not near anything new for (const c of B.keys()) if (!watch.has(c)) B.delete(c);
     for (const p of [...positions]) { ask(hist, p.coin, p.a, p.b, 50); if (p.rule === 'fund') ask(settled, p.coin, p.a, p.b, 50); }
     const order = (m, age, known) => [...m].filter(([k]) => { const x = known.get(k); return !x || now - x.at > age; }).sort((p, q) => q[1] - p[1]).slice(0, 40).map(([k]) => k.split('|'));
-    wants = { hist: order(hist, HOUR, H), settled: order(settled, 65 * MIN, R), chains: [...watch.keys()].filter(c => { const s = C.get(c)?.at; return s && Object.values(s).includes(false); }).slice(0, 8) }; opps = l.slice(0, 24); stat.coins = coins; stat.scan = now;
+    wants = { hist: order(hist, HOUR, H), settled: order(settled, 65 * MIN, R), chains: [...new Set([...watch.keys(), ...l.slice(0, 12).map(s => s.c)])].filter(c => { const s = C.get(c)?.at; return s && Object.values(s).includes(false); }).slice(0, 8) }; opps = l.slice(0, 24); stat.coins = coins; stat.scan = now;
     for (const m of [H, R]) for (const [k, x] of m) if (now - x.at > 6 * HOUR) m.delete(k); for (const [k, n] of normals) if (now - n.now > HOUR) normals.delete(k); return coins;
   }
 
@@ -209,7 +211,7 @@ module.exports = function createEngine(api) {
   const nextOf = (p, now) => { const f = flow(p.coin, p.a, p.b, now, now + 8 * HOUR), l = f.l; if (!l.length) return {}; let s = 0; for (const [t, r] of l) if (t - l[0][0] < MIN) s += r; return { nt: l[0][0], nr: round(s, 3) }; };
   const save = () => ({ v: RV, seq, positions, settling, book, stat: { signals: stat.signals, missed: stat.missed, single: stat.single, since: stat.since }, cool: [...cool].filter(x => x[1] > Date.now() - HOUR), chain: [...C].filter(([, o]) => Object.keys(o.opened).length || Object.values(o.at).includes(false)) });
   function load(s, trades, points) { if (s) { seq = s.seq || 1; positions = s.positions || []; settling = s.settling || []; for (const k in book) if (s.book?.[k]) Object.assign(book[k], s.book[k]); Object.assign(stat, s.stat); for (const [k, t] of s.cool || []) cool.set(k, t); for (const [c, o] of s.chain || []) C.set(c, o); for (const p of positions) p.at = 0; } done = (trades || []).slice(-400); curve = points || []; }
-  return { told: (v, c) => !!C.get(c) && v in C.get(c).at, quote, funding, volumes, levels, history, rates, chain, scan, step, touch, settle, due, point, view, save, load, wants: () => wants, watch: v => [...watch.keys()].filter(c => !v || Q.get(c)?.[v]?.vol >= VOLUME || positions.some(p => p.coin === c && (p.a === v || p.b === v))), // of one exchange: only where the coin is really traded
+  return { told: (v, c) => !!C.get(c) && v in C.get(c).at, quote, funding, volumes, levels, history, rates, chain, scan, step, touch, settle, due, point, view, save, load, wants: () => wants, watch: v => [...watch.keys()].filter(c => !v || watch.get(c) && Q.get(c)?.[v]?.vol >= VOLUME || [...positions, ...pending].some(p => p.coin === c && (p.a === v || p.b === v))), // of one exchange: where the coin is really traded, or a leg of ours is
     curve: () => curve, positions: () => positions, counts: () => ({ quotes: Q.size, books: B.size, hist: H.size, rates: R.size, chains: C.size, positions: positions.length, settling: settling.length, pending: pending.length }) };
 };
 Object.assign(module.exports, { take, lot, median, RULES, WHY, RV, LATENCY, CAPITAL, LEG });
