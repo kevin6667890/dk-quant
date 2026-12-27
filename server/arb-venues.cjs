@@ -13,9 +13,10 @@ function split(base) {
   m = /^([A-Z]{3,})(10{3})$/.exec(base); if (m && base !== 'US1000') return [m[1], 1000];
   return [base, 1];
 }
+const DECIMAL = { 'X-Gate-Size-Decimal': '1' }; // without it Gate leaves out what is less than a whole contract, in the rules and in the books
 const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x => x[0] > 0 && x[1] > 0);
 
-// api: { get(url) -> JSON, now, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
+// api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
 module.exports = function createVenues(api) {
   const spec = Object.fromEntries(NAMES.map(v => [v, new Map()])), byId = Object.fromEntries(NAMES.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
   const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } return l.length; };
@@ -24,7 +25,7 @@ module.exports = function createVenues(api) {
   const SPECS = {
     async Binance() {
       const l = []; for (const a of (await get('https://fapi.binance.com/fapi/v1/exchangeInfo')).symbols) {
-        if (a.quoteAsset !== 'USDT' || a.status !== 'TRADING' || !/PERPETUAL$/.test(a.contractType)) continue; const F = k => a.filters.find(x => x.filterType === k) || {}, x = one(a.symbol, a.baseAsset, { rwa: a.underlyingType !== 'COIN' });
+        if (a.quoteAsset !== 'USDT' || a.status !== 'TRADING' || !/PERPETUAL$/.test(a.contractType)) continue; const F = k => a.filters.find(x => x.filterType === k) || {}, x = one(a.symbol, a.baseAsset, { rwa: a.underlyingType !== 'COIN', ends: +a.deliveryDate || 0 }); // the year 2100 until a day is set on which it is taken off
         x.unit = x.f; x.step = Math.max(+F('LOT_SIZE').stepSize || 0, +F('MARKET_LOT_SIZE').stepSize || 0) * x.f; x.min = +F('LOT_SIZE').minQty * x.f; x.usd = +F('MIN_NOTIONAL').notional || 5; l.push(x);
       } return l;
     },
@@ -41,10 +42,10 @@ module.exports = function createVenues(api) {
         c = q.nextPageCursor; if (!c) break;
       } return l;
     },
-    async Gate() {
-      const l = []; for (const a of await get('https://api.gateio.ws/api/v4/futures/usdt/contracts')) {
+    async Gate() { // some contracts are traded in tenths (enable_decimal)
+      const l = []; for (const a of await get('https://api.gateio.ws/api/v4/futures/usdt/contracts', DECIMAL)) {
         if (!a.name.endsWith('_USDT') || a.status && a.status !== 'trading' || !(+a.quanto_multiplier > 0)) continue; const x = one(a.name, a.name.slice(0, -5), { rwa: false, ends: a.in_delisting ? 1 : 0, h: a.funding_interval / 3600, next: a.funding_next_apply * 1000 });
-        x.unit = +a.quanto_multiplier * x.f; x.step = x.unit; x.min = Math.max(1, +a.order_size_min) * x.unit; x.usd = 0; l.push(x);
+        x.unit = +a.quanto_multiplier * x.f; x.step = x.min = (a.enable_decimal && +a.order_size_min > 0 ? +a.order_size_min : Math.max(1, +a.order_size_min)) * x.unit; x.usd = 0; l.push(x);
       } return l;
     },
     async Bitget() {
@@ -97,7 +98,7 @@ module.exports = function createVenues(api) {
   // What was really settled since a time: [[time, rate]]
   async function settled(v, coin, from) {
     const x = spec[v].get(coin); if (!x) return []; const id = encodeURIComponent(x.id), t = now(), l = await {
-      Binance: () => get(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${id}&startTime=${from}&limit=200`).then(l => l.map(a => [a.fundingTime, a.fundingRate])),
+      Binance: () => get(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${id}&startTime=${from}&limit=1000`).then(l => l.map(a => [a.fundingTime, a.fundingRate])),
       OKX: () => get(`https://www.okx.com/api/v5/public/funding-rate-history?instId=${id}&limit=100`).then(q => q.data.map(a => [a.fundingTime, a.realizedRate || a.fundingRate])),
       Bybit: () => get(`https://api.bybit.com/v5/market/funding/history?category=linear&symbol=${id}&startTime=${from}&endTime=${t}&limit=200`).then(q => q.result.list.map(a => [a.fundingRateTimestamp, a.fundingRate])),
       Gate: () => get(`https://api.gateio.ws/api/v4/futures/usdt/funding_rate?contract=${id}&limit=200`).then(l => l.map(a => [a.t * 1000, a.r])),
@@ -116,31 +117,35 @@ module.exports = function createVenues(api) {
 
   // ---- Order books of the coins that are looked at closely: complete pictures of the first levels, so nothing has to be pieced together
   // (OKX and Bybit send changes). One connection per exchange; coins come and go on it.
-  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0]));
+  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0])), had = new Map();
   // Books that come as one picture and then changes: kept complete, the nearest 40 levels are handed on.
   function changes(v, x, whole, b, a, t) { const k = v + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
-  const clear = v => { for (const k of parts.keys()) if (k.startsWith(v)) parts.delete(k); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()); };
+  const clear = v => { for (const m of [parts, had]) for (const k of m.keys()) if (k.startsWith(v)) m.delete(k); api.cut?.(v); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); if (api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()) !== false) had.set(v + x.id, now()); };
+  // One coin again from the start: a change was missed, or nothing usable has come of it for a minute although the line is alive.
+  function again(v, x) { const k = v + x.id, ws = on[v]?.ws; if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); parts.delete(k); api.cut?.(v, x.coin); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }
+  const redo = new Map(); function silent() { for (const v of NAMES) if (on[v]?.ws?.readyState === 1 && now() - last[v] < 5000) for (const c of want[v]) { const x = spec[v].get(c), k = v + x?.id; if (!x) continue; if (!had.has(k)) had.set(k, now()); else if (now() - had.get(k) > 60000) again(v, x); } }
   const WS = {
     Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
-    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) changes('OKX', x, q.action === 'snapshot', a.bids, a.asks, a.ts); } },
+    // OKX: every change names the one before it (prevSeqId); if that is not the one we have, something was missed.
+    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) { const k = 'OKX' + x.id, d = parts.get(k); if (q.action !== 'snapshot' && d && a.prevSeqId != null && d.seq != null && +a.prevSeqId !== d.seq) { parts.delete(k); again('OKX', x); continue; } changes('OKX', x, q.action === 'snapshot', a.bids, a.asks, a.ts); const n = parts.get(k); if (n && a.seqId != null) n.seq = +a.seqId; } } },
     Bybit: {
       url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }), sub: (l, o) => l.map(x => J({ op: o ? 'subscribe' : 'unsubscribe', args: ['orderbook.200.' + x] })), // ten times a second (50 levels would come fifty times); one each: a name it does not know makes it refuse all of a message
       handle(q) {
         const x = q.topic?.startsWith('orderbook.200.') && byId.Bybit.get(q.data?.s); if (x) changes('Bybit', x, q.type === 'snapshot' || q.data.u === 1, q.data.b, q.data.a, q.cts || q.ts);
       },
     },
-    Gate: { url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', ping: () => J({ time: Math.floor(now() / 1000), channel: 'futures.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'futures.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '0'] })), handle(q) { const r = q.channel === 'futures.order_book' && q.event === 'all' && q.result, x = r && byId.Gate.get(r.contract); if (x) seen('Gate', x, r.bids.map(a => [a.p, Math.abs(a.s)]), r.asks.map(a => [a.p, Math.abs(a.s)]), r.t); } },
+    Gate: { url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', headers: DECIMAL, ping: () => J({ time: Math.floor(now() / 1000), channel: 'futures.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'futures.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '0'] })), handle(q) { const r = q.channel === 'futures.order_book' && q.event === 'all' && q.result, x = r && byId.Gate.get(r.contract); if (x) seen('Gate', x, r.bids.map(a => [a.p, Math.abs(a.s)]), r.asks.map(a => [a.p, Math.abs(a.s)]), r.t); } },
     Bitget: { url: 'wss://ws.bitget.com/v2/ws/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ instType: 'USDT-FUTURES', channel: 'books15', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books15' && byId.Bitget.get(q.arg.instId); if (x) for (const a of q.data || []) seen('Bitget', x, a.bids, a.asks, a.ts); } },
   };
   // coins: the set for one exchange. Those that went are left, new ones are added; without any the line is closed.
   function books(v, coins) {
     const w = WS[v], next = new Set([...coins].filter(c => id(v, c))), old = want[v]; want[v] = next;
     if (!next.size) { if (on[v]) { api.drop('arb:' + v); on[v] = null; clear(v); } return; }
-    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; clear(v); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
+    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, headers: w.headers, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; clear(v); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
     const ws = on[v].ws; if (ws?.readyState !== 1) return; // on opening it asks for all that is wanted then
     const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
-    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) parts.delete(v + id(v, c));
+    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) { parts.delete(v + id(v, c)); had.delete(v + id(v, c)); api.cut?.(v, c); }
   }
-  return { NAMES, FEE, spec, specs, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, lastBook: v => last[v], want: v => want[v] };
+  return { NAMES, FEE, spec, specs, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
 };
 Object.assign(module.exports, { NAMES, FEE, split });

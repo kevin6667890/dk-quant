@@ -4,19 +4,19 @@
 //
 // A pair always reads: short at a (sold there), long at b (bought there). Gaps are 100 x ln(price at a / price at b), so about per cent.
 // Money: every rule has a paper account of its own (CAPITAL); one leg of one position is at most LEG dollars.
-const RV = 2; // the version of the rules, kept with every trade: change it with any threshold, and never mix two versions in one statement
+const RV = 3; // the version of the rules, kept with every trade: change it with any threshold, and never mix two versions in one statement
 const HOUR = 3600000, MIN = 60000, SIZES = [250, 500, 1000, 2000], LEG = 2000, CAPITAL = 10000, MAX_OPEN = 8, VOLUME = 1e6;
 const LATENCY = 150; // ms from a decision to the fill, on both legs: 5-12 ms for the prices, the way back, the exchange's own work, and room
 const PROTECT = .001, SMALL = 100; // how far beyond the last level seen an order may go; the smallest fill worth keeping, in dollars
-const LEG_MOVE = .35, EDGE = 10000, CALM = 5 * MIN, THIN = .3; // a leg at 2x is near its end when its price has moved this far; ms around a settlement in which nobody can say whether one is still in;
+const LEG_MOVE = .35, EDGE = MIN, CALM = 5 * MIN, THIN = .3; // a leg at 2x is near its end when its price has moved this far; ms around a settlement in which nobody can say whether one is still in (OKX takes up to a minute over it);
 // after a settlement the next rate is counted afresh and jumps about for some minutes: nothing is begun on it; a book is thin while closing costs this much more than its middle price
 const RULES = {
   gap: { name: '价差+费率', hint: '价差比平时多 0.7% 以上，费率也在自己这边', stop: 5, hours: 24 },
   shut: { name: '充提关闭', hint: '币搬不动时吃费率；一开放就反过来等价差合上', stop: 8, hours: 14 * 24 },
-  clock: { name: '结算错位', hint: '两家结算时间不同，只收不付', stop: 3, hours: 12 },
-  fund: { name: '只追费率（对照）', hint: 'GPT 的规则：8 小时费率差超过 0.5% 就进，反过来就走', stop: 0, hours: 0 },
+  clock: { name: '结算错位', hint: '两家结算时间不同，多收少付', stop: 3, hours: 12 },
+  fund: { name: '只追费率（对照）', hint: '8 小时费率差超过 0.5% 就进，反过来就走；不管划不划算，只用来对照', stop: 0, hours: 0 },
 };
-const WHY = { closed: '价差合上了', flip: '费率不划算了', stop: '亏到线了', time: '拿满时间', leg: '一条腿快爆了', reopen: '充提开了', shut: '充提关了', back: '从高点回落', done: '该收的收完了', gone: '合约要下架', single: '只成交一条腿' };
+const WHY = { closed: '价差合上了', norm: '平时的价差变了', flip: '费率不划算了', stop: '亏到线了', time: '拿满时间', leg: '一条腿快爆了', reopen: '充提开了', shut: '充提关了', back: '从高点回落', done: '该收的收完了', gone: '合约要下架', single: '只成交一条腿' };
 
 const median = l => { if (!l.length) return NaN; const s = [...l].sort((a, b) => a - b), n = s.length >> 1; return s.length % 2 ? s[n] : (s[n - 1] + s[n]) / 2; };
 const gapOf = (x, y) => 100 * Math.log(x / y);
@@ -31,50 +31,63 @@ const down = (q, l) => Math.floor(q / l + 1e-9) * l, round = (x, n = 2) => Math.
 module.exports = function createEngine(api) {
   const Q = new Map(), B = new Map(), H = new Map(), C = new Map(), R = new Map(), normals = new Map(), cool = new Map(); // quotes, books, prices of the last 30 days, deposits and withdrawals, settled funding
   let positions = [], pending = [], settling = [], done = [], seq = 1, watch = new Map(), opps = [], wants = { hist: [], settled: [], chains: [] }, curve = [];
-  const book = Object.fromEntries(Object.keys(RULES).map(k => [k, { net: 0, n: 0, win: 0, fund: 0, fee: 0, price: 0, pct: 0, worst: 0, peak: 0, dd: 0, miss: 0, coins: {} }])), stat = { signals: 0, missed: 0, single: 0, since: 0 };
+  // n: finished ones; bad: those among them with a hole in their figures; ev: how many separate moves of the market they came from; hi, dd: highest worth and deepest fall from it, open positions included
+  const empty = () => ({ net: 0, n: 0, win: 0, fund: 0, fee: 0, price: 0, pct: 0, worst: 0, hi: 0, dd: 0, miss: 0, bad: 0, ev: 0, last: {}, coins: {} }), book = Object.fromEntries(Object.keys(RULES).map(k => [k, empty()])), stat = { signals: 0, missed: 0, single: 0, blind: 0, since: 0 };
 
   // ---- What comes in ----
-  function quote(v, l, now) { for (const [c, b, a, vol, r, next, h] of l) { let o = Q.get(c); if (!o) Q.set(c, o = {}); const x = o[v] ||= { vol: 0, r: null, next: 0, h: 8 }; x.b = b; x.a = a; x.t = now; if (vol != null) x.vol = vol; if (r != null) x.r = r; if (next) x.next = next; if (h) x.h = h; } }
-  function funding(v, l) { for (const [c, r, next, h] of l) { const x = Q.get(c)?.[v]; if (!x) continue; if (r != null) x.r = r; x.next = next; x.h = h; } }
+  function quote(v, l, now) { for (const [c, b, a, vol, r, next, h] of l) { let o = Q.get(c); if (!o) Q.set(c, o = {}); const x = o[v] ||= { vol: 0, r: null, next: 0, h: 8 }; x.b = b; x.a = a; x.t = now; if (vol != null) x.vol = vol; if (r != null) { x.r = r; x.rt = now; } if (next) x.next = next; if (h) x.h = h; } }
+  function funding(v, l, now) { for (const [c, r, next, h] of l) { const x = Q.get(c)?.[v]; if (!x) continue; if (r != null) { x.r = r; x.rt = now ?? x.t; } x.next = next; x.h = h; } }
   function volumes(v, l) { for (const [c, vol] of l) { const x = Q.get(c)?.[v]; if (x) x.vol = vol; } }
   function levels(v, c, b, a, t, now) { if (!b.length || !a.length || a[0][0] < b[0][0]) return false; let o = B.get(c); if (!o) B.set(c, o = {}); o[v] = { b, a, t, at: now }; return true; }
+  function forget(v, c) { for (const [k, o] of c ? [[c, B.get(c)]] : B) if (o) delete o[v]; } // its line was cut or it is not asked for any more: a book from before is worth nothing
   function history(v, c, hour, four, now) { H.set(v + '|' + c, { at: now, hour: new Map(hour), four: new Map(four) }); for (const k of normals.keys()) if (k.startsWith(c + '|')) normals.delete(k); }
-  function rates(v, c, l, now) { R.set(v + '|' + c, { at: now, l }); }
+  function rates(v, c, l, now) { R.set(v + '|' + c, { at: now, l, none: !l.some(x => x[0] > now - 8 * HOUR) }); }
   // Deposits and withdrawals of one coin at one exchange. A change from shut to open is an event of its own.
-  function chain(v, l, now) { for (const [c, open] of l) { let o = C.get(c); if (!o) C.set(c, o = { at: {}, opened: {}, since: {} }); if (o.at[v] === open) continue; const known = v in o.at; o.at[v] = open; if (known) { o.since[v] = now; if (open) o.opened[v] = now; if (Q.has(c) && Object.values(Q.get(c)).filter(x => x.vol >= VOLUME).length > 1) api.event?.(`${c} ${v} 充提${open ? '开了' : '关了'}`, c); } } }
+  function chain(v, l, now) { for (const [c, open] of l) { let o = C.get(c); if (!o) C.set(c, o = { at: {}, opened: {}, since: {} }); const before = (o.seen ||= {})[v]; o.seen[v] = now; if (o.at[v] === open) continue; const known = v in o.at; o.at[v] = open; if (known) { o.since[v] = now; if (open && now - before < 25 * MIN) o.opened[v] = now; // not looked at for longer: nobody knows when it opened
+      if (Q.has(c) && Object.values(Q.get(c)).filter(x => x.vol >= VOLUME).length > 1) api.event?.(`${c} ${v} 充提${open ? '开了' : '关了'}`, c); } } }
 
   // ---- What it means ----
-  // The coin cannot be moved between these two: one of them says so, or neither tells and all others say so.
-  function shut(c, a, b) { const o = C.get(c)?.at; if (!o) return false; if (o[a] === false || o[b] === false) return true; if (a in o || b in o) return false; const l = Object.values(o); return l.length > 0 && l.every(x => !x); }
+  // The coin cannot be moved between these two: one of them says so (1), or neither tells and all others say so (2, a guess).
+  function shut(c, a, b) { const o = C.get(c)?.at; if (!o) return 0; if (o[a] === false || o[b] === false) return 1; if (a in o || b in o) return 0; const l = Object.values(o); return l.length > 0 && l.every(x => !x) ? 2 : 0; }
   function opened(c, a, b, now) { const o = C.get(c)?.opened; if (!o || shut(c, a, b)) return false; const l = a in o || b in o ? [o[a], o[b]] : Object.values(o); return l.some(t => t && now - t < HOUR); }
   // The usual gap: the middle of the last 72 hours (hour by hour), and of 30 days. same: the prices were together at some time, so the two
   // contracts are about the same coin (two coins of one name never are).
   function normal(c, a, b, now) {
     const k = c + '|' + a + '|' + b, o = normals.get(k); if (o && now - o.now < 5 * MIN) return o; const x = H.get(a + '|' + c), y = H.get(b + '|' + c); if (!x || !y) return null;
-    const both = (m, n, from) => { const l = []; for (const [t, p] of m) if (t >= from && n.has(t)) l.push(gapOf(p, n.get(t))); return l; }, h = both(x.hour, y.hour, now - 73 * HOUR), f = both(x.four, y.four, now - 31 * 24 * HOUR);
+    const both = (m, n, from, long) => { const l = []; for (const [t, p] of m) if (t >= from && t + long <= now && n.has(t)) l.push(gapOf(p, n.get(t))); return l; }, h = both(x.hour, y.hour, now - 73 * HOUR, HOUR), f = both(x.four, y.four, now - (30 * 24 + 4) * HOUR, 4 * HOUR); // finished candles only
     const r = { now, at: Math.min(x.at, y.at), usual: h.length >= 50 ? median(h) : NaN, month: median(f), same: f.length >= 12 && f.filter(g => Math.abs(g) < 1.5).length >= Math.max(3, f.length * .1) }; normals.set(k, r); return r;
   }
+  // The legs hold the same number of coins, not the same money: each leg's rate counts by its share of the average leg.
+  const parts = (x, y) => { const p = x.b + x.a, q = y.b + y.a; return p > 0 && q > 0 ? [2 * p / (p + q), 2 * q / (p + q)] : [1, 1]; };
   // Funding in % of one leg for being short at a and long at b, from one time to another, if the present rates stay. best: the highest sum on the way; one: the next settlement alone.
   function flow(c, a, b, from, to) {
-    const x = Q.get(c)?.[a], y = Q.get(c)?.[b], l = []; if (!x || !y || x.r == null || y.r == null) return { sum: 0, best: 0, bestAt: 0, first: 0, one: 0, l, unknown: true };
-    for (const [o, s] of [[x, 1], [y, -1]]) { if (!(o.next > 0)) continue; let t = o.next; while (t <= from) t += o.h * HOUR; for (; t <= to; t += o.h * HOUR) l.push([t, s * o.r * 100]); }
+    const x = Q.get(c)?.[a], y = Q.get(c)?.[b], l = []; if (!x || !y || x.r == null || y.r == null || !(x.next > from - 15 * MIN) || !(y.next > from - 15 * MIN)) return { sum: 0, best: 0, bestAt: 0, first: 0, one: 0, l, unknown: true };
+    const [wx, wy] = parts(x, y); for (const [o, s] of [[x, wx], [y, -wy]]) { let t = o.next; while (t <= from) t += o.h * HOUR; for (; t <= to; t += o.h * HOUR) l.push([t, s * o.r * 100]); }
     l.sort((p, q) => p[0] - q[0]); let sum = 0, best = 0, bestAt = 0, one = null; for (let i = 0; i < l.length; i++) { sum += l[i][1]; if (l[i + 1] && l[i + 1][0] - l[i][0] < MIN) continue; one ??= sum; if (sum > best) { best = sum; bestAt = l[i][0]; } } return { sum, best, bestAt, first: l[0]?.[0] || 0, one: one || 0, l };
   }
-  const daily = (c, a, b) => { const x = Q.get(c)?.[a], y = Q.get(c)?.[b]; return !x || !y || x.r == null || y.r == null ? 0 : (x.r / x.h - y.r / y.h) * 2400; };
-  // Either exchange has just settled (rates are counted afresh then), or is about to within seconds.
+  const daily = (c, a, b) => { const x = Q.get(c)?.[a], y = Q.get(c)?.[b]; return !x || !y || x.r == null || y.r == null ? 0 : (x.r / x.h * parts(x, y)[0] - y.r / y.h * parts(x, y)[1]) * 2400; };
+  const settledAgo = (c, vs, now) => Math.min(...vs.map(v => { const x = Q.get(c)?.[v]; if (!x || !(x.next > 0)) return 0; let t = x.next; while (t <= now) t += x.h * HOUR; return Math.min(now - (t - x.h * HOUR), now % HOUR); }));
+  // Either exchange has just settled (rates are counted afresh then), or is about to.
   function restless(c, a, b, now, calm) { for (const v of [a, b]) { const x = Q.get(c)?.[v]; if (!x || !(x.next > 0)) return true; let t = x.next; while (t <= now) t += x.h * HOUR; const since = Math.min(now - (t - x.h * HOUR), now % HOUR); if (since < calm || t - now < 1.5 * EDGE) return true; } return false; }
-  // A book that may be used: its feed is alive and it agrees with the quotes asked for separately, so it is not stuck.
-  function fresh(c, v, now) { const k = B.get(c)?.[v], q = Q.get(c)?.[v]; if (!k || !q || !api.alive(v)) return null; const d = Math.abs(gapOf((k.b[0][0] + k.a[0][0]) / 2, (q.b + q.a) / 2)), age = now - k.at; return now - q.t > MIN || d > 3 || age > 30000 && d > .1 ? null : k; }
+  // A book that may be used: its feed is alive and it agrees with the quotes asked for separately, so it is not stuck. That the exchange sends
+  // other coins proves nothing about this one: after ten seconds of silence newer quotes have to say the same on both sides, after a minute it is not used.
+  function fresh(c, v, now) { const k = B.get(c)?.[v], q = Q.get(c)?.[v]; if (!k || !q || !api.alive(v)) return null; const d = Math.abs(gapOf((k.b[0][0] + k.a[0][0]) / 2, (q.b + q.a) / 2)), age = now - k.at; return now - q.t > MIN || d > 3 || age > MIN || age > 10000 && q.t > k.at && (Math.abs(gapOf(k.b[0][0], q.b)) > .1 || Math.abs(gapOf(k.a[0][0], q.a)) > .1) ? null : k; }
+  // What a rule has eaten is gone for it: the exchange goes on showing those orders, because nothing was really sent. For a minute.
+  const ate = new Map(), NEW = 60000;
+  function left(levels, key, now) { const m = ate.get(key); if (!m) return levels; for (const [p, x] of m) if (now - x.t > NEW) m.delete(p); if (!m.size) { ate.delete(key); return levels; } return levels.map(([p, z]) => [p, z - (m.get(p)?.n || 0)]).filter(x => x[1] > 0); }
+  function eat(levels, key, q, now) { let m = ate.get(key); if (!m) ate.set(key, m = new Map()); for (const [p, z] of levels) { if (!(q > 0)) break; const n = Math.min(z, q), x = m.get(p); q -= n; if (x) x.n += n; else m.set(p, { n, t: now }); } }
   const mid = k => (k.b[0][0] + k.a[0][0]) / 2, delisted = (c, v, now) => { const s = api.spec(v, c); return !s || !!s.ends && s.ends - now < 2 * 24 * HOUR; };
 
   // One pair at one size: what going in and out costs with these books. null: too small, or not enough on offer.
   function price(c, a, b, usd, ka, kb) {
-    const sa = api.spec(a, c), sb = api.spec(b, c); if (!sa || !sb) return null; const l = lot(sa.step, sb.step), p = kb.a[0][0], q = down(usd / p, l); if (!(q > 0) || q < sa.min || q < sb.min || q * p < Math.max(sa.usd, sb.usd, SMALL)) return null;
-    const s = take(ka.b, q), y = take(kb.a, q), s2 = take(ka.a, q), y2 = take(kb.b, q); if ([s, y, s2, y2].some(x => x.got < q)) return null;
-    const inn = gapOf(s.usd, y.usd), out = gapOf(s2.usd, y2.usd), now = gapOf(mid(ka), mid(kb)); return { q, usd: q * p, lot: l, inn, spread: out - inn, exit: out - now, fees: 200 * (api.fee[a] + api.fee[b]), sell: s.last, buy: y.last };
+    const sa = api.spec(a, c), sb = api.spec(b, c); if (!sa || !sb) return null; const l = lot(sa.step, sb.step), pa = ka.b[0][0], pb = kb.a[0][0]; let q = down(usd / Math.max(pa, pb) / (1 + PROTECT), l), y = take(kb.a, q); if (y.usd > usd) y = take(kb.a, q = down(q * usd / y.usd, l)); // neither leg above usd
+    if (!(q > 0) || q < sa.min || q < sb.min || q * pa < sa.usd || q * pb < sb.usd || q * Math.min(pa, pb) < SMALL) return null;
+    const s = take(ka.b, q), s2 = take(ka.a, q), y2 = take(kb.b, q); if ([s, y, s2, y2].some(x => x.got < q)) return null;
+    const inn = gapOf(s.usd, y.usd), out = gapOf(s2.usd, y2.usd), now = gapOf(mid(ka), mid(kb)); return { q, usd: Math.max(s.usd, y.usd), lot: l, inn, spread: out - inn, exit: out - now, fees: 200 * (api.fee[a] + api.fee[b]), sell: s.last, buy: y.last };
   }
   const open = (rule, c) => positions.some(p => p.rule === rule && p.coin === c) || pending.some(p => p.rule === rule && p.coin === c);
-  function room(rule) { const l = [...positions, ...pending].filter(p => p.rule === rule); return l.length >= MAX_OPEN ? 0 : CAPITAL - l.reduce((n, p) => n + p.usd, 0); }
+  // What is lost cannot be put in again. At twice the money, both legs of a position need as much as its larger leg is worth.
+  function room(rule) { const l = [...positions, ...pending].filter(p => p.rule === rule); return l.length >= MAX_OPEN ? 0 : CAPITAL + Math.min(0, worth(rule)) - l.reduce((n, p) => n + (p.big || p.usd), 0); }
 
   // What a rule thinks of a pair: { ok, net (expected, % of a leg), why not, ... }. x: from price(), or null for a first look at the quotes.
   const LOOK = {
@@ -93,11 +106,11 @@ module.exports = function createEngine(api) {
     },
     fund(c, a, b, g, n, x, now) {
       if (!n) return { why: '历史不够' }; if (!n.same) return { why: '可能不是同一个币' }; const d = trail(c, a, b, now), cost = x ? x.fees + x.spread : 200 * (api.fee[a] + api.fee[b]) + .1; if (d == null) return { why: '历史不够' };
-      return d < .5 ? { net: d - cost, why: '' } : new Date(now).getUTCMinutes() < 5 ? { net: d - cost, why: '等整点过 5 分' } : { net: d - cost, day: daily(c, a, b), dev: g, ok: true };
+      return d < .5 ? { net: d - cost, why: '' } : new Date(now).getUTCMinutes() < 5 ? { net: d - cost, why: '等整点过 5 分' } : { net: d - cost, pull: d, day: daily(c, a, b), ok: true };
     },
   };
   // The funding of the last eight hours as it was really settled, short at a and long at b, in %.
-  function trail(c, a, b, now) { const x = R.get(a + '|' + c), y = R.get(b + '|' + c); if (!x || !y || Math.min(x.at, y.at) < now - now % HOUR + 60000) return null; const s = r => r.l.reduce((n, [t, v]) => t > now - 8 * HOUR && t <= now ? n + v : n, 0); return 100 * (s(x) - s(y)); }
+  function trail(c, a, b, now) { const x = R.get(a + '|' + c), y = R.get(b + '|' + c); if (!x || !y || Math.min(x.at, y.at) < now - now % HOUR + 60000) return null; const s = r => { const l = r.l.filter(([t]) => t > now - 8 * HOUR && t <= now); return l.length ? l.reduce((n, [, v]) => n + v, 0) : NaN; }, d = 100 * (s(x) - s(y)); return Number.isFinite(d) ? d : null; } // every contract settles at least once in eight hours: an empty list is a missing one, not a zero
 
   // Close enough to going in that the order book decides. Books cost far more work than quotes, and the machine is small.
   const NEAR = new Set(['扣完成本不够', '等盘口', '能多收的不够成本', '等整点过 5 分', '太晚了']), close = (rule, c, r) => !open(rule, c) && (r.ok || NEAR.has(r.why) && r.net > -.2 || rule === 'gap' && r.dev >= .55 && r.day >= .2 && r.why !== '充提关着，价差合不上');
@@ -105,6 +118,7 @@ module.exports = function createEngine(api) {
   function scan(now) {
     const l = [], hist = new Map(), settled = new Map(), ask = (m, c, a, b, s) => { for (const v of [a, b]) { const k = v + '|' + c; m.set(k, Math.max(s, m.get(k) ?? -1e9)); } }; let coins = 0; const near = new Map();
     for (const [c, o] of Q) {
+      for (const v in o) if (o[v].r != null && now - o[v].rt > 10 * MIN) o[v].r = null; // quotes that arrive say nothing about the rate
       const vs = api.names.filter(v => o[v] && now - o[v].t < MIN && o[v].vol >= VOLUME && !delisted(c, v, now)); if (vs.length < 2) continue; coins++; let best = null;
       for (const a of vs) for (const b of vs) {
         if (a === b) continue; const x = o[a], y = o[b], g = gapOf((x.b + x.a) / 2, (y.b + y.a) / 2), day = daily(c, a, b), n = normal(c, a, b, now), rough = (Math.abs(g) > .5 ? g : 0) + Math.min(6, day / 4);
@@ -114,9 +128,10 @@ module.exports = function createEngine(api) {
       if (best) l.push(best);
     }
     l.sort((p, q) => q.score - p.score); const hold = new Set([...positions, ...pending].map(p => p.coin)), next = new Map(); // a coin stays for two minutes after it was last near, so the exchanges are not asked to and fro
-    for (const [c] of [...near].sort((p, q) => q[1] - p[1]).slice(0, 12)) next.set(c, now); for (const [c, t] of watch) if (!next.has(c) && t && now - t < 2 * MIN && next.size < 14) next.set(c, t); for (const c of hold) if (!next.has(c)) next.set(c, 0); watch = next; // 0: only held, not near anything new for (const c of B.keys()) if (!watch.has(c)) B.delete(c);
+    for (const [c] of [...near].sort((p, q) => q[1] - p[1]).slice(0, 12)) next.set(c, now); for (const [c, t] of watch) if (!next.has(c) && t && now - t < 2 * MIN && next.size < 14) next.set(c, t); for (const c of hold) if (!next.has(c)) next.set(c, 0); watch = next; // 0: only held, not near anything new
+    for (const c of B.keys()) if (!watch.has(c)) B.delete(c);
     for (const p of [...positions]) { ask(hist, p.coin, p.a, p.b, 50); if (p.rule === 'fund') ask(settled, p.coin, p.a, p.b, 50); }
-    const order = (m, age, known) => [...m].filter(([k]) => { const x = known.get(k); return !x || now - x.at > age; }).sort((p, q) => q[1] - p[1]).slice(0, 40).map(([k]) => k.split('|'));
+    const order = (m, age, known) => [...m].filter(([k]) => { const x = known.get(k); return !x || now - x.at > age || x.none && now - x.at > 10 * MIN; }).sort((p, q) => q[1] - p[1]).slice(0, 40).map(([k]) => k.split('|'));
     wants = { hist: order(hist, HOUR, H), settled: now % HOUR < 90000 ? [] : order(settled, now % HOUR - 60000, R), chains: [...new Set([...watch.keys(), ...l.slice(0, 12).map(s => s.c)])].filter(c => { const s = C.get(c)?.at; return s && Object.values(s).includes(false); }).slice(0, 8) }; opps = l.slice(0, 24); stat.coins = coins; stat.scan = now;
     for (const m of [H, R]) for (const [k, x] of m) if (now - x.at > 6 * HOUR) m.delete(k); for (const [k, n] of normals) if (now - n.now > HOUR) normals.delete(k); return coins;
   }
@@ -128,69 +143,101 @@ module.exports = function createEngine(api) {
       if (open(rule, c) || (cool.get(rule + '|' + c) || 0) > now) continue; const left = room(rule); if (left < SIZES[0]) continue; let best = null;
       for (const a of l) for (const b of l) {
         if (a === b || !news.has(a) && !news.has(b)) continue; const g = gapOf(mid(k[a]), mid(k[b])), n = normal(c, a, b, now), first = LOOK[rule](c, a, b, g, n, null, now, true); if (!first.ok && first.why !== '扣完成本不够' && first.why !== '等盘口' && first.why !== '能多收的不够成本') continue;
-        for (const s of SIZES) { if (s > left) break; const x = price(c, a, b, s, k[a], k[b]); if (!x) continue; const r = LOOK[rule](c, a, b, g, n, x, now); if (r.ok && !restless(c, a, b, now, rule === 'gap' ? MIN : CALM) && (!best || r.net * x.usd > best.r.net * best.x.usd)) best = { a, b, x, r, g, n }; }
+        for (const s of SIZES) { if (s > left) break; const x = price(c, a, b, s, k[a], k[b]); if (!x) continue; const r = LOOK[rule](c, a, b, g, n, x, now); if (r.ok && !restless(c, a, b, now, rule === 'gap' ? MIN : CALM) && (!best || (r.pull ?? r.net) * x.usd > (best.r.pull ?? best.r.net) * best.x.usd)) best = { a, b, x, r, g, n }; }
       }
       if (!best) continue; const { a, b, x, r, g, n } = best; stat.signals++;
-      pending.push({ rule, kind: r.kind || '', coin: c, a, b, q: x.q, usd: x.usd, lot: x.lot, at: now + LATENCY, t: now, sell: x.sell * (1 - PROTECT), buy: x.buy * (1 + PROTECT), exp: r.net, day: r.day || 0, dev: r.dev ?? 0, gap: g, usual: Number.isFinite(n?.usual) ? n.usual : n?.month ?? 0, till: r.till || 0, shut: shut(c, a, b), rwa: !!(api.spec(a, c)?.rwa || api.spec(b, c)?.rwa) });
+      pending.push({ rule, kind: r.kind || '', coin: c, a, b, q: x.q, usd: x.usd, lot: x.lot, at: now + LATENCY, t: now, sell: x.sell * (1 - PROTECT), buy: x.buy * (1 + PROTECT), exp: r.net, day: r.day || 0, dev: r.dev ?? 0, gap: g, usual: Number.isFinite(n?.usual) && r.kind !== 'close' ? n.usual : n?.month ?? 0, till: r.till || 0, shut: shut(c, a, b), rwa: !!(api.spec(a, c)?.rwa || api.spec(b, c)?.rwa) });
     }
   }
   function fill(o, now) { // the moment the orders arrive: whatever is there now, within the limits
-    const ka = fresh(o.coin, o.a, now), kb = fresh(o.coin, o.b, now), w = book[o.rule], rest = t => cool.set(o.rule + '|' + o.coin, now + t); if (!ka || !kb) { if (now - o.at < 3000) { pending.push(o); return; } w.miss++; stat.missed++; rest(MIN); return; }
-    const s = take(ka.b, o.q, o.sell, true), y = take(kb.a, o.q, o.buy, false), q = down(Math.min(s.got, y.got), o.lot), keep = q * kb.a[0][0] >= SMALL && q > 0, fa = api.fee[o.a], fb = api.fee[o.b]; if (!s.got && !y.got) { w.miss++; stat.missed++; rest(20000); return; }
-    const m = keep ? q : 0; let cash = 0, fee = 0, extra = 0; const part = (levels, n, lim, sell) => take(levels, n, lim, sell).usd;
+    const ka = fresh(o.coin, o.a, now), kb = fresh(o.coin, o.b, now), w = book[o.rule], rest = t => cool.set(o.rule + '|' + o.coin, now + t); if (!ka || !kb) { if (now - o.at < 3000) { pending.push(o); return; } stat.blind++; rest(MIN); return; } // no prices for one leg: what would have happened cannot be said
+    const key = o.rule + '|' + o.coin + '|', K = [key + o.a + 'b', key + o.b + 'a', key + o.a + 'a', key + o.b + 'b'], bids = left(ka.b, K[0], now), asks = left(kb.a, K[1], now), s = take(bids, o.q, o.sell, true), y = take(asks, o.q, o.buy, false), q = down(Math.min(s.got, y.got), o.lot), keep = q * kb.a[0][0] >= SMALL && q > 0, fa = api.fee[o.a], fb = api.fee[o.b]; if (!s.got && !y.got) { w.miss++; stat.missed++; rest(20000); return; }
+    eat(bids, K[0], s.got, now); eat(asks, K[1], y.got, now); const m = keep ? q : 0; let cash = 0, fee = 0, extra = 0; const part = (levels, n, lim, sell) => take(levels, n, lim, sell).usd;
     // What was filled on one side only goes back at once, at that exchange's other side.
-    const xa = s.got - m, xb = y.got - m; if (xa > o.q * 1e-6) { const t = s.usd - (m ? part(ka.b, m) : 0), r = sweep(ka.a, xa); extra += t - r; fee += (t + r) * fa; } if (xb > o.q * 1e-6) { const t = y.usd - (m ? part(kb.a, m) : 0), r = sweep(kb.b, xb); extra += r - t; fee += (t + r) * fb; }
+    const xa = s.got - m, xb = y.got - m; if (xa > o.q * 1e-6) { const t = s.usd - (m ? part(bids, m) : 0), r = sweep(ka.a, xa, false); eat(ka.a, K[2], xa, now); extra += t - r; fee += (t + r) * fa; } if (xb > o.q * 1e-6) { const t = y.usd - (m ? part(asks, m) : 0), r = sweep(kb.b, xb, true); eat(kb.b, K[3], xb, now); extra += r - t; fee += (t + r) * fb; }
     if (!m) { stat.single++; const usd = Math.max(s.usd, y.usd), net = extra - fee; finish({ id: seq++, v: RV, rule: o.rule, kind: o.kind, coin: o.coin, a: o.a, b: o.b, usd, q: Math.max(s.got, y.got), t0: now, t1: now, gap0: o.gap, usual: o.usual, dev0: o.dev, day0: o.day, exp: o.exp, fund: 0, fee, net, pct: 100 * net / usd, why: 'single', rwa: o.rwa }, now); rest(10 * MIN); return; }
-    const us = part(ka.b, m), uy = part(kb.a, m); cash = us - uy + extra; fee += us * fa + uy * fb; const usd = (us + uy) / 2;
-    positions.push({ id: seq++, v: RV, rule: o.rule, kind: o.kind, coin: o.coin, a: o.a, b: o.b, q: m, la: m, lb: m, usd, t0: now, pa: us / m, pb: uy / m, gap0: gapOf(us, uy), usual: o.usual, dev0: o.dev, day0: o.day, exp: o.exp, till: o.till, shut: o.shut, rwa: o.rwa, cash, fee, fund: 0, funds: [], seen: {}, hours: {}, peak: 0, low: 0, net: 0, pct: 0, at: 0, wait: now - o.t });
-    api.event?.(`${RULES[o.rule].name}：${o.coin} 开仓，${o.a} 空 ${o.b} 多，每边 $${Math.round(usd)}`, o.coin);
+    const us = part(bids, m), uy = part(asks, m); cash = us - uy + extra; fee += us * fa + uy * fb; const usd = (us + uy) / 2;
+    positions.push({ id: seq++, v: RV, rule: o.rule, kind: o.kind, coin: o.coin, a: o.a, b: o.b, q: m, la: m, lb: m, usd, ua: us, ub: uy, big: Math.max(us, uy), ra: fa, rb: fb, cuts: { a: [], b: [] }, xa: 0, xb: 0, nx: {}, must: {}, ok: {}, ask: {}, dark: 0, bad: '', t0: now, pa: us / m, pb: uy / m, gap0: gapOf(us, uy), usual: o.usual, dev0: o.dev, day0: o.day, exp: o.exp, till: o.till, shut: o.shut, rwa: o.rwa, cash, fee, fund: 0, funds: [], seen: {}, hours: {}, peak: 0, low: 0, net: 0, pct: 0, at: 0, wait: now - o.t }); track(positions.at(-1), now);
+    api.event?.(`${RULES[o.rule].name}：${o.coin} 开仓，${o.a} 空 $${Math.round(us)}，${o.b} 多 $${Math.round(uy)}`, o.coin);
   }
-  // Everything has to go: beyond the last level that is seen the price goes on as steeply as up to there, two per cent at most.
-  function sweep(levels, q) { const t = take(levels, q); if (t.got >= q) return t.usd; const p = levels.at(-1)[0], slope = p / levels[0][0] - 1, up = levels.length > 1 ? slope > 0 : true, far = Math.min(.02, .001 + Math.abs(slope) * (q / t.got - 1) / 2); return t.usd + (q - t.got) * p * (up ? 1 + far : 1 - far); }
+  // Everything has to go: beyond the last level that is seen the price goes on as steeply as up to there, five per cent at most, and always to our disadvantage.
+  function sweep(levels, q, sell) { const t = take(levels, q); if (t.got >= q) return t.usd; const p = levels.at(-1)[0], slope = Math.max(.002, Math.abs(p / levels[0][0] - 1)), far = Math.min(.05, .001 + slope * (q / t.got - 1) / 2); return t.usd + (q - t.got) * p * (sell ? 1 - far : 1 + far); }
 
   function mark(p, now) {
-    const ka = fresh(p.coin, p.a, now), kb = fresh(p.coin, p.b, now); if (!ka || !kb) return null; const oa = sweep(ka.a, p.la), ob = sweep(kb.b, p.lb), fee = oa * api.fee[p.a] + ob * api.fee[p.b];
-    p.net = p.cash - oa + ob - p.fee - fee + p.fund; p.pct = 100 * p.net / p.usd; p.peak = Math.max(p.peak, p.pct); p.low = Math.min(p.low, p.pct); p.gap = gapOf(mid(ka), mid(kb)); p.thin = gapOf(oa / p.la, ob / p.lb) - p.gap; p.day = daily(p.coin, p.a, p.b); p.at = now; p.ma = mid(ka); p.mb = mid(kb); return { ka, kb };
+    const ka = fresh(p.coin, p.a, now), kb = fresh(p.coin, p.b, now); if (!ka || !kb) return null; if (p.at && now - p.at > 5000) { p.r1 = ''; p.r0 = 0; if (now - p.at > 30000) p.dark += now - p.at; } // it was not seen for a while: nothing lasted through that
+    const oa = sweep(ka.a, p.la, false), ob = sweep(kb.b, p.lb, true), fee = oa * api.fee[p.a] + ob * api.fee[p.b];
+    p.net = p.cash - oa + ob - p.fee - fee + p.fund; p.pct = 100 * p.net / p.usd; p.peak = Math.max(p.peak, p.pct); p.low = Math.min(p.low, p.pct); p.gap = gapOf(mid(ka), mid(kb)); if (p.la > 0 && p.lb > 0) p.thin = gapOf(oa / p.la, ob / p.lb) - p.gap; p.day = daily(p.coin, p.a, p.b); p.at = now; p.ma = mid(ka); p.mb = mid(kb); return { ka, kb };
   }
   // A reason has to last: some come and go with a thin book or a fresh rate. now or never ones do not wait.
-  const LAST = { stop: 10000, closed: 0, flip: 10 * MIN, back: 10000, done: 0, time: 0 }, SOFT = new Set(['closed', 'flip', 'time', 'done', 'back']);
-  function leave(p, now) { const w = reason(p, now); if (!w) { p.r0 = 0; p.r1 = ''; return null; } if (p.r1 !== w) { p.r1 = w; p.r0 = now; } let need = LAST[w] || 0; if (w === 'flip') { if (p.rule === 'fund') need = 0; else { const f = flow(p.coin, p.a, p.b, now, now + 3 * MIN); if (f.sum < 0) need = 0; } } // about to pay: at once
+  const LAST = { stop: 10000, closed: 0, flip: 10 * MIN, back: 10000, done: MIN, time: 0, norm: 0 }, SOFT = new Set(['closed', 'norm', 'flip', 'time', 'done', 'back']);
+  function leave(p, now) { const w = reason(p, now); if (!w) { p.r0 = 0; p.r1 = ''; return null; } if (p.r1 !== w) { p.r1 = w; p.r0 = now; } let need = LAST[w] || 0; if (w === 'flip' || w === 'done') { if (p.rule === 'fund') need = 0; else { const f = flow(p.coin, p.a, p.b, now, now + 3 * MIN); if (f.sum < 0) need = 0; } } // about to pay: at once
     const since = now - p.r0; if (since < need) return null; return SOFT.has(w) && p.thin > THIN && since < need + 5 * MIN ? null : w; } // no hurry: not into a thin book, for five minutes
   function reason(p, now) {
     const r = RULES[p.rule], n = normal(p.coin, p.a, p.b, now), left = p.gap - (Number.isFinite(n?.usual) ? n.usual : p.usual), age = now - p.t0, far = Math.max(p.ma / p.pa - 1, 1 - p.mb / p.pb);
     if (delisted(p.coin, p.a, now) || delisted(p.coin, p.b, now)) return 'gone'; if (far > LEG_MOVE) return 'leg'; if (r.stop && p.pct <= -r.stop) return 'stop'; if (r.hours && age > r.hours * HOUR) return 'time';
     const f = h => flow(p.coin, p.a, p.b, now, now + h * HOUR), closed = shut(p.coin, p.a, p.b);
     const known = !f(8).unknown;
-    if (p.rule === 'gap') return closed ? 'shut' : left <= .1 ? 'closed' : known && left + f(6).sum < 0 ? 'flip' : null;
+    if (p.rule === 'gap') return closed ? 'shut' : left <= .1 ? p.gap - p.usual <= .3 ? 'closed' : 'norm' : known && left + f(6).sum < 0 ? 'flip' : null;
     if (p.rule === 'shut') return p.kind === 'close' ? closed ? 'shut' : p.gap - (Number.isFinite(n?.month) ? n.month : p.usual) <= .3 ? 'closed' : null : !closed && C.has(p.coin) ? 'reopen' : known && f(8).sum < .15 ? 'flip' : p.peak >= 10 && p.pct < p.peak * .6 ? 'back' : null;
-    if (p.rule === 'clock') { const x = f(4); return closed ? 'shut' : now < p.till + 5000 || !known ? null : x.best < .1 || x.one < -.3 ? 'done' : null; } // to pay more next time than going out and in again costs: out
+    if (p.rule === 'clock') { const x = f(4); if (closed) return 'shut'; if (!known) return null; if (x.one < -.3 && x.first - now < 5 * MIN) return 'done'; // to pay more now than going out and in again costs: out before it
+      return settledAgo(p.coin, [p.a, p.b], now) < EDGE + 5000 ? null : now < p.till ? x.best < .1 ? 'flip' : null : x.best < .1 || x.one < -.3 ? 'done' : null; } // what was just settled has to be ours for certain
     const d = trail(p.coin, p.a, p.b, now); return d != null && new Date(now).getUTCMinutes() >= 5 && d <= 0 ? 'flip' : null;
   }
   function exit(p, now) { // the closing orders arrive; what does not fit into the book is tried again a second later
-    const ka = fresh(p.coin, p.a, now), kb = fresh(p.coin, p.b, now); const long = now - p.out > 10 * MIN; let ok = true;
-    for (const [k, v, left, side] of [[ka, p.a, 'la', 'a'], [kb, p.b, 'lb', 'b']]) {
-      if (!(p[left] > 0)) continue; const last = side === 'a' ? p.ma || p.pa : p.mb || p.pb; let q = 0, usd = 0;
-      if (k) { const t = take(k[side], p[left]); q = t.got; usd = t.usd; } else if (long) { q = p[left]; usd = q * last * (side === 'a' ? 1.05 : .95); } // no price for ten minutes (contract gone): five per cent worse than the last one
-      p.cash += side === 'a' ? -usd : usd; p.fee += usd * api.fee[v]; p[left] = p[left] - q < p.q * 1e-9 ? 0 : p[left] - q; if (p[left]) ok = false;
+    const ka = fresh(p.coin, p.a, now), kb = fresh(p.coin, p.b, now); const end = delisted(p.coin, p.a, now) || delisted(p.coin, p.b, now), long = now - p.out > (end ? 10 * MIN : 24 * HOUR); let ok = true;
+    for (const [k, v, has, side] of [[ka, p.a, 'la', 'a'], [kb, p.b, 'lb', 'b']]) {
+      if (!(p[has] > 0)) continue; const last = side === 'a' ? p.ma || p.pa : p.mb || p.pb; let q = 0, usd = 0;
+      if (k) { const key = p.rule + '|' + p.coin + '|' + v + side, l = left(k[side], key, now), t = take(l, p[has]); eat(l, key, t.got, now); q = t.got; usd = t.usd; } else if (long) { q = p[has]; usd = q * last * (side === 'a' ? 1.05 : .95); p.bad ||= '没价格，按最后价算的'; } // no price for ten minutes and the contract is gone: five per cent worse than the last one. A line that is down is waited for
+      p.cash += side === 'a' ? -usd : usd; p.fee += usd * api.fee[v]; if (q > 0) { p.cuts[side].push([now, q]); p['x' + side] += usd; } p[has] = p[has] - q < p.q * 1e-9 ? 0 : p[has] - q; if (p[has]) ok = false;
     }
-    if (!ok) { p.due = now + 1000; return; } p.t1 = now; p.net = p.cash - p.fee + p.fund; p.pct = 100 * p.net / p.usd; p.at = now; positions = positions.filter(x => x !== p); settling.push(p);
+    if (!ok) { p.due = now + 1000; return; } p.t1 = now; p.net = p.cash - p.fee + p.fund; p.pct = 100 * p.net / p.usd; p.gap = gapOf(p.xa, p.xb); p.peak = Math.max(p.peak, p.pct); p.low = Math.min(p.low, p.pct); p.at = now; positions = positions.filter(x => x !== p); settling.push(p);
     cool.set(p.rule + '|' + p.coin, now + (p.why === 'stop' ? 2 * HOUR : p.why === 'leg' ? 30 * MIN : 10 * MIN)); // after a leg ran out, money first has to be moved between the exchanges
     api.event?.(`${RULES[p.rule].name}：${p.coin} 平仓，${p.net >= 0 ? '赚' : '亏'} $${Math.abs(p.net).toFixed(2)}，${WHY[p.why]}`, p.coin);
   }
 
-  // Funding that was really settled while a position was open. Within ten seconds of going in or out nobody can say whether it counts:
-  // then only what has to be paid does.
-  function settle(v, c, l, now) {
-    for (const p of [...positions, ...settling]) { if (p.coin !== c || p.a !== v && p.b !== v) continue; const s = p.a === v ? 1 : -1, end = p.t1 || now;
-      for (const [t, r] of l) { const m = Math.round(t / MIN), k = v + m; if (p.seen[k] || t < p.t0 - EDGE || t > end + EDGE) continue; const near = t - p.t0 < EDGE || p.t1 && p.t1 - t < EDGE, h = p.hours[Math.round(t / HOUR)], px = h ? h[p.a === v ? 0 : 1] : p.a === v ? p.ma || p.pa : p.mb || p.pb, usd = s * r * px * p.q; p.seen[k] = 1; if (near && usd > 0) continue; p.fund += usd; p.net += usd; p.pct = 100 * p.net / p.usd; p.funds.push([m * MIN, v, r, round(usd, 4)]); if (p.funds.length > 800) p.funds.shift(); } }
+  // ---- Funding that was really settled ----
+  // How many coins a leg held around a settlement: least and most within a minute of it. Nobody can say more exactly whether one was still
+  // in: what we get counts for the least, what we pay for the most.
+  const held = (p, s, t) => t < p.t0 ? 0 : p.cuts[s].reduce((n, [at, q]) => at <= t ? n - q : n, p.q);
+  function around(p, s, t) { const x = held(p, s, t - EDGE), y = held(p, s, t + EDGE), z = t + EDGE < p.t0 ? 0 : held(p, s, Math.max(t - EDGE, p.t0)), f = n => n < p.q * 1e-9 ? 0 : n; return [f(Math.min(x, y)), f(z)]; }
+  // Which settlements have to be found on the bill of each leg (must), also those that passed while this program was not running.
+  function track(p, now) {
+    for (const [s, v] of [['a', p.a], ['b', p.b]]) {
+      const x = Q.get(p.coin)?.[v]; let n = p.nx[s]; if (!n) { if (!(x?.next > 0)) continue; n = p.nx[s] = [x.next, x.h]; while (n[0] <= p.t0) n[0] += n[1] * HOUR; }
+      while (n[0] <= now && !(p.t1 && n[0] > p.t1 + EDGE)) { const k = v + Math.round(n[0] / MIN); if (!p.seen[k]) p.must[k] = [n[0], v]; n[0] += n[1] * HOUR; } if (x?.next > now && x.next !== n[0]) { n[0] = x.next; n[1] = x.h; }
+    }
   }
-  // Which settled rates have to be asked for: after every full hour, a few times, because the exchanges list them a little late.
-  function due(now) { const l = new Map(), since = now % HOUR; for (const p of [...positions, ...settling]) { if (Math.floor((p.t1 || now) / HOUR) === Math.floor((p.t0 - EDGE) / HOUR) && !(p.t1 && now - p.t1 > 3 * MIN)) continue; for (const v of [p.a, p.b]) { const x = l.get(v + '|' + p.coin); if (!x || p.t0 < x[2]) l.set(v + '|' + p.coin, [v, p.coin, p.t0 - EDGE]); } } return { l: [...l.values()], since }; }
+  function settle(v, c, l, now) {
+    for (const p of [...positions, ...settling]) {
+      if (p.coin !== c || p.a !== v && p.b !== v) continue; const s = p.a === v ? 'a' : 'b';
+      for (const [t, r] of l) {
+        const m = Math.round(t / MIN), k = v + m; if (now < t + EDGE || p.seen[k] || t < p.t0 - EDGE || p.t1 && t > p.t1 + EDGE) continue; const h = p.hours[Math.round(t / HOUR)], px = h ? h[s === 'a' ? 0 : 1] : s === 'a' ? p.ma || p.pa : p.mb || p.pb, one = (s === 'a' ? 1 : -1) * r * px, [least, most] = around(p, s, t), usd = one * (one > 0 ? least : most);
+        p.seen[k] = 1; delete p.must[k]; if (!usd) continue; p.fund += usd; p.net += usd; p.pct = 100 * p.net / p.usd; p.funds.push([m * MIN, v, r, round(usd, 4), px]); if (p.funds.length > 800) p.funds.shift();
+      }
+      for (const [k, [t, w]] of Object.entries(p.must)) if (w === v && (l.some(x => x[0] > t + 30 * MIN) || now - t > 2 * HOUR)) { delete p.must[k]; if (!l.some(x => x[0] > t + 30 * MIN)) p.bad ||= '有一次费率没对上'; } // a later one is listed, this one is not: there was none
+      p.ok[s] = now; p.ask[s] = 0;
+    }
+  }
+  // Which bills have to be asked for now: [exchange, coin, from when]. A leg asks when a settlement of it is not found yet, once every full
+  // hour (the exchange may have settled out of turn), and once more after it was closed. Every answer covers three hours before the last one too.
+  function due(now) {
+    const l = new Map(); for (const p of [...positions, ...settling]) for (const [s, v] of [['a', p.a], ['b', p.b]]) {
+      const open = Object.values(p.must).filter(x => x[1] === v && now >= x[0] + EDGE + 5000).map(x => x[0]), last = p.ok[s] || 0, hour = now - now % HOUR, end = p.t1 && now > p.t1 + 3 * MIN && last < p.t1 + 3 * MIN;
+      if (!(open.length || end || !p.t1 && now % HOUR > 100000 && last < hour + 100000 && p.t0 < hour) || (p.ask[s] || 0) > now) continue; const from = Math.min(...open.map(t => t - MIN), Math.max(p.t0 - EDGE, last - 3 * HOUR)), k = v + '|' + p.coin, x = l.get(k); if (!x || from < x[2]) l.set(k, [v, p.coin, from]);
+    } return [...l.values()];
+  }
+  function asked(v, c, now) { for (const p of [...positions, ...settling]) if (p.coin === c) for (const [s, w] of [['a', p.a], ['b', p.b]]) if (w === v) p.ask[s] = now + (now % HOUR < 6 * MIN || p.t1 ? 40000 : 5 * MIN); } // no answer, or not yet the whole one: again later
+  // All settlements found and both legs asked for after the end. After three hours it is closed as it is, and marked.
+  function whole(p, now) { if (now - p.t1 < 5 * MIN) return false; if (!Object.keys(p.must).length && p.ok.a > p.t1 + 3 * MIN && p.ok.b > p.t1 + 3 * MIN) return true; if (now - p.t1 < 3 * HOUR) return false; p.bad ||= '费率账单没拿全'; return true; }
 
+  function tally(o) { // one finished trade into the account of its rule; the accounts can always be made again from the file of trades
+    const w = book[o.rule]; w.net += o.net; w.n++; if (o.net > 0) w.win++; w.fund += o.fund; w.fee += o.fee; w.price += o.price; w.pct += o.pct; w.worst = Math.min(w.worst, o.pct); w.coins[o.coin] = (w.coins[o.coin] || 0) + o.net; if (o.bad) w.bad++;
+    if (!(o.t0 - w.last[o.coin] < 24 * HOUR)) w.ev++; w.last[o.coin] = Math.max(w.last[o.coin] || 0, o.t1); // the same coin again within a day is the same story
+  }
   function finish(t, now) { // into the books
-    const w = book[t.rule], price = t.net - t.fund + t.fee; w.net += t.net; w.n++; if (t.net > 0) w.win++; w.fund += t.fund; w.fee += t.fee; w.price += price; w.pct += t.pct; w.worst = Math.min(w.worst, t.pct); w.coins[t.coin] = (w.coins[t.coin] || 0) + t.net; w.peak = Math.max(w.peak, w.net); w.dd = Math.max(w.dd, w.peak - w.net);
-    const o = { id: t.id, v: t.v, rule: t.rule, kind: t.kind, coin: t.coin, a: t.a, b: t.b, usd: round(t.usd), q: t.q, t0: t.t0, t1: t.t1, pa: t.pa, pb: t.pb, gap0: round(t.gap0, 3), gap1: round(t.gap ?? t.gap0, 3), usual: round(t.usual, 3), dev0: round(t.dev0, 3), day0: round(t.day0, 3), exp: round(t.exp, 3), fund: round(t.fund, 4), fee: round(t.fee, 4), price: round(price, 4), net: round(t.net, 4), pct: round(t.pct, 3), peak: round(t.peak || 0), low: round(t.low || 0), why: t.why, rwa: t.rwa ? 1 : 0, shut: t.shut ? 1 : 0, paid: (t.funds || []).length, wait: t.wait || 0 };
-    done.push(o); if (done.length > 400) done.shift(); api.trade?.(o, now);
+    const price = t.net - t.fund + t.fee; if (t.dark > HOUR) t.bad ||= '有一小时以上没行情';
+    const o = { id: t.id, v: t.v, rule: t.rule, kind: t.kind, coin: t.coin, a: t.a, b: t.b, usd: round(t.usd), q: t.q, t0: t.t0, t1: t.t1, pa: t.pa, pb: t.pb, gap0: round(t.gap0, 3), gap1: round(t.gap ?? t.gap0, 3), usual: round(t.usual, 3), dev0: round(t.dev0, 3), day0: round(t.day0, 3), exp: round(t.exp, 3), fund: round(t.fund, 4), fee: round(t.fee, 4), price: round(price, 4), net: round(t.net, 4), pct: round(t.pct, 3), peak: round(t.peak || 0), low: round(t.low || 0), why: t.why, rwa: t.rwa ? 1 : 0, shut: t.shut ? 1 : 0, paid: (t.funds || []).length, wait: t.wait || 0, ua: round(t.ua || 0), ub: round(t.ub || 0), ra: t.ra, rb: t.rb, dark: Math.round((t.dark || 0) / MIN), bad: t.bad || '' };
+    tally(o); done.push(o); if (done.length > 400) done.shift(); api.trade?.({ ...o, funds: t.funds, cuts: t.cuts, xa: t.xa, xb: t.xb }, now);
   }
 
   // ---- The clock ----
@@ -199,11 +246,12 @@ module.exports = function createEngine(api) {
   function step(now) {
     if (!stat.since) stat.since = now; const ready = pending.filter(o => o.at <= now); if (ready.length) { pending = pending.filter(o => o.at > now); for (const o of ready) fill(o, now); }
     for (const p of [...positions]) {
-      const h = Math.round(now / HOUR); if (p.ma && Math.abs(now - h * HOUR) < 5000) p.hours[h] ||= [p.ma, p.mb]; if (p.why) { if (p.due <= now) exit(p, now); continue; }
+      const h = Math.round(now / HOUR); if (p.ma && Math.abs(now - h * HOUR) < 5000 && now - p.at < 10000 && (now <= h * HOUR || !p.hours[h])) p.hours[h] = [p.ma, p.mb]; if (p.why) { if (p.due <= now) exit(p, now); else if (now - p.at >= 250) mark(p, now); continue; }
       if (now - p.at < 250 && !touched.has(p.coin)) continue; const k = mark(p, now); if (!k) { if (delisted(p.coin, p.a, now) || delisted(p.coin, p.b, now)) { p.why = 'gone'; p.out = now; p.due = now + LATENCY; } continue; } const why = leave(p, now); if (why) { p.why = why; p.out = now; p.due = now + LATENCY; }
     }
     for (const [c, news] of touched) { if (now - (looked.get(c) || 0) < 100) continue; looked.set(c, now); touched.delete(c); enter(c, now, news); }
-    if (now - slow > 5000) { slow = now; if (looked.size > 200) looked.clear(); for (const c of watch.keys()) for (const v of api.names) touch(c, v); for (const p of [...settling]) if (now - p.t1 > 5 * MIN) { settling = settling.filter(x => x !== p); finish(p, now); } }
+    if (now - slow > 5000) { slow = now; if (looked.size > 200) looked.clear(); for (const c of watch.keys()) for (const v of api.names) touch(c, v); for (const p of [...positions, ...settling]) track(p, now);
+      for (const p of [...settling]) if (whole(p, now)) { settling = settling.filter(x => x !== p); finish(p, now); } for (const k in book) { const w = book[k], x = worth(k); w.hi = Math.max(w.hi, x); w.dd = Math.max(w.dd, w.hi - x); } }
   }
   // One point of the curve per rule: closed and open together. Every five minutes for two days, then one an hour.
   function point(now) { const x = [now]; for (const k in RULES) x.push(round(worth(k))); curve.push(x); const cut = now - 48 * HOUR; if (curve.length > 700) { let last = -1; curve = curve.filter(q => { if (q[0] > cut) return true; const h = Math.floor(q[0] / HOUR); if (h === last) return false; last = h; return true; }).slice(-3000); } return x; }
@@ -212,14 +260,21 @@ module.exports = function createEngine(api) {
   // ---- For the page ----
   const top = w => { const l = Object.values(w.coins).sort((a, b) => b - a); return w.net - l.slice(0, 3).filter(x => x > 0).reduce((n, x) => n + x, 0); };
   function view(now) {
-    const line = p => ({ id: p.id, r: p.rule, k: p.kind, c: p.coin, a: p.a, b: p.b, usd: round(p.usd, 0), t0: p.t0, t1: p.t1 || 0, net: round(p.net), pct: round(p.pct), fund: round(p.fund), fee: round(p.fee), gap0: round(p.gap0), gap: round(p.gap ?? p.gap0), usual: round(p.usual), day: round(p.day ?? p.day0), exp: round(p.exp), low: round(p.low), peak: round(p.peak), why: p.why ? WHY[p.why] : '', ...nextOf(p, now) });
-    return { t: now, since: stat.since, v: RV, capital: CAPITAL, rules: Object.keys(RULES).map(k => { const w = book[k], l = positions.filter(p => p.rule === k); return { k, name: RULES[k].name, hint: RULES[k].hint, all: round(worth(k)), net: round(w.net), open: l.length, used: round(l.reduce((n, p) => n + p.usd, 0), 0), n: w.n, win: w.win, avg: w.n ? round(w.pct / w.n) : 0, fund: round(w.fund), fee: round(w.fee), price: round(w.price), worst: round(w.worst), dd: round(w.dd), rest: round(top(w)), miss: w.miss }; }),
-      pos: [...positions].sort((x, y) => y.t0 - x.t0).map(line), wait: settling.map(line), done: done.slice(-60).reverse(), opp: opps.slice(0, 16).map(s => ({ c: s.c, a: s.a, b: s.b, r: s.rule, gap: round(s.gap), dev: s.dev == null ? null : round(s.dev), day: round(s.day ?? daily(s.c, s.a, s.b)), net: round(s.net), why: s.ok ? '' : s.why, shut: shut(s.c, s.a, s.b) ? 1 : 0, have: open(s.rule, s.c) ? 1 : 0 })), coins: stat.coins || 0, watch: watch.size, signals: stat.signals, missed: stat.missed, single: stat.single };
+    // both: what would be left if the two prices became the same now, whatever that price is
+    const both = p => p.la === p.lb && p.la > 0 && p.ma ? round(p.cash - p.fee + p.fund - (p.ma + p.mb) / 2 * p.la * (p.ra + p.rb)) : null, line = p => ({ id: p.id, ua: round(p.ua, 0), ub: round(p.ub, 0), both: both(p), at: p.at, dark: Math.round(p.dark / MIN), bad: p.bad, r: p.rule, k: p.kind, c: p.coin, a: p.a, b: p.b, usd: round(p.usd, 0), t0: p.t0, t1: p.t1 || 0, net: round(p.net), pct: round(p.pct), fund: round(p.fund), fee: round(p.fee), gap0: round(p.gap0), gap: round(p.gap ?? p.gap0), usual: round(p.usual), day: round(p.day ?? p.day0), exp: round(p.exp), low: round(p.low), peak: round(p.peak), why: p.why ? WHY[p.why] : '', ...nextOf(p, now) });
+    return { t: now, since: stat.since, v: RV, capital: CAPITAL, rules: Object.keys(RULES).map(k => { const w = book[k], l = positions.filter(p => p.rule === k); return { k, name: RULES[k].name, hint: RULES[k].hint, all: round(worth(k)), net: round(w.net), open: l.length, used: round(l.reduce((n, p) => n + p.usd, 0), 0), n: w.n, win: w.win, avg: w.n ? round(w.pct / w.n) : 0, fund: round(w.fund), fee: round(w.fee), price: round(w.price), worst: round(w.worst), dd: round(w.dd), rest: round(top(w)), miss: w.miss, bad: w.bad, ev: w.ev, hard: round(w.net - w.fee / 2) }; }),
+      pos: [...positions].sort((x, y) => y.t0 - x.t0).map(line), wait: settling.map(line), done: done.slice(-60).reverse(), opp: opps.slice(0, 16).map(s => ({ c: s.c, a: s.a, b: s.b, r: s.rule, gap: round(s.gap), dev: s.dev == null ? null : round(s.dev), day: round(s.day ?? daily(s.c, s.a, s.b)), net: round(s.net), why: s.ok ? '' : s.why, shut: shut(s.c, s.a, s.b), have: open(s.rule, s.c) ? 1 : 0 })), coins: stat.coins || 0, watch: watch.size, signals: stat.signals, missed: stat.missed, single: stat.single, blind: stat.blind };
   }
   const nextOf = (p, now) => { const f = flow(p.coin, p.a, p.b, now, now + 8 * HOUR), l = f.l; if (!l.length) return {}; let s = 0; for (const [t, r] of l) if (t - l[0][0] < MIN) s += r; return { nt: l[0][0], nr: round(s, 3) }; };
-  const save = () => ({ v: RV, seq, positions, settling, book, stat: { signals: stat.signals, missed: stat.missed, single: stat.single, since: stat.since }, cool: [...cool].filter(x => x[1] > Date.now() - HOUR), chain: [...C].filter(([, o]) => Object.keys(o.opened).length || Object.values(o.at).includes(false)) });
-  function load(s, trades, points) { if (s?.v === RV) { seq = s.seq || 1; positions = s.positions || []; settling = s.settling || []; for (const k in book) if (s.book?.[k]) Object.assign(book[k], s.book[k]); Object.assign(stat, s.stat); for (const [k, t] of s.cool || []) cool.set(k, t); for (const [c, o] of s.chain || []) C.set(c, o); for (const p of positions) p.at = 0; } done = (trades || []).slice(-400); curve = points || []; }
-  return { told: (v, c) => !!C.get(c) && v in C.get(c).at, quote, funding, volumes, levels, history, rates, chain, scan, step, touch, settle, due, point, view, save, load, wants: () => wants, watch: v => [...watch.keys()].filter(c => !v || watch.get(c) && Q.get(c)?.[v]?.vol >= VOLUME || [...positions, ...pending].some(p => p.coin === c && (p.a === v || p.b === v))), // of one exchange: where the coin is really traded, or a leg of ours is
+  const save = () => ({ v: RV, seq, positions, settling, book, stat: { signals: stat.signals, missed: stat.missed, single: stat.single, blind: stat.blind, since: stat.since }, cool: [...cool].filter(x => x[1] > Date.now() - HOUR), chain: [...C].filter(([, o]) => Object.keys(o.opened).length || Object.values(o.at).includes(false)) });
+  // The file of trades is the truth: the accounts are added up from it again, each trade once. So nothing is lost or counted twice if the
+  // program ended between writing a trade and writing its state, or if the state is gone.
+  function load(s, trades, points) {
+    const seen = new Set(), l = (trades || []).filter(t => t.v === RV && book[t.rule] && !seen.has(t.id) && seen.add(t.id)); if (s?.v !== RV) s = null; seq = Math.max(s?.seq || 1, ...[...seen].map(x => x + 1)); for (const k in book) { const o = s?.book?.[k]; book[k] = { ...empty(), miss: o?.miss || 0, hi: o?.hi || 0, dd: o?.dd || 0 }; } for (const t of l) tally(t);
+    if (s) { positions = (s.positions || []).filter(p => !seen.has(p.id)); settling = (s.settling || []).filter(p => !seen.has(p.id)); Object.assign(stat, s.stat); for (const [k, t] of s.cool || []) cool.set(k, t); for (const [c, o] of s.chain || []) C.set(c, o); for (const p of [...positions, ...settling]) p.ask = {}; }
+    done = l.slice(-400).map(({ funds, cuts, ...o }) => o); curve = points || [];
+  }
+  return { told: (v, c) => !!C.get(c) && v in C.get(c).at, quote, funding, volumes, levels, forget, asked, history, rates, chain, scan, step, touch, settle, due, point, view, save, load, wants: () => wants, watch: v => [...watch.keys()].filter(c => !v || watch.get(c) && Q.get(c)?.[v]?.vol >= VOLUME || [...positions, ...pending].some(p => p.coin === c && (p.a === v || p.b === v))), // of one exchange: where the coin is really traded, or a leg of ours is
     curve: () => curve, positions: () => positions, counts: () => ({ quotes: Q.size, books: B.size, hist: H.size, rates: R.size, chains: C.size, positions: positions.length, settling: settling.length, pending: pending.length }) };
 };
 Object.assign(module.exports, { take, lot, median, RULES, WHY, RV, LATENCY, CAPITAL, LEG });

@@ -8,13 +8,13 @@ module.exports = function createLinks(api) {
     const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'dk-quant' } });
     if (!r.ok) throw Error('HTTP ' + r.status); return r.json();
   }
-  // o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw,
+  // o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw, headers,
   // stale: reconnect after this many ms without data (calm: some coins trade seldom, so twice as long after every time in vain, up to ten
   // minutes, until data comes often again), alive(message) -> is this data, pace: ms between subscribe messages, deflate: offer compression. Reconnects forever.
   function connect(key, venue, o, attempt = 0) {
     const old = links.get(key); if (old) drop(old);
     const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
-    const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate });
+    const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate, headers: o.headers });
     let opened = 0;
     const beat = setInterval(() => {
       if (ws.readyState !== 1) return;

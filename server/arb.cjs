@@ -18,7 +18,7 @@ module.exports = function createArb(api) {
   const again = ms => { clearTimeout(timer); timer = setTimeout(start, ms); }, tell = () => { try { child?.connected && child.send({ watching: pages.size > 0 }, () => { }); } catch { } };
   function pause(why, ms) { paused = why; api.log('arbitrage simulation paused:', why); const c = child; child = null; last = null; c?.kill('SIGTERM'); for (const w of pages) api.sendTo(w, J({ k: 'arb', paused })); again(ms); }
   const watch = setInterval(() => {
-    if (!child) return; if (code() !== mine) { api.log('arbitrage: new version'); const c = child; child = null; c.kill('SIGTERM'); wait = 5000; again(1500); return; }
+    if (!child) return; if (code() !== mine) { api.log('arbitrage: new version'); const c = child; child = null; last = curve = status = null; c.kill('SIGTERM'); wait = 5000; again(1500); return; }
     const g = own(); used = g ? g.mb : api.others() + (status?.mb || 0) - 60; tight = used > (g ? Math.min(ROOM, g.max * .85) : ROOM) ? tight + 1 : 0; slowed = status?.machine?.stolen > 8 ? slowed + 1 : 0; if (slowed > 36) { slowed = 0; pause('服务器被亚马逊降速了，先让看板，一小时后再开', 60 * MIN); return; } if (tight > 2) { tight = 0; pause('服务器内存紧，先让看板，半小时后再开', 30 * MIN); }
   }, 5000); watch.unref();
   function message(ws, q) { if (q.op !== 'arb') return false; if (!q.on) { closed(ws); return true; } const first = !pages.size; pages.add(ws); if (last) api.sendTo(ws, last); if (curve) api.sendTo(ws, J({ k: 'arb', curve })); if (paused || !child) api.sendTo(ws, J({ k: 'arb', paused: paused || '正在启动' })); if (first || !last) tell(); return true; }
