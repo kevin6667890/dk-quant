@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V121 · 全球行情终端</title>
+<title>V122 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2794,7 +2794,7 @@ function mlServer(){
   else if(q.k==='y')window.dkSync?.(q);
   else if(q.k==='w')window.dkFollow?.(q);
   else if(q.k==='x')window.dkOkx?.(q);
-  else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board'||q.k==='whales'||q.k==='oi'||q.k==='traders')homeMessage(q);
+  else if(q.k==='q'||q.k==='k'||q.k==='g'||q.k==='r'||q.k==='board'||q.k==='arb'||q.k==='whales'||q.k==='oi'||q.k==='traders')homeMessage(q);
   else if(q.k==='e'&&SV.ready&&Array.isArray(q.e))for(const x of q.e)if(x&&/^[\w -]+$/.test(x.venue)&&typeof x.symbol==='string')mlEvent(x);
  };
  ws.onclose=ws.onerror=()=>{if(SV.ws===ws)gone();};
