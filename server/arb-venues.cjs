@@ -1,0 +1,146 @@
+'use strict';
+// The five exchanges as the arbitrage simulation (arb-run.cjs) needs them: all quotes at once, funding, contract rules, candles, settled
+// funding, deposits and withdrawals, and full order books of a few coins. Public data only: no keys, no orders.
+// Everything leaves here in real coins: 1000PEPE at 0.01 is PEPE at 0.00001, a contract of 100 coins is 100 coins.
+const J = JSON.stringify, HOUR = 3600000;
+const NAMES = ['Binance', 'OKX', 'Bybit', 'Gate', 'Bitget'];
+const FEE = { Binance: .0005, OKX: .0005, Bybit: .00055, Gate: .0005, Bitget: .0006 }; // taker, ordinary account; no discount for programs
+
+// 1000PEPE, 1000000MOG, 1MBABYDOGE, SHIB1000 -> [name, how many real coins one of it is]
+function split(base) {
+  let m = /^(10{3,6})([A-Z][A-Z0-9]*)$/.exec(base); if (m) return [m[2], +m[1]];
+  m = /^1M([A-Z][A-Z0-9]{2,})$/.exec(base); if (m) return [m[1], 1e6];
+  m = /^([A-Z]{3,})(10{3})$/.exec(base); if (m && base !== 'US1000') return [m[1], 1000];
+  return [base, 1];
+}
+const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x => x[0] > 0 && x[1] > 0);
+
+// api: { get(url) -> JSON, now, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
+module.exports = function createVenues(api) {
+  const spec = Object.fromEntries(NAMES.map(v => [v, new Map()])), byId = Object.fromEntries(NAMES.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
+  const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } return l.length; };
+  const one = (id, base, x) => { const [coin, f] = split(base); return { id, coin, f, ...x }; };
+  // unit: real coins in one unit of size at the exchange; step, min in real coins; rwa: a share, metal or index, not a coin.
+  const SPECS = {
+    async Binance() {
+      const l = []; for (const a of (await get('https://fapi.binance.com/fapi/v1/exchangeInfo')).symbols) {
+        if (a.quoteAsset !== 'USDT' || a.status !== 'TRADING' || !/PERPETUAL$/.test(a.contractType)) continue; const F = k => a.filters.find(x => x.filterType === k) || {}, x = one(a.symbol, a.baseAsset, { rwa: a.underlyingType !== 'COIN' });
+        x.unit = x.f; x.step = Math.max(+F('LOT_SIZE').stepSize || 0, +F('MARKET_LOT_SIZE').stepSize || 0) * x.f; x.min = +F('LOT_SIZE').minQty * x.f; x.usd = +F('MIN_NOTIONAL').notional || 5; l.push(x);
+      } return l;
+    },
+    async OKX() {
+      const l = []; for (const a of (await get('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data) {
+        if (!/^[A-Z0-9]+-USDT-SWAP$/.test(a.instId) || a.state !== 'live' || a.ctType !== 'linear') continue; const x = one(a.instId, a.instId.slice(0, -10), { rwa: !!a.instCategory && a.instCategory !== '1', ends: +a.expTime || 0 });
+        x.unit = +a.ctVal * (+a.ctMult || 1) * x.f; x.step = +a.lotSz * x.unit; x.min = +a.minSz * x.unit; x.usd = 0; l.push(x);
+      } return l;
+    },
+    async Bybit() {
+      const l = []; for (let c = '', n = 0; n < 5; n++) {
+        const q = (await get('https://api.bybit.com/v5/market/instruments-info?category=linear&status=Trading&limit=1000' + (c ? '&cursor=' + encodeURIComponent(c) : ''))).result;
+        for (const a of q.list) { if (a.quoteCoin !== 'USDT' || a.contractType !== 'LinearPerpetual') continue; const x = one(a.symbol, a.baseCoin, { rwa: /stock|xstock|commodity|index|tradfi/i.test(a.symbolType || ''), ends: +a.deliveryTime || 0, h: +a.fundingInterval / 60 }), z = a.lotSizeFilter; x.unit = x.f; x.step = +z.qtyStep * x.f; x.min = +z.minOrderQty * x.f; x.usd = +z.minNotionalValue || 5; l.push(x); }
+        c = q.nextPageCursor; if (!c) break;
+      } return l;
+    },
+    async Gate() {
+      const l = []; for (const a of await get('https://api.gateio.ws/api/v4/futures/usdt/contracts')) {
+        if (!a.name.endsWith('_USDT') || a.status && a.status !== 'trading' || !(+a.quanto_multiplier > 0)) continue; const x = one(a.name, a.name.slice(0, -5), { rwa: false, ends: a.in_delisting ? 1 : 0, h: a.funding_interval / 3600, next: a.funding_next_apply * 1000 });
+        x.unit = +a.quanto_multiplier * x.f; x.step = x.unit; x.min = Math.max(1, +a.order_size_min) * x.unit; x.usd = 0; l.push(x);
+      } return l;
+    },
+    async Bitget() {
+      const l = []; for (const a of (await get('https://api.bitget.com/api/v2/mix/market/contracts?productType=USDT-FUTURES')).data) {
+        if (a.quoteCoin !== 'USDT' || a.symbolStatus !== 'normal' || a.symbolType !== 'perpetual') continue; const x = one(a.symbol, a.baseCoin, { rwa: a.isRwa === 'YES', ends: +a.offTime > 0 ? +a.offTime : +a.limitOpenTime > 0 ? +a.limitOpenTime : 0 });
+        x.unit = x.f; x.step = +a.sizeMultiplier * x.f; x.min = +a.minTradeNum * x.f; x.usd = +a.minTradeUSDT || 5; l.push(x);
+      } return l;
+    },
+  };
+  async function specs(v) { return put(v, await SPECS[v]()); }
+
+  // -> [[coin, bid, ask, 24 h volume in USD or null, funding per interval or null, next settlement or null, hours between or null]]
+  const QUOTES = {
+    async Binance() { return (await get('https://fapi.binance.com/fapi/v1/ticker/bookTicker')).map(a => [a.symbol, a.bidPrice, a.askPrice, null, null, null, null]); },
+    async OKX() { return (await get('https://www.okx.com/api/v5/market/tickers?instType=SWAP')).data.map(a => [a.instId, a.bidPx, a.askPx, null, null, null, null, +a.volCcy24h * +a.last]); },
+    async Bybit() { return (await get('https://api.bybit.com/v5/market/tickers?category=linear')).result.list.map(a => [a.symbol, a.bid1Price, a.ask1Price, +a.turnover24h, a.fundingRate, a.nextFundingTime, +a.fundingIntervalHour || null]); },
+    async Gate() { return (await get('https://api.gateio.ws/api/v4/futures/usdt/tickers')).map(a => [a.contract, a.highest_bid, a.lowest_ask, +a.volume_24h_quote, a.funding_rate, null, null]); },
+    async Bitget() { return (await get('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES')).data.map(a => [a.symbol, a.bidPr, a.askPr, +a.usdtVolume, a.fundingRate, null, null]); },
+  };
+  async function quotes(v) {
+    const out = []; for (const a of await QUOTES[v]()) { const x = byId[v].get(a[0]); if (!x) continue; const b = +a[1] / x.f, s = +a[2] / x.f; if (!(b > 0) || !(s > 0) || s < b) continue; out.push([x.coin, b, s, a[7] != null ? a[7] : a[3], a[4] == null || a[4] === '' ? null : +a[4], +a[5] || null, a[6]]); }
+    return out;
+  }
+  // What the quotes do not carry. -> [[coin, rate or null, next settlement, hours between]]
+  let special = new Map(), specialAt = 0;
+  const FUNDING = {
+    async Binance() {
+      if (now() - specialAt > 10 * 60000) { special = new Map((await get('https://fapi.binance.com/fapi/v1/fundingInfo')).map(a => [a.symbol, +a.fundingIntervalHours])); specialAt = now(); }
+      return (await get('https://fapi.binance.com/fapi/v1/premiumIndex')).map(a => [a.symbol, +a.lastFundingRate, +a.nextFundingTime, special.get(a.symbol) || 8]);
+    },
+    async OKX() { return (await get('https://www.okx.com/api/v5/public/funding-rate?instId=ANY')).data.map(a => [a.instId, +a.fundingRate, +a.fundingTime, (a.nextFundingTime - a.fundingTime) / HOUR]); },
+    async Bybit() { return []; },
+    async Gate() { return (await get('https://api.gateio.ws/api/v4/futures/usdt/contracts')).map(a => [a.name, null, a.funding_next_apply * 1000, a.funding_interval / 3600]); },
+    async Bitget() { return (await get('https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=USDT-FUTURES')).data.map(a => [a.symbol, +a.fundingRate, +a.nextUpdate, +a.fundingRateInterval]); },
+  };
+  async function funding(v) { const out = []; for (const [id, r, t, h] of await FUNDING[v]()) { const x = byId[v].get(id); if (x && t > 0 && (r == null || Number.isFinite(r))) out.push([x.coin, r, t, h > 0 && h <= 24 ? h : 8]); } return out; }
+  // 24 hours' turnover where the quotes have none.
+  async function volumes(v) { if (v !== 'Binance') return []; return (await get('https://fapi.binance.com/fapi/v1/ticker/24hr')).map(a => [byId.Binance.get(a.symbol)?.coin, +a.quoteVolume]).filter(a => a[0]); }
+
+  // Closing prices, oldest first: [[start of the hour (or four), price]]. step 1 or 4 hours
+  async function candles(v, coin, step, n) {
+    const x = spec[v].get(coin); if (!x) return []; const id = encodeURIComponent(x.id), u = {
+      Binance: () => get(`https://fapi.binance.com/fapi/v1/klines?symbol=${id}&interval=${step}h&limit=${n}`).then(l => l.map(a => [a[0], a[4]])),
+      OKX: () => get(`https://www.okx.com/api/v5/market/candles?instId=${id}&bar=${step}H&limit=${n}`).then(q => q.data.map(a => [a[0], a[4]])),
+      Bybit: () => get(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${id}&interval=${step * 60}&limit=${n}`).then(q => q.result.list.map(a => [a[0], a[4]])),
+      Gate: () => get(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${id}&interval=${step}h&limit=${n}`).then(l => l.map(a => [a.t * 1000, a.c])),
+      Bitget: () => get(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${id}&productType=USDT-FUTURES&granularity=${step}H&limit=${n}`).then(q => q.data.map(a => [a[0], a[4]])),
+    }[v]; return (await u()).map(a => [+a[0], +a[1] / x.f]).filter(a => a[1] > 0).sort((a, b) => a[0] - b[0]);
+  }
+  // What was really settled since a time: [[time, rate]]
+  async function settled(v, coin, from) {
+    const x = spec[v].get(coin); if (!x) return []; const id = encodeURIComponent(x.id), t = now(), l = await {
+      Binance: () => get(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${id}&startTime=${from}&limit=200`).then(l => l.map(a => [a.fundingTime, a.fundingRate])),
+      OKX: () => get(`https://www.okx.com/api/v5/public/funding-rate-history?instId=${id}&limit=100`).then(q => q.data.map(a => [a.fundingTime, a.realizedRate || a.fundingRate])),
+      Bybit: () => get(`https://api.bybit.com/v5/market/funding/history?category=linear&symbol=${id}&startTime=${from}&endTime=${t}&limit=200`).then(q => q.result.list.map(a => [a.fundingRateTimestamp, a.fundingRate])),
+      Gate: () => get(`https://api.gateio.ws/api/v4/futures/usdt/funding_rate?contract=${id}&limit=200`).then(l => l.map(a => [a.t * 1000, a.r])),
+      Bitget: () => get(`https://api.bitget.com/api/v2/mix/market/history-fund-rate?symbol=${id}&productType=USDT-FUTURES&pageSize=100`).then(q => q.data.map(a => [a.fundingTime, a.fundingRate])),
+    }[v](); return l.map(a => [+a[0], +a[1]]).filter(a => a[0] >= from && a[0] <= t && Number.isFinite(a[1])).sort((a, b) => a[0] - b[0]);
+  }
+
+  // Deposits and withdrawals: open is one network on which both work. Three exchanges tell it without a key. -> [[coin, open]]
+  const both = l => l.length ? l.some(Boolean) : null;
+  const CHAINS = {
+    async Gate(c) { const f = x => [x.currency, x.delisted ? null : both((x.chains || []).map(y => !y.withdraw_disabled && !y.deposit_disabled))]; return c ? [f(await get('https://api.gateio.ws/api/v4/spot/currencies/' + encodeURIComponent(c)))] : (await get('https://api.gateio.ws/api/v4/spot/currencies')).filter(x => !x.currency.includes('_')).map(f); },
+    async Bitget(c) { return (await get('https://api.bitget.com/api/v2/spot/public/coins' + (c ? '?coin=' + encodeURIComponent(c) : ''))).data.map(x => [x.coin.toUpperCase(), both((x.chains || []).map(y => y.withdrawable === 'true' && y.rechargeable === 'true'))]); },
+    async Binance(c) { if (c) return []; return (await get('https://www.binance.com/bapi/capital/v1/public/capital/getNetworkCoinAll')).data.map(x => [x.coin, both((x.networkList || []).map(y => y.depositEnable && y.withdrawEnable))]); },
+  };
+  async function chains(v, coin) { return (await CHAINS[v](coin)).filter(a => a[1] !== null).map(a => [split(String(a[0]).toUpperCase())[0], a[1]]); }
+
+  // ---- Order books of the coins that are looked at closely: complete pictures of the first levels, so nothing has to be pieced together
+  // (Bybit alone sends changes). One connection per exchange; coins come and go on it.
+  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, bybit = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0]));
+  const id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()); };
+  const WS = {
+    Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20@100ms'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
+    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books5', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books5' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) seen('OKX', x, a.bids, a.asks, a.ts); } },
+    Bybit: {
+      url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }), sub: (l, o) => l.map(x => J({ op: o ? 'subscribe' : 'unsubscribe', args: ['orderbook.50.' + x] })), // one each: a name it does not know makes it refuse all of a message
+      handle(q) {
+        const x = q.topic?.startsWith('orderbook.50.') && byId.Bybit.get(q.data?.s); if (!x) return; let d = bybit.get(x.id); if (q.type === 'snapshot' || q.data.u === 1) bybit.set(x.id, d = { b: new Map(), a: new Map() }); if (!d) return;
+        for (const [m, l] of [[d.b, q.data.b], [d.a, q.data.a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p);
+        seen('Bybit', x, [...d.b].sort((a, b) => b[0] - a[0]), [...d.a].sort((a, b) => a[0] - b[0]), q.cts || q.ts);
+      },
+    },
+    Gate: { url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', ping: () => J({ time: Math.floor(now() / 1000), channel: 'futures.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'futures.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '0'] })), handle(q) { const r = q.channel === 'futures.order_book' && q.event === 'all' && q.result, x = r && byId.Gate.get(r.contract); if (x) seen('Gate', x, r.bids.map(a => [a.p, Math.abs(a.s)]), r.asks.map(a => [a.p, Math.abs(a.s)]), r.t); } },
+    Bitget: { url: 'wss://ws.bitget.com/v2/ws/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ instType: 'USDT-FUTURES', channel: 'books15', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books15' && byId.Bitget.get(q.arg.instId); if (x) for (const a of q.data || []) seen('Bitget', x, a.bids, a.asks, a.ts); } },
+  };
+  // coins: the set for one exchange. Those that went are left, new ones are added; without any the line is closed.
+  function books(v, coins) {
+    const w = WS[v], next = new Set([...coins].filter(c => id(v, c))), old = want[v]; want[v] = next;
+    if (!next.size) { if (on[v]) { api.drop('arb:' + v); on[v] = null; if (v === 'Bybit') bybit.clear(); } return; }
+    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; if (v === 'Bybit') bybit.clear(); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
+    const ws = on[v].ws; if (ws?.readyState !== 1) return; // on opening it asks for all that is wanted then
+    const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
+    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); if (v === 'Bybit') for (const c of gone) bybit.delete(id(v, c));
+  }
+  return { NAMES, FEE, spec, specs, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, lastBook: v => last[v], want: v => want[v] };
+};
+Object.assign(module.exports, { NAMES, FEE, split });

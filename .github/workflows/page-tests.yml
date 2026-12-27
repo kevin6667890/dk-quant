@@ -4,7 +4,7 @@ name: 网页测试
 on:
   push:
     branches: [main]
-    paths: [index.html, accounts.js, 'tools/*.py', tools/fonts.conf, tools/page-tests.sh, .github/workflows/page-tests.yml]
+    paths: [index.html, accounts.js, arb.js, 'tools/*.py', tools/fonts.conf, tools/page-tests.sh, .github/workflows/page-tests.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           - { part: 1, tests: v114 v105 v107 }
           - { part: 2, tests: v113 v110 v101 v98t }
           - { part: 3, tests: accounts v108 v111 v109 }
-          - { part: 4, tests: v114r v115 v116 v117 v118 v120 follow }
+          - { part: 4, tests: v114r v115 v116 v117 v118 v120 follow arb }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
