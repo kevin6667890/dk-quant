@@ -115,18 +115,18 @@ module.exports = function createVenues(api) {
   async function chains(v, coin) { return (await CHAINS[v](coin)).filter(a => a[1] !== null).map(a => [split(String(a[0]).toUpperCase())[0], a[1]]); }
 
   // ---- Order books of the coins that are looked at closely: complete pictures of the first levels, so nothing has to be pieced together
-  // (Bybit alone sends changes). One connection per exchange; coins come and go on it.
-  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, bybit = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0]));
-  const id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()); };
+  // (OKX and Bybit send changes). One connection per exchange; coins come and go on it.
+  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0]));
+  // Books that come as one picture and then changes: kept complete, the nearest 40 levels are handed on.
+  function changes(v, x, whole, b, a, t) { const k = v + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
+  const clear = v => { for (const k of parts.keys()) if (k.startsWith(v)) parts.delete(k); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()); };
   const WS = {
     Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
-    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books5', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books5' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) seen('OKX', x, a.bids, a.asks, a.ts); } },
+    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) changes('OKX', x, q.action === 'snapshot', a.bids, a.asks, a.ts); } },
     Bybit: {
       url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }), sub: (l, o) => l.map(x => J({ op: o ? 'subscribe' : 'unsubscribe', args: ['orderbook.200.' + x] })), // ten times a second (50 levels would come fifty times); one each: a name it does not know makes it refuse all of a message
       handle(q) {
-        const x = q.topic?.startsWith('orderbook.200.') && byId.Bybit.get(q.data?.s); if (!x) return; let d = bybit.get(x.id); if (q.type === 'snapshot' || q.data.u === 1) bybit.set(x.id, d = { b: new Map(), a: new Map() }); if (!d) return;
-        for (const [m, l] of [[d.b, q.data.b], [d.a, q.data.a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p);
-        seen('Bybit', x, [...d.b].sort((a, b) => b[0] - a[0]).slice(0, 50), [...d.a].sort((a, b) => a[0] - b[0]).slice(0, 50), q.cts || q.ts);
+        const x = q.topic?.startsWith('orderbook.200.') && byId.Bybit.get(q.data?.s); if (x) changes('Bybit', x, q.type === 'snapshot' || q.data.u === 1, q.data.b, q.data.a, q.cts || q.ts);
       },
     },
     Gate: { url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', ping: () => J({ time: Math.floor(now() / 1000), channel: 'futures.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'futures.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '0'] })), handle(q) { const r = q.channel === 'futures.order_book' && q.event === 'all' && q.result, x = r && byId.Gate.get(r.contract); if (x) seen('Gate', x, r.bids.map(a => [a.p, Math.abs(a.s)]), r.asks.map(a => [a.p, Math.abs(a.s)]), r.t); } },
@@ -135,11 +135,11 @@ module.exports = function createVenues(api) {
   // coins: the set for one exchange. Those that went are left, new ones are added; without any the line is closed.
   function books(v, coins) {
     const w = WS[v], next = new Set([...coins].filter(c => id(v, c))), old = want[v]; want[v] = next;
-    if (!next.size) { if (on[v]) { api.drop('arb:' + v); on[v] = null; if (v === 'Bybit') bybit.clear(); } return; }
-    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; if (v === 'Bybit') bybit.clear(); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
+    if (!next.size) { if (on[v]) { api.drop('arb:' + v); on[v] = null; clear(v); } return; }
+    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; clear(v); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
     const ws = on[v].ws; if (ws?.readyState !== 1) return; // on opening it asks for all that is wanted then
     const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
-    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); if (v === 'Bybit') for (const c of gone) bybit.delete(id(v, c));
+    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) parts.delete(v + id(v, c));
   }
   return { NAMES, FEE, spec, specs, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, lastBook: v => last[v], want: v => want[v] };
 };
