@@ -8,7 +8,7 @@ const { fork } = require('child_process'), fs = require('fs'), path = require('p
 let group = null; try { group = '/sys/fs/cgroup' + /^0::(.+)$/m.exec(fs.readFileSync('/proc/self/cgroup', 'utf8'))[1]; } catch { }
 function own() { try { const s = fs.readFileSync(group + '/memory.stat', 'utf8'), n = k => +(new RegExp('^' + k + ' (\\d+)', 'm').exec(s)?.[1] || 0), max = +fs.readFileSync(group + '/memory.max', 'utf8'); return max > 0 ? { mb: Math.round((n('anon') + n('kernel')) / 1048576), max: Math.round(max / 1048576) } : null; } catch { return null; } }
 module.exports = function createArb(api) {
-  let child = null, last = null, status = null, curve = null, starts = 0, wait = 5000, timer = 0, stopped = false, since = 0, paused = '', tight = 0, used = 0; const pages = new Set(), code = () => { try { return FILES.map(f => fs.readFileSync(f, 'utf8')).join(); } catch { return ''; } }; let mine = code();
+  let child = null, last = null, status = null, curve = null, starts = 0, wait = 5000, timer = 0, stopped = false, since = 0, paused = '', tight = 0, used = 0, slowed = 0; const pages = new Set(), code = () => { try { return FILES.map(f => fs.readFileSync(f, 'utf8')).join(); } catch { return ''; } }; let mine = code();
   function start() {
     if (stopped || child) return; paused = ''; since = Date.now(); starts++; mine = code(); const c = child = fork(FILES[0], [], { env: { ...process.env, DK_ARB: api.dir, DK_BACK: '', MALLOC_ARENA_MAX: '2' }, execArgv: ['--max-old-space-size=110', '--max-semi-space-size=8', '--single-threaded-gc'] });
     c.on('message', q => { if (c !== child) return; if (q.log) api.log(q.log); if (q.status) status = q.status; if (q.curve) { curve = q.curve; for (const w of pages) api.sendTo(w, J({ k: 'arb', curve })); } if (q.view) { last = J({ k: 'arb', d: q.view }); for (const w of pages) api.sendTo(w, last); } });
@@ -19,7 +19,7 @@ module.exports = function createArb(api) {
   function pause(why, ms) { paused = why; api.log('arbitrage simulation paused:', why); const c = child; child = null; last = null; c?.kill('SIGTERM'); for (const w of pages) api.sendTo(w, J({ k: 'arb', paused })); again(ms); }
   const watch = setInterval(() => {
     if (!child) return; if (code() !== mine) { api.log('arbitrage: new version'); const c = child; child = null; c.kill('SIGTERM'); wait = 5000; again(1500); return; }
-    const g = own(); used = g ? g.mb : api.others() + (status?.mb || 0) - 60; tight = used > (g ? Math.min(ROOM, g.max * .85) : ROOM) ? tight + 1 : 0; if (tight > 2) { tight = 0; pause('服务器内存紧，先让看板，半小时后再开', 30 * MIN); }
+    const g = own(); used = g ? g.mb : api.others() + (status?.mb || 0) - 60; tight = used > (g ? Math.min(ROOM, g.max * .85) : ROOM) ? tight + 1 : 0; slowed = status?.machine?.stolen > 8 ? slowed + 1 : 0; if (slowed > 36) { slowed = 0; pause('服务器被亚马逊降速了，先让看板，一小时后再开', 60 * MIN); return; } if (tight > 2) { tight = 0; pause('服务器内存紧，先让看板，半小时后再开', 30 * MIN); }
   }, 5000); watch.unref();
   function message(ws, q) { if (q.op !== 'arb') return false; if (!q.on) { closed(ws); return true; } const first = !pages.size; pages.add(ws); if (last) api.sendTo(ws, last); if (curve) api.sendTo(ws, J({ k: 'arb', curve })); if (paused || !child) api.sendTo(ws, J({ k: 'arb', paused: paused || '正在启动' })); if (first || !last) tell(); return true; }
   function closed(ws) { if (pages.delete(ws) && !pages.size) { tell(); last = null; } }
