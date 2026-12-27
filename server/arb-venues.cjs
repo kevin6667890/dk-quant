@@ -4,7 +4,9 @@
 // Everything leaves here in real coins: 1000PEPE at 0.01 is PEPE at 0.00001, a contract of 100 coins is 100 coins.
 const J = JSON.stringify, HOUR = 3600000;
 const NAMES = ['Binance', 'OKX', 'Bybit', 'Gate', 'Bitget'];
-const FEE = { Binance: .0005, OKX: .0005, Bybit: .00055, Gate: .0005, Bitget: .0006 }; // taker, ordinary account; no discount for programs
+// Spot markets are exchanges of their own here: what the engine calls funding is, for a coin that is borrowed and sold there, the interest by the hour.
+const SPOT = { 'OKX现货': 'OKX', 'Gate现货': 'Gate', 'Bitget现货': 'Bitget' }, ALL = [...NAMES, ...Object.keys(SPOT)];
+const FEE = { Binance: .0005, OKX: .0005, Bybit: .00055, Gate: .0005, Bitget: .0006, 'OKX现货': .001, 'Gate现货': .001, 'Bitget现货': .001 }; // taker, ordinary account; no discount for programs
 
 // 1000PEPE, 1000000MOG, 1MBABYDOGE, SHIB1000 -> [name, how many real coins one of it is]
 function split(base) {
@@ -18,7 +20,7 @@ const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x =>
 
 // api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
 module.exports = function createVenues(api) {
-  const spec = Object.fromEntries(NAMES.map(v => [v, new Map()])), byId = Object.fromEntries(NAMES.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
+  const spec = Object.fromEntries(ALL.map(v => [v, new Map()])), byId = Object.fromEntries(ALL.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
   const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } return l.length; };
   const one = (id, base, x) => { const [coin, f] = split(base); return { id, coin, f, ...x }; };
   // unit: real coins in one unit of size at the exchange; step, min in real coins; rwa: a share, metal or index, not a coin.
@@ -55,7 +57,16 @@ module.exports = function createVenues(api) {
       } return l;
     },
   };
-  async function specs(v) { return put(v, await SPECS[v]()); }
+  // Spot: only coins that also have a contract on the same exchange.
+  const cash = (v, id, base, x) => { const o = one(id, base, { rwa: false, cash: true, ...x }); return /^[A-Z0-9]+$/.test(base) && spec[SPOT[v]].has(o.coin) ? [{ ...o, unit: o.f, step: x.step * o.f, min: x.min * o.f }] : []; };
+  Object.assign(SPECS, {
+    async 'OKX现货'() { return (await get('https://www.okx.com/api/v5/public/instruments?instType=SPOT')).data.flatMap(a => a.quoteCcy === 'USDT' && a.state === 'live' ? cash('OKX现货', a.instId, a.baseCcy, { step: +a.lotSz, min: +a.minSz, usd: 0, margin: +a.lever > 1, ends: +a.expTime || 0 }) : []); },
+    async 'Gate现货'() { return (await get('https://api.gateio.ws/api/v4/spot/currency_pairs')).flatMap(a => a.quote === 'USDT' && a.trade_status === 'tradable' ? cash('Gate现货', a.id, a.base, { step: 10 ** -a.amount_precision, min: +a.min_base_amount || 0, usd: +a.min_quote_amount || 3 }) : []); },
+    async 'Bitget现货'() { return (await get('https://api.bitget.com/api/v2/spot/public/symbols')).data.flatMap(a => a.quoteCoin === 'USDT' && a.status === 'online' ? cash('Bitget现货', a.symbol, a.baseCoin, { step: 10 ** -a.quantityPrecision, min: +a.minTradeAmount || 0, usd: +a.minTradeUSDT || 1, ends: +a.offTime || 0 }) : []); },
+  });
+  async function specs(v) { const n = put(v, await SPECS[v]()); if (v === 'OKX现货') await loans(); return n; }
+  // What OKX lends: interest a day, and the most one ordinary account may borrow. That there is any left to borrow is told only to an account.
+  let lent = new Map(); async function loans() { lent = new Map((await get('https://www.okx.com/api/v5/public/interest-rate-loan-quota')).data[0].basic.map(a => [a.ccy, { day: +a.rate, quota: +a.quota }])); for (const x of spec['OKX现货'].values()) { const l = lent.get(x.id.slice(0, -5)); x.loan = x.margin && l && l.day > 0 && l.quota > 0 ? { day: l.day * 100, quota: l.quota * x.f } : null; } }
 
   // -> [[coin, bid, ask, 24 h volume in USD or null, funding per interval or null, next settlement or null, hours between or null]]
   const QUOTES = {
@@ -65,7 +76,13 @@ module.exports = function createVenues(api) {
     async Gate() { return (await get('https://api.gateio.ws/api/v4/futures/usdt/tickers')).map(a => [a.contract, a.highest_bid, a.lowest_ask, +a.volume_24h_quote, a.funding_rate, null, null]); },
     async Bitget() { return (await get('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES')).data.map(a => [a.symbol, a.bidPr, a.askPr, +a.usdtVolume, a.fundingRate, null, null]); },
   };
+  Object.assign(QUOTES, {
+    async 'OKX现货'() { return (await get('https://www.okx.com/api/v5/market/tickers?instType=SPOT')).data.map(a => [a.instId, a.bidPx, a.askPx, +a.volCcy24h]); },
+    async 'Gate现货'() { return (await get('https://api.gateio.ws/api/v4/spot/tickers')).map(a => [a.currency_pair, a.highest_bid, a.lowest_ask, +a.quote_volume]); },
+    async 'Bitget现货'() { return (await get('https://api.bitget.com/api/v2/spot/market/tickers')).data.map(a => [a.symbol, a.bidPr, a.askPr, +a.usdtVolume]); },
+  });
   async function quotes(v) {
+    if (SPOT[v]) { const next = (Math.floor(now() / HOUR) + 1) * HOUR; return (await QUOTES[v]()).flatMap(a => { const x = byId[v].get(a[0]), b = x && +a[1] / x.f, s = x && +a[2] / x.f; return x && b > 0 && s >= b ? [[x.coin, b, s, a[3], x.loan ? -x.loan.day / 2400 : 0, next, 1]] : []; }); }
     const out = []; for (const a of await QUOTES[v]()) { const x = byId[v].get(a[0]); if (!x) continue; const b = +a[1] / x.f, s = +a[2] / x.f; if (!(b > 0) || !(s > 0) || s < b) continue; out.push([x.coin, b, s, a[7] != null ? a[7] : a[3], a[4] == null || a[4] === '' ? null : +a[4], +a[5] || null, a[6]]); }
     return out;
   }
@@ -93,6 +110,9 @@ module.exports = function createVenues(api) {
       Bybit: () => get(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${id}&interval=${step * 60}&limit=${n}`).then(q => q.result.list.map(a => [a[0], a[4]])),
       Gate: () => get(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${id}&interval=${step}h&limit=${n}`).then(l => l.map(a => [a.t * 1000, a.c])),
       Bitget: () => get(`https://api.bitget.com/api/v2/mix/market/candles?symbol=${id}&productType=USDT-FUTURES&granularity=${step}H&limit=${n}`).then(q => q.data.map(a => [a[0], a[4]])),
+      'OKX现货': () => get(`https://www.okx.com/api/v5/market/candles?instId=${id}&bar=${step}H&limit=${n}`).then(q => q.data.map(a => [a[0], a[4]])),
+      'Gate现货': () => get(`https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=${id}&interval=${step}h&limit=${n}`).then(l => l.map(a => [a[0] * 1000, a[2]])),
+      'Bitget现货': () => get(`https://api.bitget.com/api/v2/spot/market/candles?symbol=${id}&granularity=${step}h&limit=${n}`).then(q => q.data.map(a => [a[0], a[4]])),
     }[v]; return (await u()).map(a => [+a[0], +a[1] / x.f]).filter(a => a[1] > 0).sort((a, b) => a[0] - b[0]);
   }
   // What was really settled since a time: [[time, rate]]
@@ -103,6 +123,7 @@ module.exports = function createVenues(api) {
       Bybit: () => get(`https://api.bybit.com/v5/market/funding/history?category=linear&symbol=${id}&startTime=${from}&endTime=${t}&limit=200`).then(q => q.result.list.map(a => [a.fundingRateTimestamp, a.fundingRate])),
       Gate: () => get(`https://api.gateio.ws/api/v4/futures/usdt/funding_rate?contract=${id}&limit=200`).then(l => l.map(a => [a.t * 1000, a.r])),
       Bitget: () => get(`https://api.bitget.com/api/v2/mix/market/history-fund-rate?symbol=${id}&productType=USDT-FUTURES&pageSize=100`).then(q => q.data.map(a => [a.fundingTime, a.fundingRate])),
+      'OKX现货': () => get(`https://www.okx.com/api/v5/finance/savings/lending-rate-history?ccy=${encodeURIComponent(x.id.slice(0, -5))}&limit=100`).then(q => q.data.map(a => [a.ts, -a.rate / 365 / 24])), // the interest of every hour, given by the year
     }[v](); return l.map(a => [+a[0], +a[1]]).filter(a => a[0] >= from && a[0] <= t && Number.isFinite(a[1])).sort((a, b) => a[0] - b[0]);
   }
 
@@ -117,17 +138,18 @@ module.exports = function createVenues(api) {
 
   // ---- Order books of the coins that are looked at closely: complete pictures of the first levels, so nothing has to be pieced together
   // (OKX and Bybit send changes). One connection per exchange; coins come and go on it.
-  const want = Object.fromEntries(NAMES.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(NAMES.map(v => [v, 0])), had = new Map();
+  const want = Object.fromEntries(ALL.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(ALL.map(v => [v, 0])), had = new Map();
   // Books that come as one picture and then changes: kept complete, the nearest 40 levels are handed on.
-  function changes(v, x, whole, b, a, t) { const k = v + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
-  const clear = v => { for (const m of [parts, had]) for (const k of m.keys()) if (k.startsWith(v)) m.delete(k); api.cut?.(v); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); if (api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()) !== false) had.set(v + x.id, now()); };
+  function changes(v, x, whole, b, a, t) { const k = v + '|' + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
+  const clear = v => { for (const m of [parts, had]) for (const k of m.keys()) if (k.startsWith(v + '|')) m.delete(k); api.cut?.(v); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); if (api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()) !== false) had.set(v + '|' + x.id, now()); };
   // One coin again from the start: a change was missed, or nothing usable has come of it for a minute although the line is alive.
-  function again(v, x) { const k = v + x.id, ws = on[v]?.ws; if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); parts.delete(k); api.cut?.(v, x.coin); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }
-  const redo = new Map(); function silent() { for (const v of NAMES) if (on[v]?.ws?.readyState === 1 && now() - last[v] < 5000) for (const c of want[v]) { const x = spec[v].get(c), k = v + x?.id; if (!x) continue; if (!had.has(k)) had.set(k, now()); else if (now() - had.get(k) > 60000) again(v, x); } }
+  function again(v, x) { const k = v + '|' + x.id, ws = on[v]?.ws; if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); parts.delete(k); api.cut?.(v, x.coin); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }
+  const redo = new Map(); function silent() { for (const v of ALL) if (on[v]?.ws?.readyState === 1 && now() - last[v] < 5000) for (const c of want[v]) { const x = spec[v].get(c), k = v + '|' + x?.id; if (!x) continue; if (!had.has(k)) had.set(k, now()); else if (now() - had.get(k) > 60000) again(v, x); } }
+  function okx(v, x, whole, a) { const k = v + '|' + x.id, d = parts.get(k); if (!whole && d && a.prevSeqId != null && d.seq != null && +a.prevSeqId !== d.seq) { parts.delete(k); again(v, x); return; } changes(v, x, whole, a.bids, a.asks, a.ts); const n = parts.get(k); if (n && a.seqId != null) n.seq = +a.seqId; }
   const WS = {
     Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
     // OKX: every change names the one before it (prevSeqId); if that is not the one we have, something was missed.
-    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) { const k = 'OKX' + x.id, d = parts.get(k); if (q.action !== 'snapshot' && d && a.prevSeqId != null && d.seq != null && +a.prevSeqId !== d.seq) { parts.delete(k); again('OKX', x); continue; } changes('OKX', x, q.action === 'snapshot', a.bids, a.asks, a.ts); const n = parts.get(k); if (n && a.seqId != null) n.seq = +a.seqId; } } },
+    OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) okx('OKX', x, q.action === 'snapshot', a); } },
     Bybit: {
       url: 'wss://stream.bybit.com/v5/public/linear', ping: () => J({ op: 'ping' }), sub: (l, o) => l.map(x => J({ op: o ? 'subscribe' : 'unsubscribe', args: ['orderbook.200.' + x] })), // ten times a second (50 levels would come fifty times); one each: a name it does not know makes it refuse all of a message
       handle(q) {
@@ -137,15 +159,18 @@ module.exports = function createVenues(api) {
     Gate: { url: 'wss://fx-ws.gateio.ws/v4/ws/usdt', headers: DECIMAL, ping: () => J({ time: Math.floor(now() / 1000), channel: 'futures.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'futures.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '0'] })), handle(q) { const r = q.channel === 'futures.order_book' && q.event === 'all' && q.result, x = r && byId.Gate.get(r.contract); if (x) seen('Gate', x, r.bids.map(a => [a.p, Math.abs(a.s)]), r.asks.map(a => [a.p, Math.abs(a.s)]), r.t); } },
     Bitget: { url: 'wss://ws.bitget.com/v2/ws/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ instType: 'USDT-FUTURES', channel: 'books15', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books15' && byId.Bitget.get(q.arg.instId); if (x) for (const a of q.data || []) seen('Bitget', x, a.bids, a.asks, a.ts); } },
   };
+  WS['OKX现货'] = { ...WS.OKX, handle(q) { const x = q.arg?.channel === 'books' && byId['OKX现货'].get(q.arg.instId); if (x) for (const a of q.data || []) okx('OKX现货', x, q.action === 'snapshot', a); } };
+  WS['Bitget现货'] = { ...WS.Bitget, sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ instType: 'SPOT', channel: 'books15', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books15' && byId['Bitget现货'].get(q.arg.instId); if (x) for (const a of q.data || []) seen('Bitget现货', x, a.bids, a.asks, a.ts); } };
+  WS['Gate现货'] = { url: 'wss://api.gateio.ws/ws/v4/', ping: () => J({ time: Math.floor(now() / 1000), channel: 'spot.ping' }), sub: (l, o) => l.map(x => J({ time: Math.floor(now() / 1000), channel: 'spot.order_book', event: o ? 'subscribe' : 'unsubscribe', payload: [x, '20', '100ms'] })), handle(q) { const r = q.channel === 'spot.order_book' && q.event === 'update' && q.result, x = r && byId['Gate现货'].get(r.s); if (x) seen('Gate现货', x, r.bids, r.asks, r.t); } };
   // coins: the set for one exchange. Those that went are left, new ones are added; without any the line is closed.
   function books(v, coins) {
     const w = WS[v], next = new Set([...coins].filter(c => id(v, c))), old = want[v]; want[v] = next;
     if (!next.size) { if (on[v]) { api.drop('arb:' + v); on[v] = null; clear(v); } return; }
-    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, headers: w.headers, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; clear(v); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' }); return; }
+    if (!on[v]) { on[v] = { ws: null }; api.connect('arb:' + v, v, { url: api.ws?.[v] || w.url, ping: w.ping, headers: w.headers, stale: 60000, subs: () => w.sub([...want[v]].map(c => id(v, c)), true), open: ws => { on[v].ws = ws; clear(v); }, handle: w.handle, alive: q => !(q.event && q.event !== 'all' && q.event !== 'update') && !q.op && !('result' in q && q.id === 1) && q.channel !== 'futures.pong' && q.channel !== 'spot.pong' }); return; }
     const ws = on[v].ws; if (ws?.readyState !== 1) return; // on opening it asks for all that is wanted then
     const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
-    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) { parts.delete(v + id(v, c)); had.delete(v + id(v, c)); api.cut?.(v, c); }
+    for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) { parts.delete(v + '|' + id(v, c)); had.delete(v + '|' + id(v, c)); api.cut?.(v, c); }
   }
-  return { NAMES, FEE, spec, specs, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
+  return { NAMES, SPOT, ALL, FEE, spec, specs, loans, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
 };
-Object.assign(module.exports, { NAMES, FEE, split });
+Object.assign(module.exports, { NAMES, SPOT, ALL, FEE, split });
