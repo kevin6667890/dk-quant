@@ -10,15 +10,16 @@ const back = fork(path.join(__dirname, 'liq.cjs'), [], { env: { ...process.env, 
 let port = 0, ending = false;
 const { links, connect, drop, getJSON } = require('./link.cjs')({ dropped: (v, issue) => say({ drop: [v, issue] }) }), okx = new Map(), gate = new Map();
 const flow = require('./flow.cjs')({ connect, drop, links, okx, gate, getJSON, log: (...a) => say({ log: a.map(text).join(' ') }), sendTo: pass });
+const depth = require('./depth.cjs')({ dir: path.join(process.env.STATE_DIRECTORY || __dirname, 'depth'), books: () => flow.books(), log: (...a) => say({ log: a.map(text).join(' ') }) });
 function pass(c, t) { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(t); } }
 back.on('message', q => {
   if (q.x) for (const a of q.x) flow.tap(...a);
-  else if (q.port) { port = q.port; server.listen(PORT, '127.0.0.1', () => flow.start()); }
+  else if (q.port) { port = q.port; server.listen(PORT, '127.0.0.1', () => { flow.start(); if (!process.env.DK_NO_KEEP) depth.start(); }); }
   else if (q.s) for (const [m, l] of [[okx, q.s[0]], [gate, q.s[1]]]) for (const [k, v] of l) m.set(k, v);
   else if (q.v) for (const v in q.v) links.set('main:' + v, { key: 'main:' + v, venue: v, state: q.v[v] ? '已连接' : '重连中' });
   else if (q.l) say({ l: q.l, a: flow.lags() });
 });
-back.on('exit', code => process.exit(code ?? 1)); // a new version, or a fault: systemd starts both again
+back.on('exit', code => { depth.flush(); process.exit(code ?? 1); }); // a new version, or a fault: systemd starts both again
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { if (ending) return; ending = true; back.kill('SIGTERM'); setTimeout(() => process.exit(0), 8000); });
 process.on('unhandledRejection', e => say({ log: 'unhandled ' + text(e) }));
 process.on('uncaughtExceptionMonitor', e => say({ log: 'order book process: ' + text(e) }));
@@ -48,4 +49,4 @@ wss.on('connection', (ws, req) => {
 });
 setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate(); continue; } c.alive = false; c.ping(); } }, 30000);
 let late = 0, tick = Date.now(); setInterval(() => { const now = Date.now(); late = Math.max(late, now - tick - 200); tick = now; }, 200);
-setInterval(() => { const l = [...links.values()].filter(r => !r.key.startsWith('main:')); say({ d: { status: flow.status(), late, mb: Math.round(process.memoryUsage().rss / 1048576), links: [l.filter(r => r.state === '已连接').length, l.length, l.filter(r => r.state !== '已连接').map(r => r.venue)] } }); }, 2000);
+setInterval(() => { const l = [...links.values()].filter(r => !r.key.startsWith('main:')); say({ d: { status: flow.status(), late, depth: depth.status(), mb: Math.round(process.memoryUsage().rss / 1048576), links: [l.filter(r => r.state === '已连接').length, l.length, l.filter(r => r.state !== '已连接').map(r => r.venue)] } }); }, 2000);

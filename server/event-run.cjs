@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), zlib = require('zlib'), { spaw
 const DIR = process.env.DK_EVENT, F = n => path.join(DIR, n), J = JSON.stringify, MIN = 60000, HOUR = 60 * MIN, born = Date.now(), TAPE = F('tape'), MAX = 200e6, HEAP = 8e6;
 fs.mkdirSync(TAPE, { recursive: true }); const say = q => { if (process.connected) process.send(q, () => { }); }, log = (...a) => say({ log: ['event:', ...a].map(x => x?.message || String(x)).join(' ') }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const SWAP = Object.entries(JSON.parse(process.env.DK_EVENT_HOSTS || '{}')), at = u => { for (const [a, b] of SWAP) if (u.startsWith(a)) return b + u.slice(a.length); return u; }; // tests: invented exchanges
-const TUNE = { every: 5000, specs: HOUR, test: 90000, tail: 15 * MIN, settle: 10 * MIN, ...JSON.parse(process.env.DK_EVENT_TUNE || '{}') };
+const TUNE = { every: 5000, specs: HOUR, test: 90000, tail: 15 * MIN, settle: 10 * MIN, catch: 1000, ...JSON.parse(process.env.DK_EVENT_TUNE || '{}') };
 const faults = {}, fault = (k, e) => { faults[k] = { t: Date.now(), n: (faults[k]?.n || 0) + 1, s: String(e?.message || e).slice(0, 120) }; }, tried = async (k, f) => { try { const r = await f(); if (faults[k]) faults[k].ok = Date.now(); return r; } catch (e) { fault(k, e); } };
 const append = (f, x) => { try { fs.appendFileSync(F(f), J(x) + '\n'); } catch (e) { fault('文件', e); } }, lines = f => { try { return fs.readFileSync(F(f), 'utf8').split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } }); } catch { return []; } };
 
@@ -26,7 +26,7 @@ const wasAlive = state.alive; function save() { state.alive = Date.now(); try { 
 let results = lines('results.jsonl'), lags = lines('lag.jsonl').slice(-3000), offset = null, test = null, dropped = 0;
 
 // ---- Connections ----
-const { links, connect, drop } = require('./link.cjs')({ dropped: v => lost(v) });
+const { links, connect, drop } = require('./link.cjs')({ dropped: (v, why) => { if (v === 'Tree News') feedLost(why); else lost(v); } });
 const V = require('./arb-venues.cjs')({ get, log, connect, drop: k => { const r = links.get(k); if (r) drop(r); }, cut() { }, ws: Object.fromEntries([['Binance', 'wss://fstream.binance.com/public/ws'], ['Bybit', 'wss://stream.bybit.com/v5/public/linear'], ['OKX', 'wss://ws.okx.com:8443/ws/v5/public']].map(([v, u]) => [v, at(u)])), book: (v, c, b, a, t) => onBook(v, c, b, a, t) });
 const VENUES = ['Binance', 'Bybit', 'OKX'];
 
@@ -120,11 +120,18 @@ setInterval(() => { for (const t of tapes.values()) if (!t.closed && Date.now() 
 // ---- What is heard ----
 const day = t => new Date(t).toISOString().slice(0, 10), clip = (s, n) => String(s ?? '').slice(0, n), news = x => append('news-' + day(x.got) + '.jsonl', x);
 const art = title => { const k = B.norm(title); let a = state.arts.find(x => x.k === k); if (!a) { state.arts.push(a = { k, title: clip(title, 300), at: Date.now() }); if (state.arts.length > 600) state.arts.shift(); } return a; };
-function tree(q) { // { title, source, url, time, ... }; Binance's own announcements carry the source 'Binance EN' and a link to the feed's own page
-  const got = Date.now(), title = q.title || q.en; if (!title) return; news({ got, from: 'tree', source: clip(q.source, 40), name: clip(q.sourceName, 40) || undefined, title: clip(title, 600), url: clip(q.url || q.link, 300), t: +q.time || null, coins: (q.symbols || []).slice?.(0, 12) }); treeAt = got;
-  if (q.source !== 'Binance EN') return; const a = art(q.en || title), t = +q.time || got; if (a.tree == null) { a.tree = got; a.stamp = t; } delisting(q.en || title, 'tree', got, a.release || t, !!a.release);
+function tree(q, from = 'tree') { // { title, source, url, time, ... }; Binance's own announcements carry the source 'Binance EN' and a link to the feed's own page
+  const got = Date.now(), title = q.title || q.en; if (!title) return; heard.set(B.norm(title), got); if (heard.size > 500) heard.delete(heard.keys().next().value); news({ got, from, source: clip(q.source, 40), name: clip(q.sourceName, 40) || undefined, title: clip(title, 600), url: clip(q.url || q.link, 300), t: +q.time || null, coins: (q.symbols || []).slice?.(0, 12) }); if (from === 'tree') treeAt = got;
+  if (q.source !== 'Binance EN') return; const a = art(q.en || title), t = +q.time || got; if (a.tree == null) { a.tree = got; a.stamp = t; } delisting(q.en || title, from, got, a.release || t, !!a.release);
 }
-let treeAt = 0; connect('tree', 'Tree News', { url: at('wss://news.treeofalpha.com/ws'), headers: { 'User-Agent': 'Mozilla/5.0' }, handle: q => { for (const x of Array.isArray(q) ? q : [q]) tree(x); } });
+// A pause of the feed counts once, however many tries it takes to get back in. While it lasts, and three times after, its list is read instead;
+// what comes that way got here late and is noted with the time it really got here.
+let pause = 0, pauses = 0, pausedMs = 0; const heard = new Map(), catching = () => tried('Tree 补漏', async () => { const l = await get('https://news.treeofalpha.com/api/news?limit=60'); for (const x of l.reverse()) if (+x.time > Math.max(born, (pause || lastPause) - MIN) && !heard.has(B.norm(x.title || x.en))) { caughtUp++; tree(x, 'tree-list'); } });
+let lastPause = 0, caughtUp = 0; function feedLost(why) { if (pause) return; pause = lastPause = Date.now(); pauses++; log('the feed is down:', why || 'closed'); }
+function feedBack() { if (!pause) return; const ms = Date.now() - pause; pausedMs += ms; pause = 0; log('the feed is back after', Math.round(ms / 1000), 's'); for (const s of [2, 60, 400]) setTimeout(catching, s * TUNE.catch).unref(); }
+setInterval(() => { if (pause && Date.now() - pause > 4 * TUNE.catch) catching(); }, 6 * TUNE.catch).unref();
+let treeAt = 0; connect('tree', 'Tree News', { url: at('wss://news.treeofalpha.com/ws'), most: 3000, open: ws => { setTimeout(() => { if (ws.readyState === 1) feedBack(); }, 2500); }, // in again and thrown out at once is still the same pause
+  headers: { 'User-Agent': 'Mozilla/5.0' }, handle: q => { for (const x of Array.isArray(q) ? q : [q]) tree(x); } });
 const CATS = [161, 48, 49]; let turn = 0;
 async function page() { // the exchange's own list: kept for up to two minutes on the way, but complete
   const cat = CATS[turn++ % CATS.length], q = await get(`https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&catalogId=${cat}&pageNo=1&pageSize=20`), got = Date.now(); pageAt = got;
@@ -155,7 +162,7 @@ setTimeout(() => { selfTest(); setInterval(selfTest, Math.min(10 * MIN, (TUNE.te
 let tapeMB = 0; function weigh() { let n = 0; try { for (const d of fs.readdirSync(TAPE)) for (const f of fs.readdirSync(path.join(TAPE, d))) n += fs.statSync(path.join(TAPE, d, f)).size; } catch { } tapeMB = Math.round(n / 1e6); } weigh(); setInterval(weigh, 10 * MIN).unref();
 let cpu = process.cpuUsage(), cpuAt = Date.now(), high = 0; setInterval(() => {
   const m = process.memoryUsage(), mb = Math.round(m.rss / 1048576), c = process.cpuUsage(cpu), pct = Math.round((c.user + c.system) / 10 / (Date.now() - cpuAt) * 10) / 10; cpu = process.cpuUsage(); cpuAt = Date.now(); const now = Date.now(), T = links.get('tree'), late = B.lateness(lags.filter(x => now - x.t < 45 * 24 * HOUR));
-  say({ status: { mb, heap: Math.round(m.heapUsed / 1048576), cpu: pct, rv: B.RV, since: state.since, tree: { up: T?.state === '已连接', drops: T?.drops || 0, lastSec: treeAt ? Math.round((now - treeAt) / 1000) : null, issue: T?.issue || '' }, pageSec: pageAt ? Math.round((now - pageAt) / 1000) : null, clock: offset, lag: late, last: lags.slice(-5).map(x => [x.title.slice(0, 60), x.tree, x.page]), specs: VENUES.map(v => V.spec[v].size), now: [...tapes.values()].filter(t => !isTest(t.ev)).map(t => [t.ev.id, t.ev.seen - t.ev.release, Math.round(t.size / 1e6)]), accounts: B.totals(results), results: results.slice(-4).map(r => [r.id, r.seen - r.release, r.accounts]), test, dropped, tapeMB, issue: tapeMB > 5000 ? '录音超过 5 GB' : '', faults: Object.fromEntries(Object.entries(faults).slice(-10)) } });
+  say({ status: { mb, heap: Math.round(m.heapUsed / 1048576), cpu: pct, rv: B.RV, since: state.since, tree: { up: T?.state === '已连接', pauses, pausedSec: Math.round((pausedMs + (pause ? now - pause : 0)) / 1000), caughtUp, lastSec: treeAt ? Math.round((now - treeAt) / 1000) : null, issue: T?.issue || '' }, pageSec: pageAt ? Math.round((now - pageAt) / 1000) : null, clock: offset, lag: late, last: lags.slice(-5).map(x => [x.title.slice(0, 60), x.tree, x.page]), specs: VENUES.map(v => V.spec[v].size), now: [...tapes.values()].filter(t => !isTest(t.ev)).map(t => [t.ev.id, t.ev.seen - t.ev.release, Math.round(t.size / 1e6)]), accounts: B.totals(results), results: results.slice(-4).map(r => [r.id, r.seen - r.release, r.accounts]), test, dropped, tapeMB, issue: tapeMB > 5000 ? '录音超过 5 GB' : '', faults: Object.fromEntries(Object.entries(faults).slice(-10)) } });
   high = mb > 200 ? high + 1 : 0; if (high > 3) { log('stops: memory', mb); end(); }
 }, 10000);
 let ending = false; function end() { if (ending) return; ending = true; save(); const l = [...tapes.values()].flatMap(t => [...t.series.values()]); Promise.all(l.map(s => new Promise(ok => { s.file.on('close', ok); s.z.end(); }))).then(() => process.exit(0)); setTimeout(() => process.exit(0), 1500); }

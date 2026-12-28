@@ -10,7 +10,8 @@ module.exports = function createLinks(api) {
   }
   // o: url, subs() -> messages to send on open, handle(message, ws), ping() -> text heartbeat, open(ws), text(raw) -> raw, headers,
   // stale: reconnect after this many ms without data (calm: some coins trade seldom, so twice as long after every time in vain, up to ten
-  // minutes, until data comes often again), alive(message) -> is this data, pace: ms between subscribe messages, deflate: offer compression. Reconnects forever.
+  // minutes, until data comes often again), alive(message) -> is this data, pace: ms between subscribe messages, deflate: offer compression,
+  // most: the longest wait before the next try (60 s). Reconnects forever.
   function connect(key, venue, o, attempt = 0) {
     const old = links.get(key); if (old) drop(old);
     const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
@@ -35,7 +36,7 @@ module.exports = function createLinks(api) {
     ws.on('close', () => {
       clearInterval(beat); if (rec.dead) return; api.dropped(rec.venue, rec.issue); rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
       const next = opened && Date.now() - opened > 60000 ? 0 : attempt + 1;
-      rec.timer = setTimeout(() => { if (rec.dead) return; connect(key, venue, o, next); const n = links.get(key); n.drops = rec.drops; n.issue = rec.issue; }, Math.min(60000, 1000 * 2 ** Math.min(attempt, 6)));
+      rec.timer = setTimeout(() => { if (rec.dead) return; connect(key, venue, o, next); const n = links.get(key); n.drops = rec.drops; n.issue = rec.issue; }, Math.min(o.most || 60000, 1000 * 2 ** Math.min(attempt, 6)));
     });
   }
   function drop(rec) { rec.dead = true; clearTimeout(rec.timer); if (rec.ws && rec.ws.readyState !== 3) rec.ws.terminate(); links.delete(rec.key); }

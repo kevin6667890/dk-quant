@@ -191,6 +191,8 @@ module.exports = function createFlow(api) {
       if (typeof sym !== 'string' || !/^[A-Z0-9]{1,20}USDT$/.test(sym)) return;
       const s = open(sym); if (s) { s.clients.add(client); s.usedAt = Date.now(); client.flowSym = sym; }
     },
+    // The four exchanges' books of the coins that are always kept, for depth.cjs; reach: how far Binance's is complete.
+    books() { const o = []; for (const s of ALWAYS) { const y = syms.get(s); if (y) for (const [v, x] of y.books) o.push([y.base, v, x, v === 'Binance' ? y.reach : null]); } return o; },
     lags() {
       const o = {}; for (const s of ALWAYS) { const x = syms.get(s); if (!x) continue; o[s] = {}; for (const v in x.late) { const r = x.late[v], l = r.l.sort((a, b) => a - b); o[s][v] = r.n ? [r.n, l[l.length >> 1], l[Math.floor(l.length * .95)], r.max, r.off] : [0, null, null, null, r.off]; } x.late = {}; } return o;
     },
