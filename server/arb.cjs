@@ -1,9 +1,9 @@
 'use strict';
 // The arbitrage simulation (arb-run.cjs) seen from liq.cjs: starts it, passes its picture on to the pages that look at it, starts it
 // again when it ends or when its files change - without touching the quotes. Memory is shared with everything else here (systemd
-// allows 600 MB for all), so when that gets short this is the first to go. What counts there is memory of one's own, not the program files
+// allows 1200 MB for all since 2026-12-28), so when that gets short this is the first to go. What counts there is memory of one's own, not the program files
 // that all of them share; the system tells it (cgroup), and where it does not, the plain sizes are added up. Page: { op: 'arb', on: 1 or 0 } -> { k: 'arb', d } every 2 s.
-const { fork } = require('child_process'), fs = require('fs'), path = require('path'), J = JSON.stringify, MIN = 60000, ROOM = 500, FILES = ['arb-run.cjs', 'arb-engine.cjs', 'arb-venues.cjs'].map(f => path.join(__dirname, f));
+const { fork } = require('child_process'), fs = require('fs'), path = require('path'), J = JSON.stringify, MIN = 60000, ROOM = 950, FILES = ['arb-run.cjs', 'arb-engine.cjs', 'arb-venues.cjs'].map(f => path.join(__dirname, f));
 // api: { log, dir, others() -> MB used by the other processes, sendTo(ws, text), off (tests) }
 let group = null; try { group = '/sys/fs/cgroup' + /^0::(.+)$/m.exec(fs.readFileSync('/proc/self/cgroup', 'utf8'))[1]; } catch { }
 function own() { try { const s = fs.readFileSync(group + '/memory.stat', 'utf8'), n = k => +(new RegExp('^' + k + ' (\\d+)', 'm').exec(s)?.[1] || 0), max = +fs.readFileSync(group + '/memory.max', 'utf8'); return max > 0 ? { mb: Math.round((n('anon') + n('kernel')) / 1048576), max: Math.round(max / 1048576) } : null; } catch { return null; } }
@@ -24,5 +24,5 @@ module.exports = function createArb(api) {
   function message(ws, q) { if (q.op !== 'arb') return false; if (!q.on) { closed(ws); return true; } const first = !pages.size; pages.add(ws); if (last) api.sendTo(ws, last); if (curve) api.sendTo(ws, J({ k: 'arb', curve })); if (paused || !child) api.sendTo(ws, J({ k: 'arb', paused: paused || '正在启动' })); if (first || !last) tell(); return true; }
   function closed(ws) { if (pages.delete(ws) && !pages.size) { tell(); last = null; } }
   if (!api.off) again(20000); // the quotes first
-  return { message, closed, status: () => ({ on: !!child, allMB: used, starts, paused, minutes: child ? Math.round((Date.now() - since) / MIN) : 0, ...status }), stop() { stopped = true; clearTimeout(timer); clearInterval(watch); child?.kill('SIGTERM'); }, start };
+  return { message, closed, status: () => ({ on: !!child, allMB: used, starts, paused, minutes: child ? Math.round((Date.now() - since) / MIN) : 0, maxMB: own()?.max || null, ...status }), stop() { stopped = true; clearTimeout(timer); clearInterval(watch); child?.kill('SIGTERM'); }, start };
 };

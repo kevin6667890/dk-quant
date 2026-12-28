@@ -41,7 +41,7 @@ StateDirectory=dk-quant
 Environment=NODE_ENV=production
 Restart=always
 RestartSec=3
-MemoryMax=600M
+MemoryMax=1200M
 ProtectSystem=strict
 $SAFE
 [Install]

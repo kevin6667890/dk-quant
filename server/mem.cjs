@@ -1,7 +1,7 @@
 'use strict';
 // Where the memory of this program is, in MB: used and total are its own objects (total includes what is no longer needed and not yet
 // cleaned up), outside is held by compression, sockets and files, rss is all of it. live(): cleans up first, so what is left is needed.
-// guard(): systemd ends the program without warning at 600 MB (MemoryMax); well before that it saves everything and starts again.
+// guard(): systemd ends the program without warning at MemoryMax (600 MB, 1200 since 2026-12-28); well before that it saves everything and starts again.
 const fs = require('fs'), v8 = require('v8'), vm = require('vm'), M = x => Math.round(x / 104857.6) / 10;
 let gc = null; const now = () => { const m = process.memoryUsage(); return { rss: M(m.rss), total: M(m.heapTotal), used: M(m.heapUsed), outside: M(m.external) }; };
 // pools: the C library's own memory (its main area and the extra ones of 64 MB); what is freed there is not always given back.

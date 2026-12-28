@@ -34,7 +34,9 @@ jobs:
               h = d.get('hist', {})
               if h.get('issue') or h.get('lost'): bad.append('爆仓记录没存进去：%s，丢了 %s 行' % (h.get('issue'), h.get('lost')))
               if (h.get('freeGB') or 99) < 5: bad.append('硬盘只剩 %s GB' % h['freeGB'])
-              if d.get('memoryMB', 0) > 520: bad.append('内存用到 %s MB，上限 600' % d['memoryMB'])
+              if d.get('memoryMB', 0) > 520: bad.append('主程序内存用到 %s MB' % d['memoryMB'])
+              if 'event' in d and not d['event'].get('on'): bad.append('听公告的程序没在跑')
+              if d.get('event', {}).get('issue'): bad.append(d['event']['issue'])
               if d.get('oi', {}).get('newest') and time.time() * 1000 - d['oi']['newest'] > 40 * 60000: bad.append('OI 超过 40 分钟没更新')
               return bad
           def gh(*a): return subprocess.run(['gh', *a, '-R', repo], capture_output=True, text=True, check=True).stdout
