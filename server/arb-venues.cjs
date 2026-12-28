@@ -66,7 +66,7 @@ module.exports = function createVenues(api) {
   });
   async function specs(v) { const n = put(v, await SPECS[v]()); if (v === 'OKX现货') await loans(); return n; }
   // What OKX lends: interest a day, and the most one ordinary account may borrow. That there is any left to borrow is told only to an account.
-  let lent = new Map(); async function loans() { lent = new Map((await get('https://www.okx.com/api/v5/public/interest-rate-loan-quota')).data[0].basic.map(a => [a.ccy, { day: +a.rate, quota: +a.quota }])); for (const x of spec['OKX现货'].values()) { const l = lent.get(x.id.slice(0, -5)); x.loan = x.margin && l && l.day > 0 && l.quota > 0 ? { day: l.day * 100, quota: l.quota * x.f } : null; } }
+  let lent = new Map(), lentAt = 0; async function loans() { lent = new Map((await get('https://www.okx.com/api/v5/public/interest-rate-loan-quota')).data[0].basic.map(a => [a.ccy, { day: +a.rate, quota: +a.quota }])); lentAt = now(); for (const x of spec['OKX现货'].values()) { const l = lent.get(x.id.slice(0, -5)); x.loan = x.margin && l && l.day > 0 && l.quota > 0 ? { day: l.day * 100, quota: l.quota * x.f } : null; } }
 
   // -> [[coin, bid, ask, 24 h volume in USD or null, funding per interval or null, next settlement or null, hours between or null]]
   const QUOTES = {
@@ -82,7 +82,7 @@ module.exports = function createVenues(api) {
     async 'Bitget现货'() { return (await get('https://api.bitget.com/api/v2/spot/market/tickers')).data.map(a => [a.symbol, a.bidPr, a.askPr, +a.usdtVolume]); },
   });
   async function quotes(v) {
-    if (SPOT[v]) { const next = (Math.floor(now() / HOUR) + 1) * HOUR; return (await QUOTES[v]()).flatMap(a => { const x = byId[v].get(a[0]), b = x && +a[1] / x.f, s = x && +a[2] / x.f; return x && b > 0 && s >= b ? [[x.coin, b, s, a[3], x.loan ? -x.loan.day / 2400 : 0, next, 1]] : []; }); }
+    if (SPOT[v]) { const next = (Math.floor(now() / HOUR) + 1) * HOUR; return (await QUOTES[v]()).flatMap(a => { const x = byId[v].get(a[0]), b = x && +a[1] / x.f, s = x && +a[2] / x.f; return x && b > 0 && s >= b ? [[x.coin, b, s, a[3], v !== 'OKX现货' ? 0 : x.loan && now() - lentAt < 20 * 60000 ? -x.loan.day / 2400 : null, next, 1]] : []; }); }
     const out = []; for (const a of await QUOTES[v]()) { const x = byId[v].get(a[0]); if (!x) continue; const b = +a[1] / x.f, s = +a[2] / x.f; if (!(b > 0) || !(s > 0) || s < b) continue; out.push([x.coin, b, s, a[7] != null ? a[7] : a[3], a[4] == null || a[4] === '' ? null : +a[4], +a[5] || null, a[6]]); }
     return out;
   }
@@ -143,7 +143,7 @@ module.exports = function createVenues(api) {
   function changes(v, x, whole, b, a, t) { const k = v + '|' + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
   const clear = v => { for (const m of [parts, had]) for (const k of m.keys()) if (k.startsWith(v + '|')) m.delete(k); api.cut?.(v); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); if (api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()) !== false) had.set(v + '|' + x.id, now()); };
   // One coin again from the start: a change was missed, or nothing usable has come of it for a minute although the line is alive.
-  function again(v, x) { const k = v + '|' + x.id, ws = on[v]?.ws; if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); parts.delete(k); api.cut?.(v, x.coin); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }
+  function again(v, x) { const k = v + '|' + x.id, ws = on[v]?.ws; parts.delete(k); api.cut?.(v, x.coin); if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }
   const redo = new Map(); function silent() { for (const v of ALL) if (on[v]?.ws?.readyState === 1 && now() - last[v] < 5000) for (const c of want[v]) { const x = spec[v].get(c), k = v + '|' + x?.id; if (!x) continue; if (!had.has(k)) had.set(k, now()); else if (now() - had.get(k) > 60000) again(v, x); } }
   function okx(v, x, whole, a) { const k = v + '|' + x.id, d = parts.get(k); if (!whole && d && a.prevSeqId != null && d.seq != null && +a.prevSeqId !== d.seq) { parts.delete(k); again(v, x); return; } changes(v, x, whole, a.bids, a.asks, a.ts); const n = parts.get(k); if (n && a.seqId != null) n.seq = +a.seqId; }
   const WS = {
@@ -171,6 +171,6 @@ module.exports = function createVenues(api) {
     const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
     for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) { parts.delete(v + '|' + id(v, c)); had.delete(v + '|' + id(v, c)); api.cut?.(v, c); }
   }
-  return { NAMES, SPOT, ALL, FEE, spec, specs, loans, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
+  return { NAMES, SPOT, ALL, FEE, spec, specs, loans, clear, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
 };
 Object.assign(module.exports, { NAMES, SPOT, ALL, FEE, split });

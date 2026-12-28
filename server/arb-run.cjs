@@ -4,7 +4,7 @@
 // Files in DK_ARB: state.json (open positions and accounts), trades.jsonl (one line per finished trade), curve.jsonl (every 5 minutes).
 const fs = require('fs'), path = require('path'), os = require('os'), DIR = process.env.DK_ARB, F = n => path.join(DIR, n), J = JSON.stringify, MIN = 60000, SCAN = 6000;
 fs.mkdirSync(DIR, { recursive: true }); const say = q => { if (process.connected) process.send(q, () => { }); }, log = (...a) => say({ log: a.map(x => x?.message || String(x)).join(' ') }), sleep = ms => new Promise(ok => setTimeout(ok, ms));
-const { links, connect, drop } = require('./link.cjs')({ dropped() { } }), faults = {}, events = []; let watching = false, lastEvent = 0;
+const { links, connect, drop } = require('./link.cjs')({ dropped: v => V.clear(v) }), faults = {}, events = []; let watching = false, lastEvent = 0;
 
 // Every question goes through here: a host that says "too much" is left alone for a while. Binance counts for the whole address, and the
 // quotes of the board come over the same one, so this program stops asking long before the limit (2,400 a minute).
@@ -16,7 +16,7 @@ async function get(url, headers) { // "too much" (429) is about one kind of ques
   const t = await r.text(), q = JSON.parse(t), code = q?.retCode ?? q?.code; bytes += t.length; if (code != null && +code !== 0 && q.success !== true && code !== '000000') { if (+code === 10006 || +code === 50011 || +code === 429) own.until = Date.now() + 20000; throw Error(h + ' ' + (q.retMsg || q.msg || code)); } return q; // some say no with a polite 200
 }
 let E; const V = require('./arb-venues.cjs')({ get, connect, drop: k => { const r = links.get(k); if (r) drop(r); }, log, ws: process.env.DK_ARB_WS ? JSON.parse(process.env.DK_ARB_WS) : {}, cut: (v, c) => E.forget(v, c), book: (v, c, b, a, t) => { if (!E.levels(v, c, b, a, t, Date.now())) return false; E.touch(c, v); if (c === PULSE) lag[v] = Date.now() - t; } }), lag = {};
-E = require('./arb-engine.cjs')({ names: V.NAMES, spot: V.SPOT, fee: V.FEE, spec: (v, c) => V.spec[v].get(c), alive: v => Date.now() - V.lastBook(v) < 5000, log, trade: t => { try { fs.appendFileSync(F('trades.jsonl'), J(t) + '\n'); } catch (e) { fault('文件', e); } dirty = true; } /* on the disk before the state forgets it */, event: t => { events.push([Date.now(), t]); if (events.length > 60) events.shift(); dirty = true; lastEvent = Date.now(); } });
+E = require('./arb-engine.cjs')({ names: V.NAMES, spot: V.SPOT, fee: V.FEE, spec: (v, c) => V.spec[v].get(c), known: v => V.spec[v].size > 0, alive: v => Date.now() - V.lastBook(v) < 5000, log, trade: t => { try { fs.appendFileSync(F('trades.jsonl'), J(t) + '\n'); } catch (e) { fault('文件', e); } dirty = true; } /* on the disk before the state forgets it */, event: t => { events.push([Date.now(), t]); if (events.length > 60) events.shift(); dirty = true; lastEvent = Date.now(); } });
 const fault = (k, e) => { faults[k] = { t: Date.now(), n: (faults[k]?.n || 0) + 1, s: String(e?.message || e).slice(0, 120) }; }, tried = async (k, f) => { try { const r = await f(); if (faults[k]) faults[k].ok = Date.now(); return r; } catch (e) { fault(k, e); } };
 let dirty = false; const lines = f => { try { return fs.readFileSync(F(f), 'utf8').split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
 function save() { try { fs.writeFileSync(F('state.new'), J({ ...E.save(), events })); fs.renameSync(F('state.new'), F('state.json')); dirty = false; } catch (e) { fault('文件', e); } }
