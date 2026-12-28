@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V127 · 全球行情终端</title>
+<title>V128 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -216,9 +216,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .liq-row span:not(:first-child),.liq-cols span:not(:first-child){text-align:right}
 .liq-row small{display:block;font-size:9px}
 .ml-rows{flex:1 1 0;min-height:0;overflow:auto;overflow-anchor:none}
-.ml-rows .liq-row.enter{animation:mlGrow .2s ease-out both,mlGlow .7s ease-out}
-.ml-rows .liq-row.enter.liq-tier-3,.ml-rows .liq-row.enter.liq-tier-4{animation:mlGrow .2s ease-out both,mlGlow 1.4s ease-out}
-@keyframes mlGrow{from{height:0;min-height:0;padding-top:0;padding-bottom:0;opacity:0}}
+.ml-rows .liq-row.enter{animation:mlGlow .7s ease-out}
+.ml-rows .liq-row.enter.liq-tier-3,.ml-rows .liq-row.enter.liq-tier-4{animation:mlGlow 1.4s ease-out}
 @keyframes mlGlow{from{background:color-mix(in srgb,var(--liq-color) 45%,transparent)}}
 .ml-rows .liq-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Notional tiers: <1K,1K,10K,100K,1M. */
@@ -2823,9 +2822,9 @@ function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-
   cancelAnimationFrame(root.mlBarRaf);
   if(reducedMotion.matches||document.hidden||!root.mlBarPx)draw(1);else{const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/400);draw(1-Math.pow(1-k,3));if(k<1)root.mlBarRaf=requestAnimationFrame(f);};draw(0);root.mlBarRaf=requestAnimationFrame(f);}}
  mlListUpdate(root,now);}
-// Liquidation list: rows already on screen stay where they are; new ones queue up and slide in one at a time
-// (~70 ms apart; if more than 20 are waiting they go in together). A finger or mouse resting on the list holds it.
-const ML_LIST_MAX=50,ML_DRIP_MS=70;let mlUid=0;
+// Liquidation list: whatever has come within a beat (ML_BEAT_MS) goes in together, and the whole list slides down once by as many rows:
+// one movement for one row and for thirty, finished before the next begins. A finger or mouse resting on the list holds it.
+const ML_LIST_MAX=50,ML_BEAT_MS=250,ML_SLIDE_MS=200;let mlUid=0;
 function mlRowHTML(x){const v=x.amount||0,col=x.side==='SELL'?'#1fb26f':'#f0485a',tier=v>=1e6?4:v>=1e5?3:v>=1e4?2:v>=1e3?1:0,strength=['6%','15%','30%','48%','65%'][tier];return `<div class="liq-row liq-tier-${tier}" data-uid="${x.uid}" data-t="${x.t}" title="${esc(x.symbol)} · 价格 ${mlPrice(x.price)}" style="--liq-color:${col};--liq-strength:${strength}"><span><em class="ml-sym">${esc(x.base)}</em><small style="color:${col}">${x.venue} ${x.side==='SELL'?'多':'空'}</small></span><span title="${x.orderOnly?'强平挂单':x.delayed?'延迟':x.estimated&&x.amount!==null?'估算金额':x.amount===null?'面值未知':''}"><strong>${mlMoneyShort(x.amount)}</strong>${x.orderOnly?'<small>挂单</small>':x.delayed?'<small>延迟</small>':x.amount===null?'<small>未知</small>':''}</span><span>${nowTime(x.t)}</span></div>`}
 function mlListUpdate(root,now){
  const el=root.querySelector('[data-ml-rows]');if(!el||root.mlPaused||root.mlHold)return;
@@ -2841,15 +2840,21 @@ function mlListUpdate(root,now){
 function mlDrip(root){
  root.mlDripTimer=0;const el=root.querySelector('[data-ml-rows]'),queue=root.mlQueue||[];
  if((root.id==="market-liq"&&(liveChart||document.hidden))||!el||!queue.length||root.mlPaused||root.mlHold)return;
- if(!el.querySelector('.liq-row'))el.textContent='';
- const n=queue.length>20?queue.length:1,cut=Date.now()-30*60000;
- for(let i=0;i<n;i++){const x=queue.shift();root.mlQueued.delete(x.uid);if(x.t<=cut)continue;
-  const t=document.createElement('template');t.innerHTML=mlRowHTML(x);const node=t.content.firstElementChild;if(n===1)node.classList.add('enter');
+ const wait=Math.max((root.mlBeat||0)+ML_BEAT_MS-performance.now(),root.mlMove?.playState==='running'?20:0);if(wait>0){root.mlDripTimer=setTimeout(()=>mlDrip(root),wait);return;}
+ root.mlBeat=performance.now();const old=new Map();if(!el.querySelector('.liq-row'))el.textContent='';else[...el.children].forEach((n,i)=>old.set(n,i));
+ const cut=Date.now()-30*60000,fresh=[];
+ for(const x of queue.splice(0)){root.mlQueued.delete(x.uid);if(x.t<=cut)continue;
+  const t=document.createElement('template');t.innerHTML=mlRowHTML(x);const node=t.content.firstElementChild;
   // newest first, even when a delayed venue reports an older event
   let before=null;for(const c of el.children){if(+c.dataset.t<x.t){before=c;break;}}
-  el.insertBefore(node,before);root.mlShown.add(x.uid);}
+  el.insertBefore(node,before);root.mlShown.add(x.uid);fresh.push(node);}
  while(el.children.length>ML_LIST_MAX){const last=el.lastElementChild;root.mlShown.delete(+last.dataset.uid);last.remove();}
- if(queue.length)root.mlDripTimer=setTimeout(()=>mlDrip(root),ML_DRIP_MS);
+ const rows=[...el.children];if(!fresh.length||!old.size||!rows.some(n=>old.has(n)))return; // the first filling, or everything new after an absence: just there
+ for(const n of fresh){n.classList.add('enter');n.addEventListener('animationend',()=>n.classList.remove('enter'),{once:true});}
+ if(reducedMotion.matches||!el.clientHeight)return;
+ // Every row starts where it was; a new one starts as far above its place as the rows below it move.
+ const h=rows[0].offsetHeight,end=el.scrollTop+el.clientHeight,at=document.timeline.currentTime,by=[];let d=0;for(let i=rows.length-1;i>=0;i--){if(old.has(rows[i]))d=i-old.get(rows[i]);else if(!d)d=1;by[i]=d;}
+ rows.forEach((n,i)=>{if(by[i]>0&&(i-by[i])*h<end){const m=root.mlMove=n.animate([{transform:`translateY(${-by[i]*h}px)`},{transform:'none'}],{duration:ML_SLIDE_MS,easing:'cubic-bezier(.25,.6,.3,1)'});m.startTime=at;}});
 }
 function mlHoldList(root){
  const el=root.querySelector('[data-ml-rows]');if(!el)return;let release=0;
