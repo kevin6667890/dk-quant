@@ -46,13 +46,13 @@ module.exports = function createVenues(api) {
     },
     async Gate() { // some contracts are traded in tenths (enable_decimal)
       const l = []; for (const a of await get('https://api.gateio.ws/api/v4/futures/usdt/contracts', DECIMAL)) {
-        if (!a.name.endsWith('_USDT') || a.status && a.status !== 'trading' || !(+a.quanto_multiplier > 0)) continue; const x = one(a.name, a.name.slice(0, -5), { rwa: false, ends: a.in_delisting ? 1 : 0, h: a.funding_interval / 3600, next: a.funding_next_apply * 1000 });
+        if (!a.name.endsWith('_USDT') || a.status && a.status !== 'trading' || !(+a.quanto_multiplier > 0)) continue; const x = one(a.name, a.name.slice(0, -5), { rwa: !!a.contract_type, ends: a.in_delisting ? 1 : 0, h: a.funding_interval / 3600, next: a.funding_next_apply * 1000 });
         x.unit = +a.quanto_multiplier * x.f; x.step = x.min = (a.enable_decimal && +a.order_size_min > 0 ? +a.order_size_min : Math.max(1, +a.order_size_min)) * x.unit; x.usd = 0; l.push(x);
       } return l;
     },
     async Bitget() {
       const l = []; for (const a of (await get('https://api.bitget.com/api/v2/mix/market/contracts?productType=USDT-FUTURES')).data) {
-        if (a.quoteCoin !== 'USDT' || a.symbolStatus !== 'normal' || a.symbolType !== 'perpetual') continue; const x = one(a.symbol, a.baseCoin, { rwa: a.isRwa === 'YES', ends: +a.offTime > 0 ? +a.offTime : +a.limitOpenTime > 0 ? +a.limitOpenTime : 0 });
+        if (a.quoteCoin !== 'USDT' || a.symbolStatus !== 'normal' || a.symbolType !== 'perpetual') continue; const x = one(a.symbol, a.baseCoin, { rwa: a.isRwa === 'YES', ends: +a.offTime > 0 ? +a.offTime : 0, shutAt: +a.limitOpenTime > 0 ? +a.limitOpenTime : 0 });
         x.unit = x.f; x.step = +a.sizeMultiplier * x.f; x.min = +a.minTradeNum * x.f; x.usd = +a.minTradeUSDT || 5; l.push(x);
       } return l;
     },
