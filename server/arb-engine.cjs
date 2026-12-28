@@ -17,7 +17,7 @@ const RULES = {
   shut: { name: '充提关闭', hint: '币搬不动时吃费率；一开放就反过来等价差合上', stop: 8, hours: 14 * 24 },
   clock: { name: '结算错位', hint: '两家结算时间不同，多收少付', stop: 3, hours: 12 },
   fund: { name: '只追费率（对照）', hint: '8 小时费率差超过 0.5% 就进，反过来就走；不管划不划算，只用来对照', stop: 0, hours: 0 },
-  loan: { name: '借币卖现货', hint: 'OKX 一家做完：借币卖掉，同时做多合约，吃负费率，利息照扣。借不借得到只能猜：利息一天超过 0.5% 的算“多半借不到”', stop: 5, hours: 72, pair: 'loan' },
+  loan: { name: '借币卖现货', hint: 'OKX 一家做完：借币卖掉，同时做多合约，吃负费率，利息照扣。借不借得到只能猜：利息一天超过 0.15% 的算“多半借不到”', stop: 5, hours: 72, pair: 'loan' },
   spot: { name: '买现货', hint: '同一家买现货、做空合约，吃正费率', stop: 3, hours: 72, pair: 'spot' },
 };
 const WHY = { closed: '价差合上了', norm: '平时的价差变了', flip: '费率不划算了', stop: '亏到线了', time: '拿满时间', leg: '一条腿快爆了', reopen: '充提开了', shut: '充提关了', back: '从高点回落', done: '该收的收完了', gone: '合约要下架', single: '只成交一条腿' };
@@ -117,10 +117,12 @@ module.exports = function createEngine(api) {
   };
   // A coin against its own contract on one exchange. 88 days of OKX (later/arb/loan*.py): of 71 chances to borrow and sell, 67 came while the
   // interest was above half a per cent a day, when the pool is nearly or quite empty. Those are kept apart (dry): they only show what one would earn if one got the coin.
+  // His own account on 27 December, 21:25: nothing to borrow at .97, .83, .68, .43 and .31% a day; $67 of $1,492 at .19%; all of it at .003% (DOGE).
+  const DRY = .15;
   const own = (least, start) => (c, a, b, g, n, x, now, quick) => {
     if (SPOTS[a] && !api.spec(a, c)?.loan) return { why: '' }; const day = daily(c, a, b); if (quick && day < least) return {}; if (!n || !Number.isFinite(n.usual)) return { why: '历史不够' }; if (!n.same) return { why: '可能不是同一个币' };
     const dev = g - n.usual, f = flow(c, a, b, now, now + 8 * HOUR).sum, cost = x ? x.fees + x.spread : 200 * (api.fee[a] + api.fee[b]) + .1, net = (x ? x.inn - n.usual - x.exit - x.fees : dev - cost) + f, o = { dev, day, net };
-    return day < least ? { ...o, why: SPOTS[a] ? '扣掉利息不够多' : '费率不够高' } : dev < -.3 ? { ...o, why: '价差不在自己这边' } : net < start ? { ...o, why: x ? '扣完成本不够' : '等盘口' } : { ...o, ok: true, kind: SPOTS[a] ? api.spec(a, c).loan.day > .5 ? 'dry' : 'easy' : '' };
+    return day < least ? { ...o, why: SPOTS[a] ? '扣掉利息不够多' : '费率不够高' } : dev < -.3 ? { ...o, why: '价差不在自己这边' } : net < start ? { ...o, why: x ? '扣完成本不够' : '等盘口' } : { ...o, ok: true, kind: SPOTS[a] ? api.spec(a, c).loan.day > DRY ? 'dry' : 'easy' : '' };
   };
   LOOK.loan = own(1, .5); LOOK.spot = own(.5, .3);
   // The funding of the last eight hours as it was really settled, short at a and long at b, in %.
