@@ -23,11 +23,12 @@ async function get(url, headers, text) {
 // ---- State: what has been recorded already, what is being recorded, what is waited for ----
 let state = { v: 1, since: born, alive: born, done: [], active: [], arts: [], got: {} }; try { const s = JSON.parse(fs.readFileSync(F('state.json'), 'utf8')); if (s.v === 1) state = { ...state, ...s }; } catch { /* the first time */ }
 const wasAlive = state.alive; function save() { state.alive = Date.now(); try { fs.writeFileSync(F('state.new'), J(state)); fs.renameSync(F('state.new'), F('state.json')); } catch (e) { fault('文件', e); } }
-let results = lines('results.jsonl'), lags = lines('lag.jsonl').slice(-3000), offset = null, test = null, dropped = 0;
+const clocks = {}; let results = lines('results.jsonl'), lags = lines('lag.jsonl').slice(-3000), offset = null, test = null, dropped = 0;
 
 // ---- Connections ----
 const { links, connect, drop } = require('./link.cjs')({ dropped: (v, why) => { if (v === 'Tree News') feedLost(why); else lost(v); } });
-const V = require('./arb-venues.cjs')({ get, log, connect, drop: k => { const r = links.get(k); if (r) drop(r); }, cut() { }, ws: Object.fromEntries([['Binance', 'wss://fstream.binance.com/public/ws'], ['Bybit', 'wss://stream.bybit.com/v5/public/linear'], ['OKX', 'wss://ws.okx.com:8443/ws/v5/public']].map(([v, u]) => [v, at(u)])), book: (v, c, b, a, t) => onBook(v, c, b, a, t) });
+const V = require('./arb-venues.cjs')({ get, log, connect, drop: k => { const r = links.get(k); if (r) drop(r); }, cut() { }, ws: Object.fromEntries([['Binance', 'wss://fstream.binance.com/public/ws'], ['Bybit', 'wss://stream.bybit.com/v5/public/linear'], ['OKX', 'wss://ws.okx.com:8443/ws/v5/public']].map(([v, u]) => [v, at(u)])), book: (v, c, b, a, t) => onBook(v, c, b, a, t),
+  keep: v => [...tapes.values()].flatMap(t => t.ev.venues?.[v] || []) }); // the contract as it was when the news came, until the sums are done
 const VENUES = ['Binance', 'Bybit', 'OKX'];
 
 // ---- Recording: one packed file per coin and exchange, a new one after every start ----
@@ -94,19 +95,21 @@ const isTest = ev => !!ev.test;
 async function begin(ev) {
   const t = { ev, dir: path.join(TAPE, ev.id), series: new Map(), size: 0 }; tapes.set(ev.id, t); fs.mkdirSync(t.dir, { recursive: true });
   if (!ev.venues) {
-    ev.venues = {}; await Promise.all(VENUES.map(async v => { if (!V.spec[v].size) await tried(v + ' 合约', () => V.specs(v)); const l = ev.coins.map(c => V.spec[v].get(B.split(c)[0])).filter(x => x && !x.rwa); if (l.length) { ev.venues[v] = l.map(x => ({ coin: x.coin, id: x.id, step: x.step, min: x.min, usd: x.usd, ends: x.ends > 1 ? x.ends : 0 })); lines_(); const from = Math.min(ev.release, ev.seen) - 15000; for (const x of l) { tried(v + ' 盘口', () => snap(t, v, x.coin)); setTimeout(() => fill(t, v, x.coin, from, Date.now()), 2500); } } }));
+    ev.venues = {}; await Promise.all(VENUES.map(async v => { if (!V.spec[v].size) await tried(v + ' 合约', () => V.specs(v)); const l = ev.coins.map(c => V.spec[v].get(B.split(c)[0])).filter(x => x && !x.rwa); if (l.length) { ev.venues[v] = l.map(x => ({ coin: x.coin, id: x.id, step: x.step, min: x.min, usd: x.usd, f: x.f, unit: x.unit, rwa: false, ends: x.ends > 1 ? x.ends : 0 })); lines_(); const from = Math.min(ev.release, ev.seen) - 15000; for (const x of l) { tried(v + ' 盘口', () => snap(t, v, x.coin)); setTimeout(() => fill(t, v, x.coin, from, Date.now()), 2500); } } }));
     fs.writeFileSync(path.join(t.dir, 'event.json'), J(ev)); log(isTest(ev) ? 'self-test' : 'DELISTING ' + ev.title, 'from', ev.src, 'after', ev.seen - ev.release, 'ms', VENUES.map(v => v + ' ' + (ev.venues[v]?.length || 0)).join(', '));
-  } else { lines_(); for (const v of VENUES) for (const x of ev.venues[v] || []) setTimeout(() => fill(t, v, x.coin, wasAlive - 10000, Date.now()), 2500); } // after a restart: what was missed
+  } else { for (const v of VENUES) V.hold(v); lines_(); for (const v of VENUES) for (const x of ev.venues[v] || []) setTimeout(() => fill(t, v, x.coin, wasAlive - 10000, Date.now()), 2500); } // after a restart: what was missed
 }
 function delisting(title, src, seen, release, verified) {
   const coins = B.delist(title); if (!coins) return; const key = B.norm(title), old = state.active.find(e => e.key === key); if (old) { if (verified && !old.verified) { old.verified = true; old.release = release; old.until = release + B.HOLD + TUNE.tail; save(); } return; }
-  if (state.done.includes(key)) { const r = verified && results.find(r => B.norm(r.title) === key && !r.verified); if (r) { r.verified = true; append('results.jsonl', r); } return; }
+  if (state.done.includes(key)) { const r = verified && results.find(r => B.norm(r.title) === key && !r.verified); if (r) { r.verified = true; again(r, release).catch(e => fault('算账', e)); } return; }
   if (seen - release > 30 * MIN) return; const ev = { id: new Date(seen).toISOString().slice(0, 19).replace(/\D/g, '') + '-' + coins.slice(0, 3).join('-'), key, title, coins, src, seen, release, verified, until: release + B.HOLD + TUNE.tail };
   state.done = [...state.done, key].slice(-300); state.active.push(ev); save(); begin(ev).then(save).catch(e => fault('录音', e));
 }
+// The exchange's own time came only after the sums were done: B's minute, what counts as late and the delays hang on it, so all is worked out again.
+async function again(old, release) { const dir = path.join(TAPE, old.id), f = path.join(dir, 'event.json'); let r = null; if (fs.existsSync(f)) { fs.writeFileSync(f, J({ ...JSON.parse(fs.readFileSync(f, 'utf8')), release, verified: true })); r = await count(dir); } r ||= { ...old, verified: true }; results = [...results.filter(x => x.id !== old.id), r]; append('results.jsonl', r); log('counted again', old.id); }
 async function finish(t) {
-  const ev = t.ev; t.closed = true; lines_();
-  for (const v of VENUES) for (const c of ev.venues?.[v] || []) { const x = V.spec[v].get(c.coin) || { id: c.id, coin: c.coin, f: B.split(c.id.split('-')[0].replace(/USDT$/, ''))[1] }, s = series(t, v, c.coin), a = Math.floor((ev.release - MIN) / MIN) * MIN; for (let n = 0; n < 3; n++) if (await tried(v + ' 分钟线', async () => { s.z.write(J(['k', (await HIGHS[v](x, a, ev.until)).map(k => [k[0], k[1] / x.f])]) + '\n'); return true; })) break; for (let n = 0; n < 3; n++) if (await tried(v + ' 资金费', async () => { s.z.write(J(['f', V.spec[v].has(c.coin) ? await V.settled(v, c.coin, a) : []]) + '\n'); return true; })) break; }
+  const ev = t.ev; t.closed = true; tapes.set(ev.id, t); for (const v of VENUES) V.hold(v); lines_();
+  for (const v of VENUES) for (const c of ev.venues?.[v] || []) { const x = V.spec[v].get(c.coin), s = series(t, v, c.coin), a = Math.floor((ev.release - MIN) / MIN) * MIN; for (let n = 0; n < 3; n++) if (await tried(v + ' 分钟线', async () => { s.z.write(J(['k', (await HIGHS[v](x, a, ev.until)).map(k => [k[0], k[1] / x.f])]) + '\n'); return true; })) break; let paid = false; for (let n = 0; n < 3 && !paid; n++) paid = await tried(v + ' 资金费', async () => { s.z.write(J(['f', await V.settled(v, c.coin, a)]) + '\n'); return true; }); if (!paid) s.z.write(J(['x']) + '\n'); for (const o of clocks[v] || []) s.z.write(J(['o', ...o]) + '\n'); }
   await Promise.all([...t.series.values()].map(s => new Promise(ok => { s.file.on('close', ok); s.z.end(); setTimeout(ok, 20000).unref(); }))); fs.writeFileSync(path.join(t.dir, 'event.json'), J({ ...ev, dropped, filled: t.filled || 0 }));
   const r = await count(t.dir); tapes.delete(ev.id); if (isTest(ev)) { test = r ? { t: ev.seen, ok: VENUES.filter(v => ev.venues[v]).map(v => { const c = r.coins.find(c => c.venue === v), a = c.A || c.C; return [v, c.trades, c.books, c.gaps, a ? (a.usd ? `${a.why} ${a.usd.toFixed(0)}` : a.why) : '']; }), wait: ['A', 'B', 'C'].map(k => r.coins.find(c => c[k])?.[k].waited ?? null) } : { t: ev.seen, ok: [], issue: '没算出来' }; return; }
   if (r) { r.verified = ev.verified; results.push(r); append('results.jsonl', r); log('counted', ev.id, J(r.accounts)); state.active = state.active.filter(e => e.id !== ev.id); save(); } else { ev.failed = (ev.failed || 0) + 1; ev.counted = Date.now(); if (ev.failed > 5) { state.active = state.active.filter(e => e.id !== ev.id); fault('算账', ev.id + ' 算不出来，录音还在'); } save(); }
@@ -150,7 +153,9 @@ const OTHERS = {
   nvidia: [30000, async () => rss(await get('https://nvidianews.nvidia.com/releases.xml', {}, true))],
 };
 for (const [k, [ms, f]] of Object.entries(OTHERS)) { const look = async () => { await tried(k + ' 公告', async () => { const l = await f(), got = Date.now(), old = state.got[k]; const names = l.map(x => B.norm(x[0]) + '|' + (x[2] || '')); if (old) l.forEach((x, i) => { if (!old.includes(names[i])) news({ got, from: k, title: clip(x[0], 600), url: clip(x[1], 300), t: x[2] || null }); }); state.got[k] = [...new Set([...names, ...old || []])].slice(0, 150); }); setTimeout(look, ms).unref(); }; setTimeout(look, 3000).unref(); }
-async function clock() { await tried('时钟', async () => { const a = Date.now(), t = (await get('https://fapi.binance.com/fapi/v1/time')).serverTime, b = Date.now(); offset = Math.round(t - (a + b) / 2); }); }
+// Every exchange's clock against ours, [ahead by ms, way there and back]: the last six of each go into every recording.
+const TIME = { Binance: ['https://fapi.binance.com/fapi/v1/time', q => q.serverTime], Bybit: ['https://api.bybit.com/v5/market/time', q => q.result.timeNano / 1e6], OKX: ['https://www.okx.com/api/v5/public/time', q => +q.data[0].ts] };
+async function clock() { for (const v of VENUES) await tried(v + ' 时钟', async () => { for (let i = 0; i < 2; i++) { const a = Date.now(), t = TIME[v][1](await get(TIME[v][0])), b = Date.now(); if (!(t > 1e12)) throw Error('no time'); if (i) clocks[v] = [...clocks[v] || [], [Math.round(t - (a + b) / 2), b - a]].slice(-6); } }); offset = Object.fromEntries(VENUES.map(v => [v, clocks[v]?.at(-1)?.[0] ?? null])); }
 
 // ---- Running ----
 (async () => { for (;;) { for (const v of VENUES) await tried(v + ' 合约', () => V.specs(v)); await sleep(TUNE.specs); } })();

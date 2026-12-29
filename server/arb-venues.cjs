@@ -21,7 +21,9 @@ const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x =>
 // api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
 module.exports = function createVenues(api) {
   const spec = Object.fromEntries(ALL.map(v => [v, new Map()])), byId = Object.fromEntries(ALL.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
-  const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } return l.length; };
+  const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } hold(v); return l.length; };
+  // api.keep(v): contracts of a recording under way; the exchange may drop them from its list meanwhile, and after a restart the list is not there yet.
+  function hold(v) { for (const x of api.keep?.(v) || []) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } }
   const one = (id, base, x) => { const [coin, f] = split(base); return { id, coin, f, ...x }; };
   // unit: real coins in one unit of size at the exchange; step, min in real coins; rwa: a share, metal or index, not a coin.
   const SPECS = {
@@ -171,6 +173,6 @@ module.exports = function createVenues(api) {
     const gone = [...old].filter(c => !next.has(c)), more = [...next].filter(c => !old.has(c));
     for (const [l, o] of [[gone, false], [more, true]]) if (l.length) for (const m of w.sub(l.map(c => id(v, c)).filter(Boolean), o)) ws.send(m); for (const c of gone) { parts.delete(v + '|' + id(v, c)); had.delete(v + '|' + id(v, c)); api.cut?.(v, c); }
   }
-  return { NAMES, SPOT, ALL, FEE, spec, specs, loans, clear, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
+  return { NAMES, SPOT, ALL, FEE, spec, specs, hold, loans, clear, quotes, funding, volumes, candles, settled, chains, CHAINS: Object.keys(CHAINS), books, silent, lastBook: v => last[v], want: v => want[v] };
 };
 Object.assign(module.exports, { NAMES, SPOT, ALL, FEE, split });
