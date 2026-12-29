@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V134 · 全球行情终端</title>
+<title>V135 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1294,7 +1294,8 @@ async function fillLive(c){
  if(!c.bars?.length||c.filling)return;c.filling=true;const gen=c.gen;
  try{const step=chartIntervals[c.interval],h=c.bars.findIndex((b,i,a)=>i&&b.t-a[i-1].t>step*1.5),need=Math.ceil((Date.now()-c.bars.at(h>0?h-1:-1).t)/step)+2,rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+c.interval+'&limit='+Math.min(600,Math.max(60,need||0)),6000);if(!chartAlive(c)||c.gen!==gen||!Array.isArray(rows))return;
   const by=new Map(c.bars.map(b=>[b.t,b]));
-  for(const k of rows)if(+k[6]<Date.now()-1500&&!by.get(+k[0])?.closed)by.set(+k[0],{t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:+k[6],closed:true});
+  // V135: one that has another after it is finished, whatever this device's clock says (0.2 s slow was enough to leave the last candle as it stood).
+  for(const [i,k] of rows.entries())if((i<rows.length-1||+k[6]<Date.now()-1500)&&!by.get(+k[0])?.closed)by.set(+k[0],{t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:+k[6],closed:true});
   const all=[...by.values()].sort((a,b)=>a.t-b.t);c.bars=all.slice(-600);if(all.length>600)cvdPast(c);queueLive(c);
  }catch{}finally{c.filling=false;}
 }
@@ -3085,8 +3086,10 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // like any other (or already here as an unexplained one). If nobody saw it go - it was listed when the page came up - it is taken off the
  // books; should the money come in after all, spot() knows it by cfg.off. Until V129 such a payment stayed and showed as profit.
  function callOff(f){
-  if(f.back)return false;f.back=1;const now=Date.now(),y=cfg.flows.find(y=>y.by===f.by&&y.id[0]==='j'&&y.usd*f.usd<0&&Math.abs(y.usd+f.usd)<=Math.max(1,Math.abs(f.usd)*.02)&&y.t>=f.t&&y.t<f.t+3*DAY);
-  if(y){delete y.guess;return true;}
+  if(f.back)return false;f.back=1;const now=Date.now(),y=cfg.flows.find(y=>y.by===f.by&&y.id[0]==='j'&&!y.ret&&y.usd*f.usd<0&&Math.abs(y.usd+f.usd)<=Math.max(1,Math.abs(f.usd)*.02)&&y.t>=f.t&&y.t<f.t+3*DAY);
+  if(y){delete y.guess;y.ret=f.id;return true;} // V135: one return belongs to one payment
+  // V135: with contracts open nothing is guessed, so money that was back before the exchange called it off stands in drift: it has come.
+  const l=drift[f.by]||[],i=f.moved?l.findIndex(z=>z.t>=f.t&&Math.abs(z.v+f.usd)<=Math.max(.5,Math.abs(f.usd)*.002)):-1;if(i>=0){cfg.flows.push({id:f.id+'r',t:l[i].t,s:f.s,q:-f.q,usd:-f.usd,by:f.by,used:1,ret:f.id});l.splice(i,1);return true;}
   if(f.moved){cfg.flows.push({id:f.id+'r',t:now,s:f.s,q:-f.q,usd:-f.usd,by:f.by,wait:now,ret:f.id});return true;}
   cfg.flows=cfg.flows.filter(x=>x!==f);amend(f.t,f.usd);cfg.off=[...(cfg.off||[]).filter(x=>now-x.at<3*DAY),{f,at:now}].slice(-20);return true;
  }

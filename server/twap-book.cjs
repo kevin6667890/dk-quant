@@ -31,7 +31,7 @@ function run(e) {
   }
   function result() {
     const over = last >= e.end, price = over && had && sure() ? area / had : null, o = { key: key(e), venue: e.venue, id: e.id, end: e.end, v: RV, over, missing: Math.round(missing() / 1000), gaps, trades, worst: +(worst * 100).toFixed(2), signal, fill, miss: miss || (signal && !fill && over ? '没成交' : undefined), settle: price };
-    if (fill && price) { const fee = RULE.fee[e.venue] * (fill.cost + fill.qty * price), funding = [...funds].reduce((s, [a, r]) => a > fill.t && a <= e.end ? s - signal.sign * r * fill.qty * price : s, 0), gross = signal.sign * fill.qty * (price - fill.price); Object.assign(o, { gross, fee, funding, net: gross - fee + funding, pct: (gross - fee + funding) / fill.cost * 100 }); }
+    if (fill && price) { const fee = RULE.fee[e.venue] * (fill.cost + fill.qty * price), funding = [...funds].reduce((s, [a, r]) => a > fill.t && a <= e.end ? s - signal.sign * r * fill.qty * price : s, 0), gross = signal.sign * fill.qty * (price - fill.price); Object.assign(o, { gross, fee, ...(funds.size ? { funding, net: gross - fee + funding, pct: (gross - fee + funding) / fill.cost * 100 } : { funding: null }) }); } // never told a rate: unknown is not zero, so there is no result (the account counts only those with net)
     return o;
   }
   return { push, result, last: () => last };

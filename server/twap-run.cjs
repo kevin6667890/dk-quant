@@ -58,7 +58,7 @@ function start(e) {
 async function look(h) {
   const now = Date.now(), e = h.e; h.r.late(); if (e.venue !== 'OKX') return;
   if (now - h.indexAt > 3000 && now - h.asked > 3000) { h.asked = now; await tried('OKX 指数', async () => { const x = (await get(OKX + 'market/index-tickers?instId=' + e.index)).data[0]; if (x?.instId === e.index) h.put({ kind: 'index', t: Date.now(), ts: +x.ts, p: +x.idxPx, asked: 1 }); }); }
-  if (now - h.fundAt > TUNE.fund) { h.fundAt = now; await tried('OKX 费率', async () => { const x = (await get(OKX + 'public/funding-rate?instId=' + e.id)).data[0]; h.put({ kind: 'fund', t: Date.now(), r: +x.fundingRate, at: +x.fundingTime }); }); }
+  if (now - h.fundAt > TUNE.fund) { h.fundAt = now; await tried('OKX 费率', async () => { const x = (await get(OKX + 'public/funding-rate?instId=' + e.id)).data[0]; h.put({ kind: 'fund', t: Date.now(), r: x.fundingRate ? +x.fundingRate : null, at: +x.fundingTime }); }); }
 }
 async function finish(k, h) {
   if (asked[h.e.venue] < h.e.end + TUNE.after) { await list(); if (asked[h.e.venue] < h.e.end) { h.next = Date.now() + MIN; return; } } const x = rows[h.e.venue].find(a => a.id === h.e.id), still = !!x?.live, r = { ...h.m.result(), by: h.e.by, still, at: Date.now() }; if (still && Date.now() < h.e.end + 10 * MIN && x.end === h.e.end) { h.next = Date.now() + MIN; return; } // the list may be a little late

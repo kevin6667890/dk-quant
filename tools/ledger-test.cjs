@@ -24,6 +24,12 @@ let now = T; const later = ms => { now += ms; }, list = (...l) => l.map(([id, q,
   { // back before the list says so
     now = T + 36e5; const d = device(); await d.addFlows('okx', []); d.bal(10000); later(6e4); const t = now; await d.addFlows('okx', list(['w1', -500, t])); d.bal(9500); later(6e4); d.bal(10000); later(6e4); await d.addFlows('okx', list(['w1', 0, t])); is('back before it is listed as called off', d.sum(T) === 0, d.cfg.flows); later(6e4); d.bal(10000); is('and it stays so', d.sum(T) === 0);
   }
+  { // V135: with contracts open: the balance is back first, the exchange says so a minute later
+    now = T + 36e5; const d = device(); await d.addFlows('okx', []); d.bal(10000, 'okx', true); later(6e4); const t = now; await d.addFlows('okx', list(['w1', -500, t])); d.bal(9500, 'okx', true); is('contracts open: seen to go', d.sum(T) === -500, d.cfg.flows); later(6e4); d.bal(10000, 'okx', true); later(6e4); await d.addFlows('okx', list(['w1', 0, t])); is('contracts open: back before it is listed as called off', d.sum(T) === 0, d.cfg.flows); later(6e4); d.bal(10000, 'okx', true); is('and it stays so there', d.sum(T) === 0);
+  }
+  { // V135: two alike, both called off, the money of one is back
+    now = T + 36e5; const d = device(); await d.addFlows('okx', []); d.bal(10000); later(6e4); const t = now; await d.addFlows('okx', list(['w1', -500, t], ['w2', -500, t])); d.bal(9000); later(6e4); d.bal(9500); later(6e4); await d.addFlows('okx', list(['w1', 0, t], ['w2', 0, t])); is('two alike called off, one is back: the other is still out', d.sum(T) === -500, d.cfg.flows); later(6e4); d.bal(10000); is('both back: nothing left', d.sum(T) === 0, d.cfg.flows);
+  }
   { // still waiting: never left
     now = T + 36e5; const d = device(); await d.addFlows('okx', []); d.bal(10000); later(6e4); const t = now; await d.addFlows('okx', list(['w1', -500, t])); is('waiting: counts nothing', d.sum(T) === 0 && d.cfg.flows[0].wait > 0); later(6e4); await d.addFlows('okx', list(['w1', 0, t])); is('called off while waiting: gone', !d.cfg.flows.length);
   }
