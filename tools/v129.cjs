@@ -22,6 +22,8 @@ for (const l of [100, 600, 900]) { const r = run({ rate: () => 12500, late: () =
 { const r = run({ rate: () => 12500, late: (i, s) => i % 18750 ? usual(i) : 600 }); is('20:11: 12,500 a second and one slow fill every 1.5 s', r.paints > 250 && r.gap < 200 && r.behind < 400, j(r)); }
 for (const n of [25000, 50000]) { const r = run({ rate: () => n, late: i => i % 100 ? usual(i) : 900 }); is(`${n} a second, 1% slow`, r.paints > 250 && r.gap < 200, j(r)); } { const r = run({ rate: () => 50000, late: () => 2500, secs: 10, from: 4 }); is('50,000 a second, all 2.5 s late: more than there is room for, and it still runs', r.paints > 250 && r.gap < 200, j(r)); }
 { const r = run({ rate: s => s < 4 ? 60 : s < 7 ? 12500 : 60, late: (i, s) => s < 4 ? usual(i) : s < 7 && i % 10 < 3 ? 1500 + i % 300 : usual(i), secs: 16, from: 3.5 }); is('a jump: from 60 to 12,500 a second with 30% of them 1.5 s late, and back', r.gap < 400 && r.behind < 900, j(r)); }
+// V133: a small packet with one fill 1.5 s late (Gemini, 29 December)
+{ const r = run({ rate: () => 150, late: i => i % 300 ? usual(i) : 1500 }), u = run({ rate: () => 150, late: usual }); is('150 a second and one that is 1.5 s late every 2 s: the others do not wait for it', r.behind < u.behind + 50 && r.gap < 200, j([r, u])); }
 // V130: more than the room for 60,000: all must come on the list, none twice, and the time it is behind has an end.
 { const r = run({ rate: () => 50000, late: i => i % 20 ? usual(i) : 2500, secs: 10, from: 4 }); is('70,000 waiting are too many: what is over goes on the list at once', r.most > 60000 && r.forced > 0, j(r)); }
 console.log(ok, 'ok', wrong, 'wrong'); process.exit(wrong ? 1 : 0);
