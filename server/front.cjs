@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
 });
 // The other process decides who may come in (origin, places per address): its line is opened first, the page is let in if that works.
 const wss = new WebSocket.Server({
-  server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 4096 },
+  server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 256 }, // since program 66: everything but the smallest is packed. In a burst the way across the Pacific takes one more round trip (0.15 s) for every doubling of what has to go; trades became four times smaller, the book three times
   verifyClient: ({ req }, done) => {
     const h = {}; for (const k of ['origin', 'x-forwarded-for']) if (req.headers[k]) h[k] = req.headers[k]; let said = false; const say1 = ok => { if (!said) { said = true; done(ok, 401); } };
     const b = req.dkBack = new WebSocket(`ws://127.0.0.1:${port}/liq`, { headers: h, perMessageDeflate: false }); b.held = []; b.on('message', m => { const t = String(m), c = b.page; if (!c) { b.held.push(t); return; } if (c.bufferedAmount > 262144 && /^\{"k":"[qk]"/.test(t) && !ended(t)) return; pass(c, t); }); // a slow line: quotes and candles are skipped, newer ones follow. The last picture of a candle has no newer one
