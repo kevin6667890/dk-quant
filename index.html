@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V135 · 全球行情终端</title>
+<title>V136 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3676,11 +3676,18 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function send(){if(!sub||!set)return;safeStorage.set(KEY,JSON.stringify(set));const j=sub.toJSON().keys;post({a:'set',p:j.p256dh,au:j.auth,set:{...set,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,syms:pushSyms()}});}
  // The coins of this device's home page, unless a list of its own was typed in.
  const pushSyms=()=>set.own&&set.syms?.length?set.syms:coins().map(a=>a.binance);
+ // V136: the list the server has of this device, as it last said, and the one asked for last. Compared every 5 s while the page is looked at:
+ // until V135 only once, five seconds after opening, so a coin taken off the home page went on being announced if that one moment was missed.
+ let known='',tried='',triedAt=0;const listed=l=>[...l].sort().join();
+ setInterval(()=>{
+  if(!can||busy||document.hidden||$('settings').classList.contains('visible')||!saved()||!homeLinked())return;const now=Date.now();if(!sub){if(now-triedAt>60000){triedAt=now;open();}return;}
+  if(!set||set.own)return;const l=listed(pushSyms());if(l===known||l===tried&&now-triedAt<60000)return;tried=l;triedAt=now;resent=false;post({a:'key'});
+ },5000);
  const later=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(send,500);};
  window.dkPush=q=>{
   clearTimeout(asked);serverKey=q.key;busy=false;
   if(q.err)note=q.err;else if(q.test===true)note='已发出，几秒内会弹出来';else if(q.test===false)note='没发出去：'+q.why;
-  if(q.on){set={...DEF,...q.set};safeStorage.set(KEY,JSON.stringify(set));if(!set.own&&[...set.syms].sort().join()!==[...pushSyms()].sort().join()&&!resent){resent=true;send();}}
+  if(q.on){set={...DEF,...q.set};safeStorage.set(KEY,JSON.stringify(set));known=listed(set.syms);if(!set.own&&[...set.syms].sort().join()!==[...pushSyms()].sort().join()&&!resent){resent=true;send();}}
   else if(sub&&!q.err&&saved()){set={...DEF,...saved()};send();return;} // the server has lost this phone: register it again
   render();
  };

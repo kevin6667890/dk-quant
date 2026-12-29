@@ -137,6 +137,8 @@ module.exports = function createPush(api) {
     index(); save(); tell(ws, u);
   }
   index();
-  return { trade, liq, message, tell: note, watched: () => watched, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
+  // For the owner, with the key: whose list has what. No address, only which push service.
+  const lists = () => S.subs.map(u => ({ to: new URL(u.ep).hostname, since: new Date(u.at).toISOString(), lastSent: u.ok ? new Date(u.ok).toISOString() : null, changed: u.set.at || null, ...u.set, lately: Object.entries(u.sent).filter(([, x]) => Date.now() - x.t < 86400000).map(([k, x]) => [k, new Date(x.t).toISOString().slice(11, 19), +x.m.toFixed(2)]) }));
+  return { lists, trade, liq, message, tell: note, watched: () => watched, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
 };
 module.exports.encrypt = encrypt;
