@@ -1,5 +1,5 @@
 'use strict';
-// Programs beside the main one, seen from liq.cjs: event-run.cjs (announcements), keep-run.cjs (data that cannot be fetched later) and twap-run.cjs (contracts that end). Starts
+// Programs beside the main one, seen from liq.cjs: event-run.cjs (announcements), keep-run.cjs (data that cannot be fetched later), twap-run.cjs (contracts that end) and snap-run.cjs (Hyperliquid's accounts). Starts
 // one, starts it again when it ends or when its files change, and passes its state on to /status.
 // api: { log, dir, off (tests), name, files (the first is run), env (what the folder is called for it), first: ms until the first start }
 const { fork } = require('child_process'), fs = require('fs'), path = require('path'), MIN = 60000;
@@ -14,5 +14,5 @@ module.exports = function createSide(api) {
   }
   const watch = setInterval(() => { if (!child || code() === mine) return; api.log(name, 'new version'); const c = child; child = null; status = null; c.kill('SIGTERM'); wait = 5000; again(3000); }, 5000); watch.unref();
   if (!api.off) again(api.first || 30000); // the quotes first
-  return { mb: () => status?.mb || 0, status: () => ({ on: !!child, starts, minutes: child ? Math.round((Date.now() - since) / MIN) : 0, ...status }), stop() { stopped = true; clearTimeout(timer); clearInterval(watch); child?.kill('SIGTERM'); }, start };
+  return { send(q) { if (!child?.connected) return false; child.send(q, () => { }); return true; }, mb: () => status?.mb || 0, status: () => ({ on: !!child, starts, minutes: child ? Math.round((Date.now() - since) / MIN) : 0, ...status }), stop() { stopped = true; clearTimeout(timer); clearInterval(watch); child?.kill('SIGTERM'); }, start };
 };

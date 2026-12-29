@@ -1,8 +1,8 @@
 'use strict';
 // Trades of nine more venues for the tape (the order book stays with the four in flow.cjs).
 // Gate, HTX, Aster and Bitfinex get a connection per chart; Kraken, Deribit, dYdX and Lighter are already read in full for their
-// liquidations (liq.cjs), Hyperliquid for its accounts (whales.cjs), and only passed on. Paradex pushes in a binary format only and is left out.
-const J = JSON.stringify, KEEP = 30000;
+// liquidations (liq.cjs), and only passed on. Hyperliquid too while its accounts are watched (whales.cjs, hyper.cjs), else it has a connection per chart. Paradex pushes in a binary format only and is left out.
+const { LIVE } = require('./hyper.cjs'), J = JSON.stringify, KEEP = 30000;
 const VENUES = ['Gate', 'HTX', 'Aster', 'Hyperliquid', 'Bitfinex', 'Kraken', 'Deribit', 'dYdX', 'Lighter'];
 // Some venues trade a thousand of a cheap coin as one: 1000PEPE, kPEPE. Returns the coin and how many of it.
 function unit(name) { let m = /^(10{3,6})(?=[A-Z])(.+)$/.exec(name); if (m) return [m[2], +m[1]]; m = /^k([A-Z]{3,})$/.exec(name); return m ? [m[1], 1000] : [name, 1]; }
@@ -16,6 +16,7 @@ module.exports = function createTrades(api) {
     async Aster() { put('Aster', (await getJSON('https://fapi.asterdex.com/fapi/v1/exchangeInfo')).symbols.filter(a => a.status === 'TRADING' && a.symbol.endsWith('USDT')).map(a => [a.symbol.slice(0, -4), a.symbol])); },
     async Bitfinex() { put('Bitfinex', (await getJSON('https://api-pub.bitfinex.com/v2/conf/pub:list:pair:futures'))[0].filter(s => s.endsWith('F0:USTF0')).map(s => [s.slice(0, -8), 't' + s])); },
   };
+  if (!LIVE) load.Hyperliquid = async () => { const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: J({ type: 'meta' }), signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Error('HTTP ' + r.status); put('Hyperliquid', (await r.json()).universe.filter(a => !a.isDelisted).map(a => [a.name, a.name])); };
   async function keep(v) { for (; ;) { let wait = 3600000; try { await load[v](); } catch (e) { log(v, 'trade list:', e.message); wait = lists[v] ? 600000 : 30000; } await new Promise(r => setTimeout(r, wait)); } }
   const find = (v, coin) => {
     if (v !== 'Gate') return lists[v] ? lists[v].get(coin) || null : undefined; // undefined: not known yet
@@ -30,6 +31,7 @@ module.exports = function createTrades(api) {
     Aster: (s, add) => ({ url: `wss://fstream.asterdex.com/ws/${s.toLowerCase()}@aggTrade`, handle(d) { if (d.e === 'aggTrade' && d.s === s) add(d.a, d.p, d.q, d.T, !d.m); } }),
     Bitfinex: (s, add) => ({ url: 'wss://api-pub.bitfinex.com/ws/2', subs: () => [J({ event: 'subscribe', channel: 'trades', symbol: s })], handle(q) { if (Array.isArray(q) && q[1] === 'te') { const [id, t, n, p] = q[2]; add(id, p, Math.abs(n), t, n > 0); } } }),
   };
+  if (!LIVE) feeds.Hyperliquid = (s, add) => ({ url: 'wss://api.hyperliquid.xyz/ws', subs: () => [J({ method: 'subscribe', subscription: { type: 'trades', coin: s } })], ping: () => J({ method: 'ping' }), handle(q) { if (q.channel === 'trades') for (const t of q.data || []) if (t.coin === s) add(t.tid, t.px, t.sz, t.time, t.side === 'B'); } });
   return {
     VENUES, unit,
     start() { for (const v of Object.keys(load)) keep(v); },

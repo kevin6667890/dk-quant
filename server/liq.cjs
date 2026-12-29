@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 67;
+const VERSION = 68;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -223,11 +223,11 @@ const hl = require('./hl.cjs')({ log, dir: path.join(path.dirname(FILE), 'hl'), 
 // What was recognised at once against the file of that hour: fill by fill, by the exchange's own numbers (match in hl.cjs).
 let liveRate = null, liveSince = 0; // since when the live list has the fill numbers
 function caught(t, big) {
-  if (t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows, whales.why); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
+  if (whales.off || t < liveSince || t < Date.now() - 6 * 3600000 || !big.length) return; const r = require('./hl.cjs').match(big, live.filter(x => x.fills && x.t >= t - 60000 && x.t < t + 3660000), t, whales.knows, whales.why); liveRate = { hour: new Date(t).toISOString().slice(0, 13), ...r };
   log('Hyperliquid live list against the file:', J(liveRate)); whales.note({ t: Date.now(), check: liveRate });
 }
 // The arbitrage simulation is a program of its own; here is only the line to it (arb.cjs).
-const arb = require('./arb.cjs')({ log, dir: path.join(path.dirname(FILE), 'arb'), others: () => Math.round(process.memoryUsage().rss / 1048576) + flow.late().mb + heard.mb() + kept.mb() + ends.mb(), sendTo: (ws, t) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(t); }, off: !!process.env.DK_NO_ARB });
+const arb = require('./arb.cjs')({ log, dir: path.join(path.dirname(FILE), 'arb'), others: () => Math.round(process.memoryUsage().rss / 1048576) + flow.late().mb + heard.mb() + kept.mb() + ends.mb() + snap.mb(), sendTo: (ws, t) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(t); }, off: !!process.env.DK_NO_ARB });
 // Listening to announcements and recording what follows a delisting: a program of its own as well (event.cjs).
 const side = require('./event.cjs'), heard = side({ log, name: 'event', files: ['event-run.cjs', 'event-book.cjs', 'arb-venues.cjs', 'link.cjs'], env: 'DK_EVENT', dir: path.join(path.dirname(FILE), 'event'), off: !!process.env.DK_NO_EVENT });
 // How contracts end that are being delisted, and what one paper trade would have made (twap-run.cjs, twap-book.cjs).
@@ -240,13 +240,14 @@ const download = require('./download.cjs')({ log, late: d => hl.files().filter((
   if (kind === '1') { back(); l.pop(); } else if (kind === '7') while (l.length < 7) back(); else if (kind !== '0') { const m = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== m) { l.shift(); break; } } if (kind === 'l') { l.length = 1; back(); l.pop(); const p = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== p) { l.shift(); break; } } } }
   return l.map(d => ({ ...d, day: name(d.start + 3600000) })); } });
 const sync = require('./sync.cjs')({ file: path.join(path.dirname(FILE), 'sync.json'), log, sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
-const whales = require('./whales.cjs')({ connect, log, clients: () => wss.clients, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
+const hyper = require('./hyper.cjs'), snap = side({ log, name: 'snap', files: ['snap-run.cjs'], env: 'DK_SNAP', dir: path.dirname(FILE), first: 90000, off: hyper.LIVE || !!process.env.DK_NO_SNAP });
+const whales = !hyper.LIVE ? hyper.quiet(snap) : require('./whales.cjs')({ connect, log, clients: () => wss.clients, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
 const traders = require('./traders.cjs')({ log, dir: path.join(path.dirname(FILE), 'traders'), ask: b => whales.low(b), holding: u => whales.holding(u), live: () => live });
 const lag = require('./lag.cjs')({ log, dir: path.join(path.dirname(FILE), 'lag'), lags: () => flow.lags() });
 const levels = require('./levels.cjs')({ log, dir: path.join(path.dirname(FILE), 'levels'), version: VERSION, ages: c => whales.ages(c), levels: c => whales.levels(c), mark: c => whales.mark(c) });
 
 const mem = require('./mem.cjs'); let lastLive = null;
-const follow = require('./follow.cjs')({ connect, drop: k => { const r = links.get(k); if (r) drop(r); }, log, dir: path.join(path.dirname(FILE), 'follow'), tell: push.tell, clients: () => wss.clients, ask: b => whales.ask(b), sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
+const follow = !hyper.LIVE ? hyper.unfollowed : require('./follow.cjs')({ connect, drop: k => { const r = links.get(k); if (r) drop(r); }, log, dir: path.join(path.dirname(FILE), 'follow'), tell: push.tell, clients: () => wss.clients, ask: b => whales.ask(b), sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
 const counts = () => ({ rows: S.rows.length, seen: S.seen.size, buckets: S.buckets.size, links: links.size, live: live.length, ...whales.parts() });
 setInterval(() => { const up = (Date.now() - started) / 60000; if (up < 61 ? Math.round(up) % 5 === 0 : Math.round(up) % 60 === 0) { lastLive = { min: Math.round(up), ...mem.live(), pools: mem.pools(), parts: counts() }; journal.add('mem', lastLive); } }, 60000);
 mem.guard(450, () => stop('memory'));
@@ -287,7 +288,8 @@ async function startParadex() {
   let ids = []; const since = new Map();
   for (let i = 0; ; i++) {
     try {
-      if (!ids.length) { ids = ((await getJSON('https://api.prod.paradex.trade/v1/markets')).results || []).map(a => a.symbol).filter(s => String(s).endsWith('-USD-PERP') && BASICS.includes(baseOf(s))); if (!ids.length) throw Error('no markets'); }
+      if (!ids.length) { for (const b of BASICS) ids.push(...((await getJSON(`https://api.prod.paradex.trade/v1/markets?market=${b}-USD-PERP`).catch(() => null))?.results || []).map(a => a.symbol)); // one by one: the whole list has all options, 29 MB, and reading it stopped everything for 0.35 s
+      if (!ids.length) throw Error('no markets'); }
       const s = ids[i % ids.length], start = since.get(s) || Date.now() - 60000, end = Date.now(); let cursor = '';
       for (let j = 0; j < 3; j++) {
         const q = cursor ? { cursor } : { market: s, start_at: String(Math.max(start, end - 300000)), end_at: String(end), page_size: '1000' };
@@ -355,17 +357,28 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, follow: follow.status(), arb: arb.status(), event: heard.status(), keep: kept.status(), twap: ends.status(), depth: flow.late().depth, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: { ...flow.home(), ...home.status() }, push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, follow: follow.status(), arb: arb.status(), event: heard.status(), keep: kept.status(), twap: ends.status(), snap: snap.status(), depth: flow.late().depth, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: { ...flow.home(), ...home.status() }, push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/status\?d=/.test(req.url)) { // Caddy passes only /status and /liq
     download.send(req.url, res); return; }
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
   const key = new URL(req.url, 'http://x').searchParams.get('pages'), ask = new URL(req.url, 'http://x').searchParams, own = key == null ? null : home.pages(key), what = ['log', 'runs'].find(k => ask.has(k)), out = key == null ? status() : own && what ? journal.read(what, ask.get(what)) : own;
+  if (own && ask.has('file')) { files(ask.get('file'), res); return; }
   if (out == null) { res.writeHead(403); res.end(); return; }
   if (typeof out === 'string') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(out); return; }
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(out, null, 1));
 });
+// What was recorded, for the copy in the private data repository, only with the key: file=whales/ the names and sizes, file=whales/2026-12-28.jsonl.gz one of them.
+// Only folders with market data; never the files beside them (phones, settings).
+const KEPT = ['whales', 'levels', 'snap', 'lag', 'depth', 'keep', 'twap', 'event', 'oi', 'liq', 'hl', 'arb', 'log'];
+async function files(name, res) {
+  const m = /^(\w+)\/([\w-][\w.-]*)?$/.exec(name), dir = m && KEPT.includes(m[1]) && path.join(path.dirname(FILE), m[1]); if (!dir) { res.writeHead(400); res.end(); return; }
+  try {
+    if (!m[2]) { const l = []; for (const f of await fs.promises.readdir(dir)) { const s = await fs.promises.stat(path.join(dir, f)); if (s.isFile()) l.push([f, s.size]); } res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(J(l)); return; }
+    const f = path.join(dir, m[2]), s = await fs.promises.lstat(f); if (!s.isFile()) throw Error('no file'); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': s.size, 'Cache-Control': 'no-store' }); const r = fs.createReadStream(f, { end: Math.max(0, s.size - 1) }); r.on('error', () => res.destroy()); res.on('close', () => r.destroy()); r.pipe(res);
+  } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+}
 const wss = new WebSocket.Server({
   server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 4096 },
   // Caddy writes the visitor's address; without one it is this machine itself. One address gets 12 places, so nobody can take all 50.
@@ -376,7 +389,7 @@ wss.on('connection', (ws, req) => { ws.dkIp = req.dkIp;
   ws.on('message', m => { let q; try { q = JSON.parse(m); } catch { return; } if (!q) return; if (q.op === 'okx' || q.op === 'bybit') { okxAccount.message(ws, q); return; } if (q.op === 'push') { push.message(ws, q).catch(e => log('push', e.message)); return; } if (arb.message(ws, q) || follow.message(ws, q) || home.message(ws, q) || board.message(ws, q) || whales.message(ws, q) || oi.message(ws, q) || traders.message(ws, q) || sync.message(ws, q)) return; });
   ws.on('close', () => { arb.closed(ws); home.closed(ws); sync.closed(ws); });
   if (queue.length) { clearTimeout(flushTimer); flush(); } // else a queued event would be in the snapshot and be sent again
-  ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()) }));
+  ws.ready = true; ws.send(JSON.stringify({ k: 'snap', d: snapshot(Date.now()), ...(hyper.LIVE ? {} : { off: 1 }) }));
 });
 function send(text) { for (const c of wss.clients) if (c.ready && c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(text); } }
 // bad: one of the three biggest venues has been down for 20 s, so pages should also listen by themselves.
@@ -390,18 +403,18 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop(why) { arb.stop(); heard.stop(); kept.stop(); ends.stop(); journal.stop(String(why || 'signal')); save(); hist.flush(); home.save(); sync.save(); hl.stop(); traders.stop(); follow.stop(); whales.stop(); process.exit(0); }
+function stop(why) { arb.stop(); heard.stop(); kept.stop(); ends.stop(); snap.stop(); journal.stop(String(why || 'signal')); save(); hist.flush(); home.save(); sync.save(); hl.stop(); traders.stop(); follow.stop(); whales.stop(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'hyper.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
 function journalState() {
   const m = process.memoryUsage(), l = [...links.values()], h = hist.status(), w = whales.status();
   return { memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, heapMB: Math.round(m.heapUsed / 1048576), pages: wss.clients.size, links: l.filter(r => r.state === '已连接').length + flow.links()[0] + '/' + (l.length + flow.links()[1]), down: [...l.filter(r => r.state !== '已连接').map(r => r.venue), ...flow.links()[2]].slice(0, 12), book: flow.late(), freeGB: h.freeGB, lostRows: h.lost, asked: w.asked, waiting: w.waiting, limited: w.limited, failed: w.failed, gone: w.gone, confirmed: w.confirmed, triggered: w.triggered };
 }
-journal.start(); for (const x of stalled) journal.add('stall', x); stalled = null; restore(); day(); hl.prepare(); traders.prepare(); { let l = []; try { l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)); } catch { } liveSince = l[0]?.since || Date.now(); l = l.filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } try { fs.writeFileSync(LIVE, [{ since: liveSince }, ...l].map(x => J(x) + '\n').join('')); } catch { } } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); levels.start(); lag.start(); traders.start();
+journal.start(); for (const x of stalled) journal.add('stall', x); stalled = null; restore(); day(); hl.prepare(); traders.prepare(); { let l = []; try { l = fs.readFileSync(LIVE, 'utf8').split('\n').filter(Boolean).map(s => JSON.parse(s)); } catch { } liveSince = l[0]?.since || Date.now(); l = l.filter(x => x.t > Date.now() - 6 * 3600000); for (const x of l) { live.push(x); board.part(x); } try { fs.writeFileSync(LIVE, [{ since: liveSince }, ...l].map(x => J(x) + '\n').join('')); } catch { } } board.load(); hist.start(); oi.start(); whales.start(); hl.start(); if (hyper.LIVE) { levels.start(); traders.start(); } lag.start();
 server.listen(0, '127.0.0.1', () => { log('listening on', PORT); flow.port(server.address().port); });
 startSimple(); startOKX(); startOkxFill(); startDeribit(); startParadex();
 keepList('OKX', async () => { await okxSpecs(); flow.specs(okx, gate); }); flow.start();

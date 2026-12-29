@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V133 · 全球行情终端</title>
+<title>V134 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2253,7 +2253,7 @@ const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回
 let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
 const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
-function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none);on.title=none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct()||vpOn());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
+function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none&&!window.dkOff);on.title=window.dkOff?'交易所大额爆仓（最近 10 分钟）':none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct()||vpOn());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
 function markSet(k){MARKS.on[k]=!MARKS.on[k];safeStorage.set(MARK_KEY,JSON.stringify(MARKS.on));for(const c of livePanels){markButtons(c);queueLive(c);}markAsk();}
 // V102: volume by price of what is on the screen (VPVR), iPad and computer, crypto only: for stocks Binance's volume says little.
 // Finer candles than the chart's own are read (at most 3,000), each one's volume is spread evenly from its low to its high.
@@ -2290,11 +2290,11 @@ function vpOver(k,put,rule){
 function markInit(c){
  const menu=c.host.querySelector('.mk-menu');menu.innerHTML=[...MARK_LIST,...(phoneMQ.matches?[]:[VP_ITEM])].map(([k,n,s])=>`<button type="button" data-k="${k}"><i></i><b>${n}</b><small>${s}</small></button>`).join('');
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
- c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;if(show){const v=MARKS.data.get(markCoin(c))?.cover;let p=menu.querySelector('p');if(!p)menu.append(p=document.createElement('p'));p.textContent='爆仓价和止损只来自 Hyperliquid'+(v?.long>0?`，不是全市场。它的 ${markCoin(c)} 持仓里，多单看得到 ${Math.round(v.long)}%，空单 ${Math.round(v.short)}%`:'，不是全市场');}};
+ c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;if(show){const v=MARKS.data.get(markCoin(c))?.cover;let p=menu.querySelector('p');if(!p)menu.append(p=document.createElement('p'));p.textContent=window.dkOff?'大户的爆仓价和止损线已经停了，数据隔几小时存一次':'爆仓价和止损只来自 Hyperliquid'+(v?.long>0?`，不是全市场。它的 ${markCoin(c)} 持仓里，多单看得到 ${Math.round(v.long)}%，空单 ${Math.round(v.short)}%`:'，不是全市场');}};
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
-function markAsk(){if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:4,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
+function markAsk(){if(window.dkOff){if(MARKS.data.size){MARKS.data.clear();for(const c of livePanels){markButtons(c);queueLive(c);}}return;}if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:4,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
 setInterval(markAsk,1000);
 // Every trade: a level that the price reaches is redrawn as passed at once, and the server is asked every 2.5 s for what became of it.
 function markTick(c,p){const d=MARKS.on.liq?MARKS.data.get(markCoin(c)):null;if(!d||d.none||!d.px)return;const was=[d.lo,d.hi];if(p<d.lo)d.lo=p;else if(p>d.hi)d.hi=p;else return;const hit=([i])=>{const v=Math.exp(i/2000);return v>was[1]&&v<=d.hi||v<was[0]&&v>=d.lo;};let any=false;for(const [k,l] of [['l',d.liq],['s',d.stops]])for(const x of l)if(hit(x)){any=true;markTouch(d,k+x[0]);}if(any){d.fast=Date.now()+20000;queueLive(c);}}
@@ -2810,7 +2810,7 @@ function mlServer(){
  try{ws=SV.ws=new WebSocket(ML_SERVER);}catch{gone();return;}
  ws.onmessage=e=>{
   if(SV.ws!==ws)return;SV.last=Date.now();SV.msgs=(SV.msgs||0)+1;let q;try{q=JSON.parse(e.data);}catch{return;}
-  if(q.k==='snap'){if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct&&!(SV.bad>0))mlDirectStop();homeReady();if(liveChart)flowAsk();}
+  if(q.k==='snap'){window.dkOff=!!q.off;if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct&&!(SV.bad>0))mlDirectStop();homeReady();if(liveChart)flowAsk();}
   else if(q.k==='h'){
    // Late heartbeats, or a server that lost its main venues: also listen directly. Events seen twice count once.
    const bad=Date.now()-q.t>6000||q.bad;SV.bad=bad?Math.max(1,(SV.bad||0)+1):Math.min(-1,(SV.bad||0)-1);
@@ -3816,7 +3816,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;const y=el.scrollTop;
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
-<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，实时列表里只有当场查到的':''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;if(y&&el.scrollTop!==y)el.scrollTop=y;
+<div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，'+(window.dkOff?'实时列表里没有':'实时列表里只有当场查到的'):''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;if(y&&el.scrollTop!==y)el.scrollTop=y;
  };
  window.dkBoardClose=()=>{if(el.hidden&&!parked)return false;show(false);return true;};
  // On a phone the board is part of the liquidation page: put aside with its place kept, asked nothing meanwhile, then shown again.
