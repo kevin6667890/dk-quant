@@ -18,7 +18,7 @@ function split(base) {
 const DECIMAL = { 'X-Gate-Size-Decimal': '1' }; // without it Gate leaves out what is less than a whole contract, in the rules and in the books
 const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x => x[0] > 0 && x[1] > 0);
 
-// api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, ws: { venue: url } }
+// api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, fast: Binance's books ten times a second instead of four (only the arbitrage simulation; event-run.cjs records as before), ws: { venue: url } }
 module.exports = function createVenues(api) {
   const spec = Object.fromEntries(ALL.map(v => [v, new Map()])), byId = Object.fromEntries(ALL.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
   const put = (v, l) => { if (l.length < 20) throw Error(v + ': only ' + l.length + ' contracts'); spec[v].clear(); byId[v].clear(); for (const x of l) if (!spec[v].has(x.coin)) { spec[v].set(x.coin, x); byId[v].set(x.id, x); } hold(v); return l.length; };
@@ -149,7 +149,7 @@ module.exports = function createVenues(api) {
   const redo = new Map(); function silent() { for (const v of ALL) if (on[v]?.ws?.readyState === 1 && now() - last[v] < 5000) for (const c of want[v]) { const x = spec[v].get(c), k = v + '|' + x?.id; if (!x) continue; if (!had.has(k)) had.set(k, now()); else if (now() - had.get(k) > 60000) again(v, x); } }
   function okx(v, x, whole, a) { const k = v + '|' + x.id, d = parts.get(k); if (!whole && d && a.prevSeqId != null && d.seq != null && +a.prevSeqId !== d.seq) { parts.delete(k); again(v, x); return; } changes(v, x, whole, a.bids, a.asks, a.ts); const n = parts.get(k); if (n && a.seqId != null) n.seq = +a.seqId; }
   const WS = {
-    Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20'), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
+    Binance: { url: 'wss://fstream.binance.com/public/ws', sub: (l, o) => [J({ method: o ? 'SUBSCRIBE' : 'UNSUBSCRIBE', params: l.map(x => x.toLowerCase() + '@depth20' + (api.fast ? '@100ms' : '')), id: 1 })], handle(q) { const x = q.e === 'depthUpdate' && byId.Binance.get(q.s); if (x) seen('Binance', x, q.b, q.a, q.T); } },
     // OKX: every change names the one before it (prevSeqId); if that is not the one we have, something was missed.
     OKX: { url: 'wss://ws.okx.com:8443/ws/v5/public', ping: () => 'ping', sub: (l, o) => [J({ op: o ? 'subscribe' : 'unsubscribe', args: l.map(x => ({ channel: 'books', instId: x })) })], handle(q) { const x = q.arg?.channel === 'books' && byId.OKX.get(q.arg.instId); if (x) for (const a of q.data || []) okx('OKX', x, q.action === 'snapshot', a); } },
     Bybit: {

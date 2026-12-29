@@ -6,9 +6,10 @@
 // Spot markets are exchanges of their own (api.spot: { name: the exchange }), used only by the two rules that pair a coin with the contract of the same
 // exchange: sold there means borrowed first, and the interest comes every hour as funding does.
 // Money: every rule has a paper account of its own (CAPITAL); one leg of one position is at most LEG dollars.
-const RV = 4; // the version of the rules, kept with every trade: change it with any threshold, and never mix two versions in one statement
+const RV = 5; // the version of the rules, kept with every trade: change it with any threshold, and never mix two versions in one statement
 const HOUR = 3600000, MIN = 60000, SIZES = [250, 500, 1000, 2000], LEG = 2000, CAPITAL = 10000, MAX_OPEN = 8, VOLUME = 1e6, SPOT_VOLUME = 3e5;
 const LATENCY = 150; // ms from a decision to the fill, on both legs: 5-12 ms for the prices, the way back, the exchange's own work, and room
+const STEADY = 500; // since version 5 (29 Dec 2026): ms that a chance has to stand, looked at again with every change of a book and every 100 ms, before anything is ordered. In version 4 most orders of 'gap' were filled on one side only: the price had just jumped and one book was older than the other
 const PROTECT = .001, SMALL = 100; // how far beyond the last level seen an order may go; the smallest fill worth keeping, in dollars
 const LEG_MOVE = .35, EDGE = MIN, CALM = 5 * MIN, THIN = .3; // a leg at 2x is near its end when its price has moved this far; ms around a settlement in which nobody can say whether one is still in (OKX takes up to a minute over it);
 // after a settlement the next rate is counted afresh and jumps about for some minutes: nothing is begun on it; a book is thin while closing costs this much more than its middle price
@@ -158,13 +159,15 @@ module.exports = function createEngine(api) {
   }
 
   // ---- Deciding ----
-  function enter(c, now, news) { // news: the exchanges whose books changed; only pairs with one of them can look different
+  const hold = new Map(), STEADY_MS = api.steady ?? STEADY; // rule, coin and pair -> since when it has been good without a break. api.steady: tests
+  function enter(c, now, news) { for (const [k, x] of hold.size > 300 ? hold : []) if (now - x.last > 2000) hold.delete(k); // news: the exchanges whose books changed; only pairs with one of them can look different
     const o = Q.get(c); if (!o || stock(c)) return; const vs = ALL.filter(v => o[v] && enough(o, v) && !delisted(c, v, now) && !limited(c, v, now)), k = {}; for (const v of vs) { const x = fresh(c, v, now); if (x) k[v] = x; }
     const l = Object.keys(k); if (l.length < 2) return; for (const rule in LOOK) {
       if (open(rule, c) || (cool.get(rule + '|' + c) || 0) > now) continue; const left = room(rule); if (left < SIZES[0]) continue; let best = null;
       for (const a of l) for (const b of l) {
-        if (a === b || !news.has(a) && !news.has(b) || pairOf(a, b) !== (RULES[rule].pair || 'perp')) continue; const g = gapOf(mid(k[a]), mid(k[b])), n = normal(c, a, b, now), first = LOOK[rule](c, a, b, g, n, null, now, true); if (!first.ok && first.why !== '扣完成本不够' && first.why !== '等盘口' && first.why !== '能多收的不够成本') continue;
-        for (const s of SIZES) { if (s > left) break; const x = price(c, a, b, s, k[a], k[b]); if (!x || RULES[rule].stop && x.fees + x.spread > RULES[rule].stop / 2) continue; /* going in and out at once would already be half the way to the stop */ const r = LOOK[rule](c, a, b, g, n, x, now); if (r.ok && !restless(c, a, b, now, rule === 'gap' ? MIN : CALM) && (!best || (r.pull ?? r.net) * x.usd > (best.r.pull ?? best.r.net) * best.x.usd)) best = { a, b, x, r, g, n }; }
+        if (a === b || !news.has(a) && !news.has(b) || pairOf(a, b) !== (RULES[rule].pair || 'perp')) continue; const pk = rule + '|' + c + '|' + a + '|' + b, h = hold.get(pk), from = h && now - h.last < 2000 ? h.t : now, steady = now - from >= STEADY_MS; hold.delete(pk); let on = false; const g = gapOf(mid(k[a]), mid(k[b])), n = normal(c, a, b, now), first = LOOK[rule](c, a, b, g, n, null, now, true); if (!first.ok && first.why !== '扣完成本不够' && first.why !== '等盘口' && first.why !== '能多收的不够成本') continue;
+        for (const s of SIZES) { if (s > left) break; const x = price(c, a, b, s, k[a], k[b]); if (!x || RULES[rule].stop && x.fees + x.spread > RULES[rule].stop / 2) continue; /* going in and out at once would already be half the way to the stop */ const r = LOOK[rule](c, a, b, g, n, x, now); if (r.ok && !restless(c, a, b, now, rule === 'gap' ? MIN : CALM)) { on = true; if (steady && (!best || (r.pull ?? r.net) * x.usd > (best.r.pull ?? best.r.net) * best.x.usd)) best = { a, b, x, r, g, n }; } }
+        if (on) { hold.set(pk, { t: from, last: now }); if (!steady) { let s = touched.get(c); if (!s) touched.set(c, s = new Set()); s.add(a).add(b); } }
       }
       if (!best) continue; const { a, b, x, r, g, n } = best; stat.signals++;
       pending.push({ rule, kind: r.kind || '', coin: c, a, b, q: x.q, usd: x.usd, lot: x.lot, at: now + LATENCY, t: now, sell: x.sell * (1 - PROTECT), buy: x.buy * (1 + PROTECT), exp: r.net, day: r.day || 0, dev: r.dev ?? 0, gap: g, usual: Number.isFinite(n?.usual) && r.kind !== 'close' ? n.usual : n?.month ?? 0, till: r.till || 0, shut: shut(c, a, b), rwa: !!(api.spec(a, c)?.rwa || api.spec(b, c)?.rwa) });
@@ -324,4 +327,4 @@ module.exports = function createEngine(api) {
   return { told: (v, c) => !!C.get(c) && v in C.get(c).at, quote, funding, volumes, levels, forget, asked, history, rates, chain, scan, step, touch, settle, due, point, view, save, load, wants: () => wants, watch: v => [...watch.keys()].filter(c => !v || watch.get(c) && (!SPOTS[v] || cash.has(c)) && enough(Q.get(c) || {}, v) || [...positions, ...pending, ...loose].some(p => p.coin === c && (p.a === v || p.b === v))), // of one exchange: where the coin is really traded, or a leg of ours is
     curve: () => curve, positions: () => positions, counts: () => ({ quotes: Q.size, books: B.size, hist: H.size, rates: R.size, chains: C.size, positions: positions.length, settling: settling.length, pending: pending.length, loose: loose.length }) };
 };
-Object.assign(module.exports, { take, lot, median, RULES, WHY, RV, LATENCY, CAPITAL, LEG });
+Object.assign(module.exports, { take, lot, median, RULES, WHY, RV, LATENCY, STEADY, CAPITAL, LEG });
