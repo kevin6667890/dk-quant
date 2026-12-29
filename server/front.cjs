@@ -23,6 +23,7 @@ back.on('message', q => {
   else if (q.s) for (const [m, l] of [[okx, q.s[0]], [gate, q.s[1]]]) for (const [k, v] of l) m.set(k, v);
   else if (q.v) { held = new Set(q.w); for (const v in q.v) links.set('main:' + v, { key: 'main:' + v, venue: v, state: q.v[v] ? '已连接' : '重连中' }); }
   else if (q.l) say({ l: q.l, a: flow.lags() });
+  else if (q.prof) require('./profile.cjs')(q.prof[1]).catch(e => ({ error: e.message })).then(a => say({ l: q.prof[0], a }));
 });
 back.on('exit', code => { depth.flush(); process.exit(code ?? 1); }); // a new version, or a fault: systemd starts both again
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { if (ending) return; ending = true; back.kill('SIGTERM'); setTimeout(() => process.exit(0), 8000); });

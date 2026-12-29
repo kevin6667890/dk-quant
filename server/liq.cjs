@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 68;
+const VERSION = 69;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -364,6 +364,7 @@ const server = http.createServer((req, res) => {
     download.send(req.url, res); return; }
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
   const key = new URL(req.url, 'http://x').searchParams.get('pages'), ask = new URL(req.url, 'http://x').searchParams, own = key == null ? null : home.pages(key), what = ['log', 'runs'].find(k => ask.has(k)), out = key == null ? status() : own && what ? journal.read(what, ask.get(what)) : own;
+  if (own && ask.has('profile')) { const w = ask.get('profile'), sec = Math.max(1, Math.min(60, +ask.get('sec') || 20)); (w === 'front' ? flow.profile(sec) : w === 'arb' ? arb.profile(sec) : require('./profile.cjs')(sec)).catch(e => ({ error: e.message })).then(a => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(J(a)); }); return; }
   if (own && ask.has('file')) { files(ask.get('file'), res); return; }
   if (out == null) { res.writeHead(403); res.end(); return; }
   if (typeof out === 'string') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(out); return; }
@@ -407,7 +408,7 @@ function stop(why) { arb.stop(); heard.stop(); kept.stop(); ends.stop(); snap.st
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'hyper.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'hyper.cjs'), path.join(__dirname, 'profile.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
 function journalState() {

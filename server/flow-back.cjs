@@ -12,6 +12,7 @@ module.exports = function createFlow(api) {
     specs(okx, gate) { say({ s: [[...okx].map(([k, v]) => [k, { ctVal: v.ctVal, ctMult: v.ctMult, state: v.state, ctType: v.ctType, settleCcy: v.settleCcy, ctValCcy: v.ctValCcy }]), [...gate]] }); },
     tap(...a) { if (!taps.length) setTimeout(() => { const x = taps; taps = []; say({ x }); }, 10); taps.push(a); },
     lags: () => new Promise(ok => { const id = ++n; asked.set(id, ok); say({ l: id }); setTimeout(() => { if (asked.delete(id)) ok({}); }, 5000); }),
+    profile: sec => new Promise(ok => { const id = ++n; asked.set(id, ok); say({ prof: [id, sec] }); setTimeout(() => { if (asked.delete(id)) ok({ error: 'no answer' }); }, 75000); }),
     status: () => last.status, links: () => last.links, home: () => last.home || {}, coins: () => last.coins || [], late: () => ({ lateMs: worst, mb: last.mb, depth: last.depth }),
   };
 };
