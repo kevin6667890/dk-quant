@@ -10,7 +10,7 @@ function own() { try { const s = fs.readFileSync(group + '/memory.stat', 'utf8')
 module.exports = function createArb(api) {
   let child = null, last = null, status = null, curve = null, starts = 0, wait = 5000, timer = 0, stopped = false, since = 0, paused = '', tight = 0, used = 0, slowed = 0; const pages = new Set(), code = () => { try { return FILES.map(f => fs.readFileSync(f, 'utf8')).join(); } catch { return ''; } }; let mine = code();
   function start() {
-    if (stopped || child) return; paused = ''; since = Date.now(); starts++; mine = code(); const c = child = fork(FILES[0], [], { env: { ...process.env, DK_ARB: api.dir, DK_BACK: '', MALLOC_ARENA_MAX: '2' }, execArgv: ['--max-old-space-size=110', '--max-semi-space-size=8', '--single-threaded-gc'] });
+    if (stopped || child) return; paused = ''; since = Date.now(); starts++; mine = code(); const c = child = fork(FILES[0], [], { env: { ...process.env, DK_ARB: api.dir, DK_BACK: '', MALLOC_ARENA_MAX: '2' }, execPath: 'nice', execArgv: ['-n', '10', process.execPath, '--max-old-space-size=110', '--max-semi-space-size=8', '--single-threaded-gc'] });
     c.on('message', q => { if (c !== child) return; if (q.log) api.log(q.log); if (q.status) status = q.status; if (q.curve) { curve = q.curve; for (const w of pages) api.sendTo(w, J({ k: 'arb', curve })); } if (q.view) { last = J({ k: 'arb', d: q.view }); for (const w of pages) api.sendTo(w, last); } });
     c.on('error', e => api.log('arbitrage:', e.message)); c.on('exit', n => { if (c !== child) return; child = null; last = null; if (stopped) return; wait = Date.now() - since > 10 * MIN ? 5000 : Math.min(10 * MIN, wait * 2); api.log('arbitrage simulation ended', n, 'again in', wait / 1000, 's'); again(wait); });
     if (pages.size) tell();

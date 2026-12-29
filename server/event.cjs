@@ -8,7 +8,7 @@ module.exports = function createSide(api) {
   let child = null, status = null, starts = 0, wait = 5000, timer = 0, since = 0, stopped = false; const code = () => { try { return FILES.map(f => fs.readFileSync(f, 'utf8')).join(); } catch { return ''; } }; let mine = code();
   const again = ms => { clearTimeout(timer); timer = setTimeout(start, ms); };
   function start() {
-    if (stopped || child) return; since = Date.now(); starts++; mine = code(); const c = child = fork(FILES[0], [], { env: { ...process.env, [api.env]: api.dir, DK_BACK: '', MALLOC_ARENA_MAX: '2' }, execArgv: ['--max-old-space-size=64', '--max-semi-space-size=4', '--single-threaded-gc'] });
+    if (stopped || child) return; since = Date.now(); starts++; mine = code(); const c = child = fork(FILES[0], [], { env: { ...process.env, [api.env]: api.dir, DK_BACK: '', MALLOC_ARENA_MAX: '2' }, execPath: 'nice', execArgv: ['-n', '10', process.execPath, '--max-old-space-size=64', '--max-semi-space-size=4', '--single-threaded-gc'] });
     c.on('message', q => { if (c !== child) return; if (q.log) api.log(q.log); if (q.status) status = q.status; }); c.on('error', e => api.log(name, e.message));
     c.on('exit', n => { if (c !== child) return; child = null; if (stopped) return; wait = Date.now() - since > 10 * MIN ? 5000 : Math.min(10 * MIN, wait * 2); api.log(name, 'ended', n, 'again in', wait / 1000, 's'); again(wait); });
   }

@@ -1,7 +1,7 @@
 'use strict';
 // Connections to the venues, for liq.cjs and for front.cjs; each has its own.
 // api: { dropped(venue, issue) }
-const WebSocket = require('ws'), zlib = require('zlib');
+const { timed } = require('./stall.cjs'), WebSocket = require('ws'), zlib = require('zlib');
 module.exports = function createLinks(api) {
   const links = new Map();
   async function getJSON(url) {
@@ -25,13 +25,14 @@ module.exports = function createLinks(api) {
     }, 20000);
     ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); (o.subs ? o.subs() : []).forEach((m, i) => { if (!o.pace) ws.send(m); else setTimeout(() => { if (ws.readyState === 1) ws.send(m); }, i * o.pace); }); });
     ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
-    ws.on('message', (data, binary) => {
+    ws.on('message', (data, binary) => timed(() => `message of ${venue}, ${Math.round(data.length / 1024)} KB`, take, null, [data, binary]));
+    function take(data, binary) {
       if (rec.dead) return; rec.last = Date.now();
       let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : o.text ? o.text(String(data)) : data); } catch { return; }
       if (q.error || q.event === 'error' || q.success === false) { rec.issue = String(q.error?.message || q.error || q.msg || q.message || q.ret_msg || '订阅被拒绝').slice(0, 160); return; }
       if (o.alive ? o.alive(q) : q.op !== 'pong' && q.ret_msg !== 'pong') { if (o.patience) { rec.quick = rec.last - rec.data < o.stale / 4 ? (rec.quick || 0) + 1 : 0; if (rec.quick > 20) o.patience = 0; } rec.data = rec.last; }
       try { o.handle(q, ws); } catch (e) { rec.issue = 'parse: ' + e.message; }
-    });
+    }
     ws.on('error', e => { rec.issue = String(e.message).slice(0, 160); });
     ws.on('close', () => {
       clearInterval(beat); if (rec.dead) return; api.dropped(rec.venue, rec.issue); rec.state = '重连中'; rec.drops = (rec.drops || 0) + 1;
