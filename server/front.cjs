@@ -11,6 +11,7 @@ let port = 0, ending = false;
 const { links, connect, drop, getJSON } = require('./link.cjs')({ dropped: (v, issue) => say({ drop: [v, issue] }) }), okx = new Map(), gate = new Map();
 const flow = require('./flow.cjs')({ connect, drop, links, okx, gate, getJSON, log: (...a) => say({ log: a.map(text).join(' ') }), sendTo: pass });
 const depth = require('./depth.cjs')({ dir: path.join(process.env.STATE_DIRECTORY || __dirname, 'depth'), books: () => flow.books(), log: (...a) => say({ log: a.map(text).join(' ') }) });
+const ended = t => t.startsWith('{"k":"k"') && /,1,-?\d+\]\}$/.test(t); // home.cjs: x[8] is 1 when the candle is finished
 function pass(c, t) { if (c.readyState === 1) { if (c.bufferedAmount > 2e6) c.terminate(); else c.send(t); } }
 back.on('message', q => {
   if (q.x) for (const a of q.x) flow.tap(...a);
@@ -33,7 +34,7 @@ const wss = new WebSocket.Server({
   server, path: '/liq', maxPayload: 4096, perMessageDeflate: { threshold: 4096 },
   verifyClient: ({ req }, done) => {
     const h = {}; for (const k of ['origin', 'x-forwarded-for']) if (req.headers[k]) h[k] = req.headers[k]; let said = false; const say1 = ok => { if (!said) { said = true; done(ok, 401); } };
-    const b = req.dkBack = new WebSocket(`ws://127.0.0.1:${port}/liq`, { headers: h, perMessageDeflate: false }); b.held = []; b.on('message', m => { const t = String(m), c = b.page; if (!c) { b.held.push(t); return; } if (c.bufferedAmount > 262144 && /^\{"k":"[qk]"/.test(t)) return; pass(c, t); }); // a slow line: quotes and candles are skipped, newer ones follow
+    const b = req.dkBack = new WebSocket(`ws://127.0.0.1:${port}/liq`, { headers: h, perMessageDeflate: false }); b.held = []; b.on('message', m => { const t = String(m), c = b.page; if (!c) { b.held.push(t); return; } if (c.bufferedAmount > 262144 && /^\{"k":"[qk]"/.test(t) && !ended(t)) return; pass(c, t); }); // a slow line: quotes and candles are skipped, newer ones follow. The last picture of a candle has no newer one
     b.on('open', () => say1(true)); b.on('error', () => say1(false)); b.on('close', () => { say1(false); b.page?.terminate(); });
     req.socket.on('close', () => { if (!b.page) b.terminate(); });
   },

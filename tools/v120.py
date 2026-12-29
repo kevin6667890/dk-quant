@@ -51,9 +51,9 @@ try:
     load(ph,BASE+';'+LATER+";D.config[0].uid='u1'");ph.evaluate("$('settings').classList.remove('visible')");run(4);x=V(ph);ok('after a reload too',x['est']=='' and abs(D(ph)-D(pad))<1,x)
     sends.clear();run(6);ok('nothing is sent when nothing changes',not sends,sends)
     # A PC with its own, later record must not take turns with the iPad; the iPad stays the source.
-    pc=dev('pc',1600,900,BASE+';'+LATER,off);pc.evaluate("window.dkPnl.zero=(f=>()=>{const x=f();return x||{k:'2026-12-26',t:Date.parse('2026-12-26T05:01:30Z'),v:1,i:[],a:'x'}})(dkPnl.zero)");join(pad,pc);sends.clear();run(5);ok('two sources: the first stays, no ping-pong',sum(sends.values())==0 and abs(D(ph)-D(pad))<1,sends);node('pc','gone');pages.pop('pc').context.close()
+    pc=dev('pc',1600,900,BASE+';'+LATER,off);pc.evaluate("window.dkPnl.zero=(f=>()=>{const x=f();return x||{k:'2026-12-26',t:Date.parse('2026-12-26T05:01:30Z'),n:1,l:[],p:[],a:'x'}})(dkPnl.zero)");join(pad,pc);sends.clear();run(5);ok('two sources: the first stays, no ping-pong',sum(sends.values())==0 and abs(D(ph)-D(pad))<1,sends);node('pc','gone');pages.pop('pc').context.close()
     # The iPad is off; 250 more comes in, only the phone sees it. Then the price moves.
-    node('pad','gone');pd=pages.pop('pad');jump(ph,36e5);ph.evaluate("D.dep=[...D.dep,{depId:'21',ts:String(Date.now()-3e4),ccy:'USDT',amt:'250',state:'2'}];D.trading=[{details:[{ccy:'BTC',eq:'1'},{ccy:'USDT',eq:'1450'}]}]");ph.evaluate('again()');run(1.5);x=V(ph);ok('paid in while the iPad is off: no profit, and it says so',abs(D(ph)-500)<1 and x['est']=='' and '转入 $650.00' in x['src'],x)
+    node('pad','gone');pd=pages.pop('pad');jump(ph,36e5);ph.evaluate("D.dep=[...D.dep,{depId:'21',ts:String(Date.now()-3e4),ccy:'USDT',amt:'250',state:'2'}];D.trading=[{details:[{ccy:'BTC',eq:'1'},{ccy:'USDT',eq:'1450'}]}]");ph.evaluate('again()');run(1.5);x=V(ph);ok('paid in while the iPad is off: no profit, and it says so',abs(D(ph)-500)<1 and x['est']=='' and '转入 $1,450.00' in x['src'],x)
     ph.evaluate("px=45600;quote()");run(1.5);ok('and it moves with the price',abs(D(ph)-600)<1,V(ph))
     # Next day, nobody was open at midnight: an estimate again, no old figure.
     jump(ph,20*36e5);run(1.5);x=V(ph);ok('next day without a record: an estimate again',x['est']=='估算',x)

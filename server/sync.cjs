@@ -14,7 +14,7 @@ module.exports = function createSync(api) {
   function tidy() { const now = Date.now(); for (const [id, g] of groups) if (now - g.at > (g.n > 1 ? 400 : 60) * DAY) { groups.delete(id); dirty = true; } }
   setInterval(tidy, DAY / 4).unref();
   const often = (l, ms, max) => { const now = Date.now(); while (l.length && now - l[0] > ms) l.shift(); if (l.length >= max) return true; l.push(now); return false; };
-  function put(g, set) { const done = {}; if (set && typeof set === 'object') for (const k of FIELDS) if (Object.hasOwn(set, k) && J(set[k]) !== undefined && J(set[k]).length <= 1500) { g.set[k] = set[k]; done[k] = set[k]; } if (Object.keys(done).length) { g.at = Date.now(); stat.saved++; dirty = true; } return done; }
+  function put(g, set) { const done = {}; if (set && typeof set === 'object') for (const k of FIELDS) if (Object.hasOwn(set, k) && J(set[k]) !== undefined && J(set[k]).length <= (k === 'zero' ? 3600 : 1500)) { g.set[k] = set[k]; done[k] = set[k]; } if (Object.keys(done).length) { g.at = Date.now(); stat.saved++; dirty = true; } return done; }
   function leave(ws) { const id = ws.syncId; if (!id) return; ws.syncId = null; const m = live.get(id); if (m) { m.delete(ws); if (!m.size) live.delete(id); } }
   function enter(ws, id) { leave(ws); ws.syncId = id; members(id).add(ws); }
   function tell(id, from, set) { if (Object.keys(set).length) for (const c of members(id)) if (c !== from) api.sendTo(c, J({ k: 'y', set })); }

@@ -51,11 +51,11 @@ module.exports = function createHome(api) {
       const all = [...api.clients()], idle = [...candles].filter(([k]) => !all.some(w => w.homeCandles?.includes(k))).sort((a, b) => a[1].usedAt - b[1].usedAt)[0]; if (!idle) return null; const r = links.get(idle[1].key); if (r) drop(r); candles.delete(idle[0]);
     }
     c = { key: 'k:' + key, name: key, usedAt: Date.now(), last: null, opened: false }; candles.set(key, c);
-    const to = t => { for (const ws of api.clients()) if (ws.homeCandles?.includes(key) && ws.bufferedAmount < 262144) sendTo(ws, t); };
+    const to = (t, last) => { for (const ws of api.clients()) if (ws.homeCandles?.includes(key) && (last || ws.bufferedAmount < 262144)) sendTo(ws, t); }; // last: a finished candle comes only once
     connect(c.key, c.key, {
       url: `${BWS}/market/ws/${s.toLowerCase()}@kline_${i}`, stale: 300000,
       open: () => { if (c.opened) to(J({ k: 'g', s, i })); c.opened = true; }, // after a gap the page re-reads the last candles
-      handle: q => { const k = q.k; if (!k || q.s !== s) return; c.last = J({ k: 'k', s, i, e: q.E, x: [k.t, k.o, k.h, k.l, k.c, k.v, k.q, k.Q, k.x ? 1 : 0, k.L] }); to(c.last); },
+      handle: q => { const k = q.k; if (!k || q.s !== s) return; c.last = J({ k: 'k', s, i, e: q.E, x: [k.t, k.o, k.h, k.l, k.c, k.v, k.q, k.Q, k.x ? 1 : 0, k.L] }); to(c.last, k.x); },
     });
     return c;
   }

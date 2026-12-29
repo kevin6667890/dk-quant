@@ -106,8 +106,9 @@ module.exports = function createFlow(api) {
       const bb = best(st.b, true), ba = best(st.a, false);
       if (!(ba > bb)) { this.lost(v); if (st.b.size && st.a.size) ws.terminate(); return; }
       // Far levels pile up over days; keep 3% around the price (many times what is shown).
-      if (st.b.size > 5000) for (const p of st.b.keys()) if (p < bb * .97) st.b.delete(p);
-      if (st.a.size > 5000) for (const p of st.a.keys()) if (p > ba * 1.03) st.a.delete(p);
+      // What was thrown away is not known any more: the book reaches only that far (st.reach, Binance) until widen() has read it again.
+      if (st.b.size > 5000) { for (const p of st.b.keys()) if (p < bb * .97) st.b.delete(p); if (st.reach) st.reach[0] = Math.max(st.reach[0], bb * .97); }
+      if (st.a.size > 5000) { for (const p of st.a.keys()) if (p > ba * 1.03) st.a.delete(p); if (st.reach) st.reach[1] = Math.min(st.reach[1], ba * 1.03); }
       this.books.set(v, { b: st.b, a: st.a, bb, ba, at: Date.now() });
     }
 
@@ -145,7 +146,7 @@ module.exports = function createFlow(api) {
     frame(now, rows = ROWS, off = null) {
       const v = []; let bb = -Infinity, ba = Infinity;
       for (const n of VENUES) { const x = this.books.get(n); if (x && now - x.at <= STALE_BOOK) { v.push([n, x]); bb = Math.max(bb, x.bb); ba = Math.min(ba, x.ba); } }
-      if (!v.length) return null; const base = this.base2 = stepBase(bb, this.base2), step = off == null ? bookStep(bb) : LADDER[LADDER.indexOf(base) + off];
+      if (!v.length) return null; const base = this.base2 = stepBase(bb, this.base2), step = off == null ? bookStep(bb) : LADDER[Math.max(0, Math.min(LADDER.length - 1, LADDER.indexOf(base) + off))];
       const deep = this.deep && now - this.deep.at < 20000 ? this.deep : null, sets = [[], []]; let lo = -Infinity, hi = Infinity;
       for (const [n, x] of v) {
         let l = Infinity, h = -Infinity; for (const p of x.b.keys()) if (p < l) l = p; for (const p of x.a.keys()) if (p > h) h = p;

@@ -22,7 +22,8 @@ module.exports = function createPaper({ start = 10000, fee = .00045, slip = .000
       if (after !== 0 && Math.abs(after) > Math.abs(was) && Math.sign(z(c)) === Math.sign(want) && Math.abs(want) < Math.abs(z(c))) return; // he adds, we are full
       const d = want - z(c); if (Math.abs(d) * px < least && after !== 0) { stat.skipped++; return; } if (!d) return; const got = px2 ?? px * (1 + Math.sign(d) * slip); stat.slipped += Math.abs(d) * Math.abs(got - px); trade(c, d, got);
     },
-    fund(c, rate) { const p = z(c); if (!p) return; const v = -p * (mark.get(c) ?? pos.get(c).px) * rate; cash += v; stat.funding += v; },
+    // p: what was held on that hour, if it is not what is held now.
+    fund(c, rate, p = z(c)) { const px = mark.get(c) ?? pos.get(c)?.px; if (!p || !(px > 0)) return; const v = -p * px * rate; cash += v; stat.funding += v; },
     // He is out of a coin and we did not see it happen: out as well, at this price.
     out(c, px) { const p = pos.get(c); if (p) { mark.set(c, px); trade(c, -p.z, px * (1 - Math.sign(p.z) * slip)); } before.delete(c); },
     knows: c => mark.has(c) || before.has(c), dump: () => ({ cash, pos: [...pos], before: [...before], mark: [...mark], stat }), start,

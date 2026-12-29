@@ -29,6 +29,8 @@ function put(kind, v, all) {
 const pct = r => +(r * 100).toPrecision(5);
 async function rates() {
   for (const v of V.NAMES) await tried(v + ' 费率', async () => {
+    // Gate tells the time of the next settlement only with its contracts, which are read once an hour: once one has passed they are read again, or it would be missing for half an hour.
+    if (v === 'Gate' && [...V.spec.Gate.values()].some(x => !(x.next > Date.now()))) await tried('Gate 合约', () => V.specs('Gate'));
     const l = ['Binance', 'OKX'].includes(v) ? await V.funding(v) : (await V.quotes(v)).map(a => [a[0], a[4], a[5], a[6]]), next = v === 'Gate' ? new Map([...V.spec.Gate.values()].map(x => [x.coin, [x.next, x.h]])) : v === 'Bitget' ? new Map((await V.funding(v)).map(a => [a[0], [a[2], a[3]]])) : null, now = Date.now(), o = {};
     for (const [c, r, t, h] of l) { if (r == null || !Number.isFinite(+r)) continue; const m = next?.get(c) || [t, h]; o[c] = [pct(r), m[0] > now ? new Date(m[0]).toISOString().slice(11, 16) : null, m[1] || null]; } if (Object.keys(o).length < 50) throw Error('only ' + Object.keys(o).length); put('rates', v, o);
   });

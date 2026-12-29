@@ -7,7 +7,7 @@ if (!process.env.DK_BACK) { require('./front.cjs'); return; } // two processes: 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 63;
+const VERSION = 64;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -226,11 +226,13 @@ function caught(t, big) {
   log('Hyperliquid live list against the file:', J(liveRate)); whales.note({ t: Date.now(), check: liveRate });
 }
 // The arbitrage simulation is a program of its own; here is only the line to it (arb.cjs).
-const arb = require('./arb.cjs')({ log, dir: path.join(path.dirname(FILE), 'arb'), others: () => Math.round(process.memoryUsage().rss / 1048576) + flow.late().mb + heard.mb() + kept.mb(), sendTo: (ws, t) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(t); }, off: !!process.env.DK_NO_ARB });
+const arb = require('./arb.cjs')({ log, dir: path.join(path.dirname(FILE), 'arb'), others: () => Math.round(process.memoryUsage().rss / 1048576) + flow.late().mb + heard.mb() + kept.mb() + ends.mb(), sendTo: (ws, t) => { if (ws.readyState === 1 && ws.bufferedAmount < 262144) ws.send(t); }, off: !!process.env.DK_NO_ARB });
 // Listening to announcements and recording what follows a delisting: a program of its own as well (event.cjs).
-const side = require('./event.cjs'), heard = side({ log, name: 'event', files: ['event-run.cjs', 'event-book.cjs'], env: 'DK_EVENT', dir: path.join(path.dirname(FILE), 'event'), off: !!process.env.DK_NO_EVENT });
+const side = require('./event.cjs'), heard = side({ log, name: 'event', files: ['event-run.cjs', 'event-book.cjs', 'arb-venues.cjs', 'link.cjs'], env: 'DK_EVENT', dir: path.join(path.dirname(FILE), 'event'), off: !!process.env.DK_NO_EVENT });
+// How contracts end that are being delisted, and what one paper trade would have made (twap-run.cjs, twap-book.cjs).
+const ends = side({ log, name: 'twap', files: ['twap-run.cjs', 'twap-book.cjs', 'twap-events.json', 'link.cjs'], env: 'DK_TWAP', dir: path.join(path.dirname(FILE), 'twap'), first: 60000, off: !!process.env.DK_NO_TWAP });
 // Funding rates to come and deposits that are shut: kept, because nobody can fetch them later (keep-run.cjs).
-const kept = side({ log, name: 'keep', files: ['keep-run.cjs'], env: 'DK_KEEP', dir: path.join(path.dirname(FILE), 'keep'), first: 45000, off: !!process.env.DK_NO_KEEP });
+const kept = side({ log, name: 'keep', files: ['keep-run.cjs', 'arb-venues.cjs'], env: 'DK_KEEP', dir: path.join(path.dirname(FILE), 'keep'), first: 45000, off: !!process.env.DK_NO_KEEP });
 const board = require('./board.cjs')({ log, dir: path.join(path.dirname(FILE), 'liq'), dayOf, late: hl.files });
 const download = require('./download.cjs')({ log, late: d => hl.files().filter(([t]) => t >= d.start && t < d.end && t >= (board.first() ?? Infinity)).map(q => q[1]), dir: path.join(path.dirname(FILE), 'liq'), days(kind) { // oldest first
   const now = Date.now(), name = t => { const q = parts(t); return [q.year, q.month, q.day].map(v => String(v).padStart(2, '0')).join('-'); }, l = [dayOf(now)], back = () => l.unshift(dayOf(l[0].start - 3600000));
@@ -352,7 +354,7 @@ function status() {
     v.links++; if (r.state === '已连接') v.up++; v.drops += r.drops || 0; if (r.issue) v.issue = r.issue;
   }
   const m = process.memoryUsage(), d = day(now);
-  return { ok: true, version: VERSION, follow: follow.status(), arb: arb.status(), event: heard.status(), keep: kept.status(), depth: flow.late().depth, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
+  return { ok: true, version: VERSION, follow: follow.status(), arb: arb.status(), event: heard.status(), keep: kept.status(), twap: ends.status(), depth: flow.late().depth, upMinutes: Math.round((now - started) / 60000), memoryMB: Math.round(m.rss / 1048576) + flow.late().mb, clients: wss.clients.size, todayUSD: Math.round(d.h.flat().reduce((a, b) => a + b, 0)), dayStart: new Date(d.start).toISOString(), venues, flow: flow.status(), home: home.status(), push: push.status(), okx: okxAccount.status(), hist: hist.status(), oi: oi.status(), board: board.status(), hl: { ...hl.status(), live: live.length, liveRate }, whales: whales.status(), levels: levels.status(), lag: lag.status(), traders: traders.status(), mem: { ...mem.now(), live: lastLive }, sync: sync.status(), download: download.status(), journal: journal.status(), okxFill: { asked: okxFill.asked, failed: okxFill.failed, issue: okxFill.issue } };
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'GET' && /^\/status\?d=/.test(req.url)) { // Caddy passes only /status and /liq
@@ -387,7 +389,7 @@ setInterval(() => { for (const c of wss.clients) { if (!c.alive) { c.terminate()
 
 setInterval(() => { const cut = Math.floor(Date.now() / 60000) - WINDOW_MIN; for (const [k, v] of S.buckets) if (v.minute < cut) S.buckets.delete(k); day(); }, 60000);
 setInterval(save, 10000);
-function stop(why) { arb.stop(); heard.stop(); kept.stop(); journal.stop(String(why || 'signal')); save(); hist.flush(); home.save(); sync.save(); hl.stop(); traders.stop(); follow.stop(); whales.stop(); process.exit(0); }
+function stop(why) { arb.stop(); heard.stop(); kept.stop(); ends.stop(); journal.stop(String(why || 'signal')); save(); hist.flush(); home.save(); sync.save(); hl.stop(); traders.stop(); follow.stop(); whales.stop(); process.exit(0); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.

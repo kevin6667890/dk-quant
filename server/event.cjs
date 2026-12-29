@@ -1,5 +1,5 @@
 'use strict';
-// Programs beside the main one, seen from liq.cjs: event-run.cjs (announcements) and keep-run.cjs (data that cannot be fetched later). Starts
+// Programs beside the main one, seen from liq.cjs: event-run.cjs (announcements), keep-run.cjs (data that cannot be fetched later) and twap-run.cjs (contracts that end). Starts
 // one, starts it again when it ends or when its files change, and passes its state on to /status.
 // api: { log, dir, off (tests), name, files (the first is run), env (what the folder is called for it), first: ms until the first start }
 const { fork } = require('child_process'), fs = require('fs'), path = require('path'), MIN = 60000;

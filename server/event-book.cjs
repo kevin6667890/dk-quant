@@ -3,7 +3,8 @@
 // worked out from what event-run.cjs has recorded. Paper only. As a program: node event-book.cjs <folder of one recording> -> the result as JSON.
 // The rules are fixed before the first event. Any change of a number needs a new RV; results of different RV are never added up.
 // 2 (2026-12-28, before the first event): one clock for all, funding on what was held at that moment, no price from before the stop, see EVENT.md.
-const RV = 2, MIN = 60000, HOLD = 4 * 3600000, STOP = 1.2, WAIT = 150, TRY = 3000, FRESH = 1000, SOON = 300, BUDGET = 2000, LATE = 130000, OWN = .97, NOW = .98;
+// 3 (2026-12-29, before the first event): a trade we had received before we sold cannot stop us out; the minutes' highs are on our clock too.
+const RV = 3, MIN = 60000, HOLD = 4 * 3600000, STOP = 1.2, WAIT = 150, TRY = 3000, FRESH = 1000, SOON = 300, BUDGET = 2000, LATE = 130000, OWN = .97, NOW = .98;
 const FEE = { Binance: .0005, Bybit: .00055, OKX: .0005 }, DELAYS = [2, 3, 4, 5, 10, 30, 60, 120];
 const { split } = require('./arb-venues.cjs');
 
@@ -37,12 +38,13 @@ function account(x, o) {
   for (let T = go + WAIT; T <= go + TRY && T < shut && left > x.step / 2; T += 1000) { const b = bookAt(x.books, T, go + TRY); if (!b || b[0] >= shut) break; const bids = b[1][2], low = Math.max(ref * OWN, (bids[0]?.[0] || 0) * NOW), [q, usd] = eat(bids, left, x.step, eaten, b[0], p => p >= low); if (q > 0) { fills.push([b[0], q, usd]); left -= q; } if (b[0] > T) T = b[0]; }
   if (!fills.length) return { ...no('价格跑了，没卖到'), ref };
   const t0 = fills[0][0], end = Math.min(t0 + hold, shut), avg = t => { let q = 0, u = 0; for (const f of fills) if (f[0] <= t) { q += f[1]; u += f[2]; } return u / q; };
-  let hit = null, top = 0; let struck = 0; for (let i = from(x.trades, t0 - (x.off || 0)); i < x.trades.length; i++) { const [t, p, , got] = x.trades[i]; if (t > end) break; const a = p / avg(Math.max(t, t0)); if (a > top) top = a; if (a >= STOP) { hit = [Math.max(t, got || 0, t0), p]; struck = t; break; } }
+  let hit = null, top = 0; let struck = 0; for (let i = from(x.trades, t0 - (x.off || 0)); i < x.trades.length; i++) { const [t, p, , got] = x.trades[i]; if (t > end) break; if (t < t0 && got && got <= t0) continue; /* it was here before we sold */ const a = p / avg(Math.max(t, t0)); if (a > top) top = a; if (a >= STOP) { hit = [Math.max(t, got || 0, t0), p]; struck = t; if (t < t0) r.flags.push('止损的先后说不准'); break; } }
   // Where trades are missing, the minute's high tells whether the stop was reached; it counts if the trades that are known do not explain it.
-  let hole = null; for (const [a, b] of x.gaps) {
-    if (b <= t0 || a >= (hit ? hit[0] : end)) continue; const m = x.highs.filter(h => h[0] + MIN > Math.max(a, t0) && h[0] < Math.min(b, end)), need = avg(b) * STOP; let whole = true; for (let t = Math.floor(Math.max(a, t0) / MIN) * MIN; t < Math.min(b, end); t += MIN) if (!m.some(h => h[0] === t)) whole = false;
+  // The exchange's minutes on our clock begin `shift` earlier than ours.
+  const minute = t => Math.floor((t + (x.shift || 0)) / MIN) * MIN - (x.shift || 0); let hole = null; for (const [a, b] of x.gaps) {
+    if (b <= t0 || a >= (hit ? hit[0] : end)) continue; const m = x.highs.filter(h => h[0] + MIN > Math.max(a, t0) && h[0] < Math.min(b, end)), need = avg(b) * STOP; let whole = true; for (let t = minute(Math.max(a, t0)); t < Math.min(b, end); t += MIN) if (!m.some(h => h[0] === t)) whole = false;
     if (!whole) { r.flags.push('缺成交'); if (!hole || a < hole[0]) hole = [Math.max(a, t0), need]; continue; }
-    for (const [t, high] of m) if (high >= need) { let known = 0; for (let i = from(x.trades, t); i < x.trades.length && x.trades[i][0] < t + MIN; i++) known = Math.max(known, x.trades[i][1]); if (high > known * 1.0001) { r.flags.push('缺口里碰到止损'); if (!hole || a < hole[0]) hole = [Math.max(a, t0), high]; break; } }
+    for (const [t, high] of m) if (high >= need) { let known = 0; for (let i = from(x.trades, t - (x.off || 0)); i < x.trades.length && x.trades[i][0] < t + MIN + (x.off || 0); i++) known = Math.max(known, x.trades[i][1]); if (high > known * 1.0001) { r.flags.push('缺口里碰到止损'); if (!hole || a < hole[0]) hole = [Math.max(a, t0), high]; break; } }
   }
   const stopped = !!(hole || hit), start = hole ? hole[0] : hit ? hit[0] : end; if (stopped) fills = fills.filter(f => f[0] <= start); const q = fills.reduce((s, f) => s + f[1], 0), e = fills.reduce((s, f) => s + f[2], 0) / q;
   let out = 0, need = q, T = start + WAIT, done = start; const outs = []; if (hole) { out = q * hole[1]; need = 0; outs.push([start, q]); } else {
@@ -90,7 +92,7 @@ function parse(text, x) {
 }
 function tidy(x, venue) { // the exchange's order: by time, then by number where there is one; numbers that are missing are a gap
   // The exchange's clock against ours: the measurement with the shortest way there and back is the best; half of that way is what may be left over.
-  const c = (x.clocks || []).sort((a, b) => a[1] - b[1])[0], late = c ? c[0] : 0; x.off = c ? Math.min(100, Math.max(5, Math.ceil(c[1] / 2))) : 0; delete x.clocks; if (late) { for (const t of x.trades) t[0] -= late; for (const b of x.books) b[1] -= late; }
+  const c = (x.clocks || []).sort((a, b) => a[1] - b[1])[0], late = c ? c[0] : 0; x.off = c ? Math.min(100, Math.max(5, Math.ceil(c[1] / 2))) : 0; x.shift = late; delete x.clocks; if (late) { for (const t of x.trades) t[0] -= late; for (const b of x.books) b[1] -= late; x.highs = x.highs.map(h => [h[0] - late, h[1]]); }
   delete x.ids; const num = venue !== 'Bybit'; x.trades.forEach((t, i) => t.push(i)); x.trades.sort((a, b) => a[0] - b[0] || (num ? a[4] - b[4] : a[5] - b[5])); x.books.sort((a, b) => a[0] - b[0]);
   if (venue === 'Binance') for (let i = 1; i < x.trades.length; i++) if (x.trades[i][4] > x.trades[i - 1][4] + 1) x.gaps.push([x.trades[i - 1][0], x.trades[i][0]]); for (const t of x.trades) t.length = 4; return x;
 }

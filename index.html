@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V129 · 全球行情终端</title>
+<title>V130 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1237,6 +1237,7 @@ async function fallback(id){
    if(price<=0)continue;
    // If the primary feed recovered while backup request was in flight, don't replace its quote.
    if(s.provider.startsWith('腾讯财经')&&Date.now()-s.readAt<STOCK_INTERVAL*2)return;
+   if(+d.f86>1.6e9)s.quoteAt=d.f86*1000; // V130: a holiday shows by the date of the quote, from here too
    updateQuote(id,price,{prev:prev>0?prev:null,sourceTime:timeEM(d.f86),provider:'东方财富 · 备用行情'});
    refreshStatus();return;
   }catch(e){/* one source or symbol may not be reachable; try the next */}
@@ -1442,10 +1443,13 @@ config.motion=true; // price count animation is always on
 if([...$('period').options].some(o=>o.value===config.period))$('period').value=config.period;
 const saveConfig=()=>{safeStorage.set('terminal_pro_cfg',JSON.stringify(config))};
 const alertSettings={move:Number(config.move)||.3};
+let alertSkew=Infinity;
 function onNewTrade(id,price,stamp){
- const recv=Date.now();
- const prev=rollingPrices[id]||[];prev.push({t:recv,p:price});while(prev.length&&prev[0].t<recv-11000)prev.shift();rollingPrices[id]=prev;
- if(prev.length>=2&&recv-prev[0].t>=1000){const pct=100*(price/prev[0].p-1);if(Math.abs(pct)>=alertSettings.move)showAlert(id,pct,12000);}
+ // V130: ten seconds by the exchange's clock, not by when a trade got here: after a hitch half a minute's trades arrive at once.
+ // Trades that are much later than usual are history and warn of nothing.
+ const recv=Date.now(),t=stamp>0?stamp:recv;alertSkew=Math.min(alertSkew,recv-t);
+ const prev=rollingPrices[id]||[];if(prev.length&&t<prev.at(-1).t)return;prev.push({t,p:price});while(prev[0].t<t-10000)prev.shift();rollingPrices[id]=prev;
+ if(prev.length>=2&&t-prev[0].t>=1000&&recv-t-alertSkew<15000){const pct=100*(price/prev[0].p-1);if(Math.abs(pct)>=alertSettings.move)showAlert(id,pct,12000);}
 }
 function showAlert(id,pct,cooldown){
  const now=Date.now(),k=id+(pct>0);if(now-(alertsAt[k]||0)<cooldown)return;alertsAt[k]=now;const color=pct>0?'var(--up)':'var(--down)';
@@ -1615,7 +1619,8 @@ function queueLive(c){if(!chartAlive(c)||c.frame)return;c.frame=requestAnimation
 // The last candle, its volume bar, the live price and the OHLC line have their own light layer (queueTip).
 // The full chart (history, moving averages, BOLL, sub-panels) is redrawn on a new candle, on touch, when the last
 // candle outgrows what is drawn, and otherwise once a minute. Without the live layer (crosshair, panned) twice a second.
-const LIVE_DATA_MS=500,LIVE_IDLE_MS=60000;
+// V130: every five seconds as long as an indicator is on; averages, StochRSI and CVD stood still for up to a minute while the price moved.
+const LIVE_DATA_MS=500,LIVE_IND_MS=5000,LIVE_IDLE_MS=60000;
 function queueTip(c){
  if(!c.tipDraw||c.tipFrame||document.hidden)return;
  const tick=t=>{
@@ -1625,7 +1630,7 @@ function queueTip(c){
  };
  c.tipFrame=requestAnimationFrame(tick)
 }
-function queueLiveData(c,soon){queueTip(c);if(!chartAlive(c))return;const now=performance.now(),due=Math.max(now,(c.lastDraw||0)+(soon||!c.tipDraw?LIVE_DATA_MS:LIVE_IDLE_MS));
+function queueLiveData(c,soon){queueTip(c);if(!chartAlive(c))return;const now=performance.now(),due=Math.max(now,(c.lastDraw||0)+(soon||!c.tipDraw?LIVE_DATA_MS:c.ind&&Object.values(c.ind).some(Boolean)?LIVE_IND_MS:LIVE_IDLE_MS));
  if(c.dataTimer){if(due>=c.dataDue-1)return;clearTimeout(c.dataTimer);}
  c.dataDue=due;c.dataTimer=setTimeout(()=>{c.dataTimer=0;queueLive(c)},due-now);}
 // Frame-rate independent approach to a moving target; tau in ms.
@@ -1639,6 +1644,9 @@ function applyTick29(c,b){
 function liveTrade(id,p,t,fillId=null){
  for(const c of livePanels){if(c.id!==id||!t||t<c.latest?.t)continue;c.latest={p,t,fillId};applyTick29(c,c.bars.at(-1));markTick(c,p);queueLiveData(c)}
 }
+// V130: a new candle has begun although the last picture of the one before never came (a slow line), or one is missing in between: the finished
+// ones are read once, a moment later. Usually it has come by then and nothing is asked.
+function lastCheck(c){if(c.fixTimer)return;c.fixTimer=setTimeout(()=>{c.fixTimer=0;if(!chartAlive(c))return;const l=c.bars.slice(-60),step=chartIntervals[c.interval];if(l.some((b,i)=>i<l.length-1&&(!b.closed||l[i+1].t-b.t>step*1.5)))fillLive(c);},1700);}
 function mergeLive(c,b){
  const arr=c.bars,idx=arr.findIndex(x=>x.t===b.t),prev=arr.at(-1)?.t;
  if(idx>=0){
@@ -1648,16 +1656,18 @@ function mergeLive(c,b){
  b.c=old.c;b.event=old.event;b.fillId=old.fillId;
  }
  b.h=Math.max(b.h,old.h);b.l=Math.min(b.l,old.l);
+ // V130: within a candle these only grow, so an older picture cannot bring them down.
+ for(const k of ['v','q','bq'])if(old[k]>b[k])b[k]=old[k];
  }
  arr[idx]=b;
- }else{arr.push(b);arr.sort((a,b)=>a.t-b.t);if(arr.length>600){const x=arr.shift();if(c.cvdPre?.gen===c.gen){const l=c.cvdPre.list,d=cvdDay(arr[0].t);l.push([x.t,cvdNet(x)??0]);if(l[0][0]<d)c.cvdPre.list=l.filter(y=>y[0]>=d);}}}
+ }else{if(prev!=null&&b.t>prev)lastCheck(c);arr.push(b);arr.sort((a,b)=>a.t-b.t);if(arr.length>600){const x=arr.shift();if(c.cvdPre?.gen===c.gen){const l=c.cvdPre.list,d=cvdDay(arr[0].t);l.push([x.t,cvdNet(x)??0]);if(l[0][0]<d)c.cvdPre.list=l.filter(y=>y[0]>=d);}}}
  applyTick29(c,b);
  if(arr.at(-1)?.t!==prev||b.closed)queueLive(c);else queueLiveData(c)
 }
 async function loadLive(c,i){if(!chartAlive(c))return;c.tipDraw=null;if(c.tip)c.tip.hidden=true;c.gen++;const gen=c.gen;c.interval=i;c.pollOI?.(true);c.bars=[];c.offset=0;c.room=+roomSaved[roomKey(c)]||0;c.yPan=0;c.latest=null;c.abort?.abort();clearTimeout(c.retry);if(c.ws){c.ws.onclose=null;c.ws.close();c.ws=null;}const pick=c.host.querySelector('[data-interval]');if(pick&&pick.value!==i)pick.value=i;const status=c.host.querySelector('.lc-info');queueLive(c);
  const valid=()=>chartAlive(c)&&c.gen===gen;
  function socket(){if(!valid()||c.ws&&c.ws.readyState<2)return;try{const ws=c.ws=new WebSocket('wss://fstream.binance.com/market/ws/'+c.sym.toLowerCase()+'@kline_'+i);ws.onmessage=e=>{if(!valid()||c.ws!==ws)return;try{const q=JSON.parse(e.data),k=q.k;if(!k)return;mergeLive(c,{t:k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,q:+k.q,bq:+k.Q,closed:!!k.x,fillId:k.L,event:q.E||0});}catch{}};ws.onclose=()=>{if(valid()){status.textContent='币安K线断线 · 重连中';c.retry=setTimeout(()=>loadLive(c,i),1500);}};ws.onerror=()=>ws.close();}catch{c.retry=setTimeout(()=>loadLive(c,i),2000)}}
- c.kSocket=socket;if(HOME.direct)socket();else homeAsk();const started=Date.now();try{const data=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+i+'&limit=500',8000);if(!valid())return;if(!Array.isArray(data))throw Error('数据不可用');const existing=new Map(c.bars.map(b=>[b.t,b]));for(const k of data){const b={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:Math.min(+k[6],started)};if(!existing.has(b.t))existing.set(b.t,b);}c.bars=[...existing.values()].sort((a,b)=>a.t-b.t);if(c.latest)applyTick29(c,c.bars.at(-1));c.histFails=0;cvdPast(c);oiPast(c);queueLive(c);}catch(e){if(valid()){status.textContent='历史K线暂不可用 · 稍后重试';clearTimeout(c.retry);c.retry=setTimeout(()=>{if(valid())loadLive(c,i)},Math.min(30000,4000*2**Math.min(3,c.histFails=(c.histFails||0)+1)-4000));}}
+ c.kSocket=socket;if(HOME.direct)socket();else homeAsk();const started=Date.now();try{const data=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(c.sym)+'&interval='+i+'&limit=500',8000);if(!valid())return;if(!Array.isArray(data))throw Error('数据不可用');const existing=new Map(c.bars.map(b=>[b.t,b]));for(const k of data){const b={t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],bq:+k[10],event:Math.min(+k[6],started),closed:+k[6]<started-1500},had=existing.get(b.t);if(!had||b.closed&&!had.closed)existing.set(b.t,b);}c.bars=[...existing.values()].sort((a,b)=>a.t-b.t);if(c.latest)applyTick29(c,c.bars.at(-1));c.histFails=0;cvdPast(c);oiPast(c);queueLive(c);}catch(e){if(valid()){status.textContent='历史K线暂不可用 · 稍后重试';clearTimeout(c.retry);c.retry=setTimeout(()=>{if(valid())loadLive(c,i)},Math.min(30000,4000*2**Math.min(3,c.histFails=(c.histFails||0)+1)-4000));}}
 }
 // V14: indicators calculated from actual exchange candles; derivatives only while chart is open.
 const indicatorDefs=[['ma60','MA60','#78b4ff'],['ma200','MA200','#cf93ef'],['boll','BOLL 19,3','#aaaaaa'],['stoch','StochRSI 14,14,3,3','#bd91ee'],['oi','OI','#7ec8e3'],['cvd','CVD','#e8bc7a']];
@@ -1762,7 +1772,7 @@ function startMultiVenue(c){
  c.multiBooks=new Map();c.extraInbox=[];c.multiTradeStart=new Map();c.multiTradeOffline=new Set();
  const cleaners=c.extraCleanup,ac=new AbortController();cleaners.push(()=>ac.abort());
  function link(key,url,args,ping,handler,tradeVenue){
-  let ws,timer,watch,retry,stopped=false,attempt=0,last=0,opened=0;
+  let ws,timer,watch,retry,stopped=false,attempt=0,last=0,opened=0,refused=0;
   const isCurrent=s=>alive()&&!stopped&&s===ws;
   function clear(){clearInterval(timer);clearInterval(watch);clearTimeout(retry);}
   function lost(){c.multiBooks.delete(key);if(tradeVenue&&c.multiTradeStart.has(tradeVenue))c.multiTradeOffline.add(tradeVenue);}
@@ -1774,8 +1784,8 @@ function startMultiVenue(c){
    s.onmessage=e=>{
     if(!isCurrent(s))return;last=Date.now();if(e.data==='pong')return;
     let q;try{q=JSON.parse(key==='Bitget'?e.data.replace(/("(?:seq|pseq)"\s*:\s*)(\d+)/g,'$1"$2"'):e.data)}catch{return}
-    if(q.event==='error'||q.success===false){stopped=true;lost();clear();s.close();return;}
-    try{if(handler(q,memory,opened,()=>s.close()))attempt=0;}catch{s.close();}
+    if(q.event==='error'||q.success===false){if(++refused>=4)stopped=true;attempt=Math.max(attempt,2);lost();clear();s.close();return;} // V130: refused may be for the moment: three more tries
+    try{if(handler(q,memory,opened,()=>s.close()))attempt=refused=0;}catch{s.close();}
    };
    s.onerror=()=>s.close();
    s.onclose=()=>{clear();if(!isCurrent(s))return;lost();retry=setTimeout(connect,Math.min(30000,2000*2**Math.min(attempt++,4)));};
@@ -1803,7 +1813,7 @@ function startMultiVenue(c){
   if(seq!=null)m.seq=seq;
   for(const [dst,rows] of [[m.b,b],[m.a,a]])for(const [ps,vs] of rows||[]){const p=+ps,v=+vs*factor;if(!(p>0)||!Number.isFinite(v)||v<0)continue;if(v>0)dst.set(p,v);else dst.delete(p);}
   if(m.b.size>5000||m.a.size>5000){close();return false}
-  if(m.b.size&&m.a.size)c.multiBooks.set(key,{b:m.b,a:m.a,at:Date.now()});else c.multiBooks.delete(key);
+  if(m.b.size&&m.a.size)c.multiBooks.set(key,{b:m.b,a:m.a,at:Date.now(),close});else c.multiBooks.delete(key);
   return true;
  }
  link('Bybit-trade','wss://stream.bybit.com/v5/public/linear',{op:'subscribe',args:['publicTrade.'+sym]},JSON.stringify({op:'ping'}),(q,m,opened)=>{
@@ -1846,11 +1856,13 @@ function mergedVenueBook(c,now){
  const old=c.multiBookInputs;
  if(old&&old.length===inputs.length&&old.every((x,i)=>x[0]===inputs[i][0]&&x[1]===inputs[i][1]))return c.multiBookResult;
  const valid=[];let bestBid=-Infinity,bestAsk=Infinity;
- for(const [key,b] of inputs){const bid=b.bestBid??(b.b instanceof Map?bookBest(b.b,true):+b.b[0]?.[0]),ask=b.bestAsk??(b.a instanceof Map?bookBest(b.a,false):+b.a[0]?.[0]);if(!(bid>0&&ask>bid&&Number.isFinite(ask)))continue;valid.push([key,b]);bestBid=Math.max(bestBid,bid);bestAsk=Math.min(bestAsk,ask)}
+ for(const [key,b] of inputs){const bid=b.bestBid??(b.b instanceof Map?bookBest(b.b,true):+b.b[0]?.[0]),ask=b.bestAsk??(b.a instanceof Map?bookBest(b.a,false):+b.a[0]?.[0]);const cross=c.crossAt||(c.crossAt={});
+  // V130: bids above asks for a second and a half: a change was missed. That line starts again.
+  if(!(bid>0&&ask>bid&&Number.isFinite(ask))){if(now-(cross[key]||=now)>1500&&b.close){delete cross[key];c.multiBooks.delete(key);b.close();}continue;}delete cross[key];valid.push([key,b]);bestBid=Math.max(bestBid,bid);bestAsk=Math.min(bestAsk,ask)}
  const sources=valid.map(x=>x[0]).join('|');if(c.multiBookSources!==sources){c.multiBookSources=sources;c.bookMarkPrev=null;}
  c.multiBookInputs=inputs;if(!valid.length)return c.multiBookResult=null;
  if(valid.length===1)return c.multiBookResult=valid[0][1];
- function* rows(side){for(const [,b] of valid)yield* b[side]}
+ const rows=side=>({*[Symbol.iterator](){for(const [,b] of valid)yield* b[side]}}); // V130: can be read more than once; another step or number of rows reads it again
  return c.multiBookResult={b:rows('b'),a:rows('a'),bestBid,bestAsk,at:now,backup:valid.every(x=>x[1].backup)};
 }
 
@@ -1945,7 +1957,7 @@ function bookFx(c,side){
  };
 }
 function flowAsk(){if(SV.ready&&SV.ws?.readyState===1)try{SV.ws.send(JSON.stringify({op:'flow',s:liveChart?.sym||null,n:bookRows,o:bookOff}));}catch{}}
-function flowSwitch(c){c.bookMarkPrev=c.lastBook=null;c.tapeFloor=c.tape.reduce((m,x)=>Math.max(m,x.t),0);c.tapeQueue=[];c.extraInbox=[];c.tapeLag=null;c.tapeLags=[];c.tapeLastId=null;}
+function flowSwitch(c){c.bookMarkPrev=c.lastBook=null;tapeSeen(c,c.tape);c.tapeQueue=[];c.extraInbox=[];c.tapeLag=null;c.tapeLags=[];c.tapeLastId=null;}
 function flowDirect(c){
  if(c.direct||liveChart!==c)return;c.direct=true;c.directRun++;c.srvBook=null;flowSwitch(c);
  const keep=c.extraCleanup;c.extraCleanup=c.directStops=[];startBook21(c);startMultiVenue(c);c.startPoll();c.extraCleanup=keep;
@@ -1980,7 +1992,7 @@ function flowMessage(q){
   // Shown just after the slowest recent delivery, so fills appear in order at their own pace. A big step
   // (over 0.5 s) is taken at half the speed of the clock: the list then runs at half speed for a moment, it never stands still.
   const target=Math.max(...c.tapeLags)+40,past=Math.min(1000,now-(c.tapeLagAt||now-100));c.tapeLagAt=now;c.tapeLag=c.tapeLag==null?target:c.tapeLag+(target>c.tapeLag?(target-c.tapeLag<500?(target-c.tapeLag)*.5:Math.min((target-c.tapeLag)*.5,past*.5)):(target-c.tapeLag)*.05);
- }else{c.tapeFloor=[...c.tape,...c.tapeQueue].reduce((m,x)=>Math.max(m,x.t),c.tapeFloor||0);if(c.tapeLag==null)c.tapeLag=400;}
+ }else{tapeSeen(c,[...c.tape,...c.tapeQueue]);if(c.tapeLag==null)c.tapeLag=400;}
  tapeInsert(c,batch);
 }
 // Binance serves 30 days of open interest; the server has kept every five minutes since then (oi.cjs).
@@ -2013,10 +2025,17 @@ function tapeCount(c,now,n,src,t){if(src&&Number.isFinite(t)&&Math.abs(now-t)<=3
 function tapeCountRate(c,now){let n=0;const k=now/250;for(const [key,v] of c.tapeRateBuckets||[]){if(key<=k-20){c.tapeRateBuckets.delete(key);continue;}n+=v;}return Math.round(n/5);}
 function paintTapeSources(c,now){const el=c.host.querySelector('[data-tapesources]');if(!el)return;if(!c.direct&&c.srvSourcesUp){const [up,all]=c.srvSourcesUp,text='● '+up+'/'+all,full=up===all?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='逐笔成交：'+all+' 家交易所有这个币，'+up+' 家已连接';if(el.title!==tip)el.title=tip;return;}
  const names=['Binance','OKX','Bybit','Bitget'];const active=names.filter(k=>{const t=c.tapeSourceLast?.[k];return t!=null&&now-t<=30000&&(k==='Binance'?now-(c.pollOK||0)<=3500:!c.multiTradeOffline?.has(k));});const text='● '+active.length+'/'+names.length,full=active.length===names.length?'1':'0';if(el.textContent!==text)el.textContent=text;if(el.dataset.full!==full)el.dataset.full=full;const tip='近30秒有效成交：'+names.map(k=>k+' '+(active.includes(k)?'有数据':'无数据')).join(' / ');if(el.title!==tip)el.title=tip;}
+// V130: a change of source brings fills that are listed already. They are known one by one, for 15 s, by time, price, size and side, instead of
+// by the newest time alone: one exchange whose clock is three seconds fast kept out all fills of the others for that long.
+const tapeKey=x=>x.t+'|'+x.p+'|'+(+x.v).toPrecision(6)+'|'+(x.buy?1:0);
+function tapeSeen(c,list){const now=Date.now(),m=c.tapeDup=new Map();let top=0,low=Infinity;for(const x of list)if(!x.gap){const k=tapeKey(x);m.set(k,(m.get(k)||0)+1);if(x.t<low)low=x.t;if(x.t<=now&&x.t>top)top=x.t;}c.tapeDupEnd=now+15000;
+ // In a flood the list holds only the last moment: what is older than all of it has been on it.
+ c.tapeFloor=Math.max(Math.min(c.tapeFloor||0,now),top-2000,list.length>=TAPE_KEEP&&low<=now?low-1:0);}
 // Keep exchange order without sorting the whole pending queue on every frame.
 function tapeInsert(c,batch){
- // After a change of source, fills already listed are not listed again.
- if(c.tapeFloor){const keep=[];for(const x of batch)if(x.gap||x.t>c.tapeFloor)keep.push(x);batch=keep;}
+ // After a change of source, fills already listed are not listed again (tapeSeen).
+ if(c.tapeDup&&Date.now()>c.tapeDupEnd)c.tapeDup=null;
+ if(c.tapeFloor){const keep=[];for(const x of batch){if(!x.gap){if(x.t<=c.tapeFloor)continue;const k=c.tapeDup&&tapeKey(x),n=k&&c.tapeDup.get(k);if(n){if(n>1)c.tapeDup.set(k,n-1);else c.tapeDup.delete(k);continue;}}keep.push(x);}batch=keep;}
  if(!batch.length)return;
  const q=c.tapeQueue;
  for(let i=1;i<batch.length;i++)if(batch[i-1].t>batch[i].t){batch.sort((a,b)=>a.t-b.t);break}
@@ -2066,7 +2085,7 @@ function startTape(c){
   const dt=Math.max(4,Math.min(50,now-(c.tapeDripAt||now-16)));c.tapeDripAt=now;
   const over=tapeOver(c);if(over>due){c.tapeForced=(c.tapeForced||0)+over-due;due=over;}
   const take=due>TAPE_KEEP?due:Math.min(due,Math.max(1,Math.ceil(due*dt/300)));
-  if(take){
+  if(take){if(c.direct)for(let i=0;i<take;i++){const g=c.tapeQueue[i].gap;if(g){if(!(now-c.tapeMiss?.at<5000))c.tapeMiss={n:0};c.tapeMiss.n+=g;c.tapeMiss.at=now;}}
    // Only as many as the list holds are looked at; the rest of a flood has gone by.
    for(let i=Math.max(0,take-TAPE_KEEP*2);i<take;i++){const x=c.tapeQueue[i];if(!x.gap)added.push(x)}
    c.tapeQueue.splice(0,take);
@@ -2075,7 +2094,7 @@ function startTape(c){
    const n=Math.min(added.length,TAPE_KEEP),len=Math.min(TAPE_KEEP,c.tape.length+n);
    c.tape.length=len;c.tape.copyWithin(n,0,len-n);
    for(let i=0;i<n;i++)c.tape[i]=added[added.length-i-1];c.tapeVersion+=added.length;paintTape(c,added);}
-  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒 · '+tapeCountRate(c,now)+'笔/秒';if(rate.textContent!==text)rate.textContent=text;paintTapeSources(c,now);}
+  const rate=now-(c.rateAt||0)>=500&&c.host.querySelector('[data-taperate]');if(rate){c.rateAt=now;const skew=c.clockSkews?.length?Math.min(...c.clockSkews):0,delay=c.tapeLag?Math.max(0,c.tapeLag-skew):1000;const text='约'+(delay/1000).toFixed(1)+'秒 · '+tapeCountRate(c,now)+'笔/秒'+(now-c.tapeMiss?.at<5000?' · 漏了'+c.tapeMiss.n+'笔':'');if(rate.textContent!==text)rate.textContent=text;paintTapeSources(c,now);}
   // Frame-by-frame only while fills are due; otherwise sleep until the next one is (max 100 ms).
   const next=c.tapeQueue[0],wait=next&&c.tapeLag!=null?next.t+c.tapeLag-Date.now():100;
   if(wait<=16)c.tapeFrame=requestAnimationFrame(drip);else{c.tapeFrame=0;c.tapeTimer=setTimeout(drip,Math.min(c.direct?100:40,wait-8));}
@@ -2304,7 +2323,8 @@ function markCalc(c){
   if(H&&B[j].c>H.p){const s=H;H=null;broke(1,s,j);}else if(L&&B[j].c<L.p){const s=L;L=null;broke(-1,s,j);}}
  for(let i=1;i<n-1;i++){const up=B[i+1].l>B[i-1].h;if(!up&&B[i+1].h>=B[i-1].l)continue;let lo=up?B[i-1].h:B[i+1].h,hi=up?B[i+1].l:B[i-1].l;if(hi-lo<atr*.25)continue;for(let k=i+2;k<=n&&hi>lo;k++)if(up)hi=Math.min(hi,B[k].l);else lo=Math.max(lo,B[k].h);if(hi-lo>atr*.15)fvg.push({i,lo,hi,s:up?1:-1});}
  for(let q=sw.length-1;q>0;q--){const b=sw[q];if(eq.some(e=>e.s===b.s&&Math.abs(e.p-b.p)<atr*.6))continue;for(let r=q-1;r>=0&&b.i-sw[r].i<60;r--){const a=sw[r];if(a.s!==b.s||Math.abs(a.p-b.p)>atr*.3)continue;const p=b.s>0?Math.max(a.p,b.p):Math.min(a.p,b.p);let ok=true;for(let k=a.i+1;k<=n&&ok;k++)if(b.s>0?B[k].h>p:B[k].l<p)ok=false;if(ok){eq.push({a:a.i,b:b.i,p,s:b.s});break;}}}
- const live=ob.filter(o=>{for(let k=o.from+1;k<=n;k++)if(o.s>0?B[k].c<o.lo:B[k].c>o.hi)return false;return true;}),near=l=>l.sort((x,y)=>Math.abs((x.lo+x.hi)/2-z.c)-Math.abs((y.lo+y.hi)/2-z.c));
+ // V130: only a finished candle ends one. The running one could break it, come back, and it stayed gone until something else was worked out anew.
+ const live=ob.filter(o=>{for(let k=o.from+1;k<n;k++)if(o.s>0?B[k].c<o.lo:B[k].c>o.hi)return false;return true;}),near=l=>l.sort((x,y)=>Math.abs((x.lo+x.hi)/2-z.c)-Math.abs((y.lo+y.hi)/2-z.c));
  near(fvg);return c.mkVal={sw,ev,fvg,eq,ob:[near(live.filter(o=>o.s>0))[0],near(live.filter(o=>o.s<0))[0]].filter(Boolean)};
 }
 // Zones and bars go under the candles; k carries the measures of drawLive.
@@ -2613,7 +2633,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTradingChart();
 // if Eastmoney has no data for 日经 / KOSPI three times running, Binance's Japan / Korea ETF perps stand in, labelled 日本 / 韩国 (with ETF on phones),
 // and Eastmoney keeps being asked so the real index comes back as soon as it answers.
 // SPY / QQQ are Binance USDT perps (24 h change).
-const IDX=[{k:'sh',name:'上证',em:'1.000001',tc:'s_sh000001'},{k:'n225',name:'日经225',em:'100.N225',alt:'EWJUSDT',altName:'日本',altLong:'日本ETF'},{k:'ks11',name:'KOSPI',em:'100.KS11',alt:'EWYUSDT',altName:'韩国',altLong:'韩国ETF'},{k:'spy',name:'SPY',bn:'SPYUSDT'},{k:'qqq',name:'QQQ',bn:'QQQUSDT'}];
+const IDX=[{k:'sh',name:'上证',em:'1.000001',tc:'sh000001'},{k:'n225',name:'日经225',em:'100.N225',alt:'EWJUSDT',altName:'日本',altLong:'日本ETF'},{k:'ks11',name:'KOSPI',em:'100.KS11',alt:'EWYUSDT',altName:'韩国',altLong:'韩国ETF'},{k:'spy',name:'SPY',bn:'SPYUSDT'},{k:'qqq',name:'QQQ',bn:'QQQUSDT'}];
 const idxState=Object.fromEntries(IDX.map(x=>[x.k,{p:null,pct:null,miss:0,useAlt:false}]));
 // V71: grey while the exchange is closed: outside its hours (their own time, no daylight saving there), or on a holiday, when the
 // quote still carries an earlier date. SPY / QQQ and the ETF stand-ins follow the US session like the cards (data-dim, V115).
@@ -2644,7 +2664,7 @@ async function idxPollEM(){if(document.hidden)return;const list=IDX.filter(x=>x.
  await Promise.all(list.filter(x=>!got.has(x.k)&&x.k!=='sh').map(async x=>{try{const r=await jsonp('https://push2.eastmoney.com/api/qt/stock/get?secid='+x.em+'&fltt=2&invt=2&fields=f43,f170,f57,f86',5000),d=r?.data,p=Number(d?.f43),pct=Number(d?.f170);if(p>0){got.add(x.k);idxSet(x.k,p,pct,d.f86);}}catch{}}));
  for(const x of list)if(!got.has(x.k)){const st=idxState[x.k];st.miss++;if(x.alt&&st.miss>=3&&!st.useAlt){st.useAlt=true;st.p=st.pct=null;}}
  if(!got.has('sh'))idxTencent();idxRender();}
-function idxTencent(){const x=IDX[0],key='v_'+x.tc;outside('https://qt.gtimg.cn/q='+x.tc,[key],5000).then(v=>{const f=String(v[key]||'').split('~'),p=Number(f[3]),pct=Number(f[5]);if(p>0){idxState.sh.at=0;idxState.sh.p=p;idxState.sh.pct=Number.isFinite(pct)?pct:null;idxRender();}},()=>{});}
+function idxTencent(){const x=IDX[0],key='v_'+x.tc;outside('https://qt.gtimg.cn/q='+x.tc,[key],5000).then(v=>{const f=String(v[key]||'').split('~'),p=Number(f[3]),pct=Number(f[32]),q=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(f[30]||'');if(p>0){idxState.sh.at=q?Date.UTC(+q[1],q[2]-1,+q[3],q[4]-8,+q[5]):0;idxState.sh.p=p;idxState.sh.pct=Number.isFinite(pct)?pct:null;idxRender();}},()=>{});}
 async function idxPollBN(){if(document.hidden)return;const jobs=IDX.filter(x=>x.bn||idxState[x.k].useAlt).map(async x=>{try{const sym=x.bn||x.alt,r=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+sym,4000),q=Array.isArray(r)?r.find(v=>v.symbol===sym)||{}:r;const p=Number(q.lastPrice);if(p>0&&(x.bn||idxState[x.k].useAlt)){ensureMarketDayBase(sym);idxState[x.k].p=p;idxState[x.k].pct=marketPct(sym,p);}}catch{}});await Promise.all(jobs);idxRender();}
 idxRender();idxPollEM();idxPollBN();setInterval(idxPollEM,5000);setInterval(idxPollBN,3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){idxPollEM();idxPollBN();}});
@@ -3039,7 +3059,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(!healthy()||document.hidden)return;const a=actual(),now=Date.now();if(!Number.isFinite(a.eq)||a.stale)return;
   const d=startDay(now),k=dateKey(d);
   if(!cfg.snaps[k]&&now-d<120000){
-   cfg.snaps[k]={v:a.eq,t:now};const y=dateKey(dayAt(d,-1)),p=cfg.snaps[y];if(p)cfg.archive[y]={v:a.eq-p.v-paid(p.t,now),real:1};
+   cfg.snaps[k]={v:a.eq,t:now};const y=dateKey(dayAt(d,-1)),p=cfg.snaps[y];if(p)cfg.archive[y]={v:a.eq-p.v-paid(p.t,now),real:1,a:p.t,b:now};
    for(const x of Object.keys(cfg.snaps).sort().slice(0,-3))delete cfg.snaps[x];persist();if(active()&&startDay(now)===day)loadHistory();
   }
   const last=real.at(-1);if(!last||Math.floor(last[0]/GAP)!==Math.floor(now/GAP)){
@@ -3054,17 +3074,29 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const flowsRead={},drift={}; // drift: small moves of a balance that nothing explained when they came
  // Newly known trades or payments change what the past looked like.
  let soonAt=0;function soon(){clearTimeout(soonAt);soonAt=setTimeout(()=>{persist();if(active())loadHistory();},300);}
+ // V130: a payment taken off the books, or put on them, afterwards (usd: by how much less was paid in): the result of its day, if that is written
+ // down already, changes by the same amount. A day that was only estimated is worked out again.
+ function amend(t,usd){for(const k of [dateKey(dayAt(t)),dateKey(dayAt(t,-1))]){const e=cfg.archive[k];if(!e)continue;if(e.a?t>=e.a&&t<e.b:k===dateKey(dayAt(t))){if(e.real)e.v+=usd;else e.redo=1;return;}}}
+ // V130: a payment that was counted and is called off now. If the money was seen to go, it comes back: that is a payment of its own, waited for
+ // like any other (or already here as an unexplained one). If nobody saw it go - it was listed when the page came up - it is taken off the
+ // books; should the money come in after all, spot() knows it by cfg.off. Until V129 such a payment stayed and showed as profit.
+ function callOff(f){
+  if(f.back)return false;f.back=1;const now=Date.now(),y=cfg.flows.find(y=>y.by===f.by&&y.id[0]==='j'&&y.usd*f.usd<0&&Math.abs(y.usd+f.usd)<=Math.max(1,Math.abs(f.usd)*.02)&&y.t>=f.t&&y.t<f.t+3*DAY);
+  if(y){delete y.guess;return true;}
+  if(f.moved){cfg.flows.push({id:f.id+'r',t:now,s:f.s,q:-f.q,usd:-f.usd,by:f.by,wait:now,ret:f.id});return true;}
+  cfg.flows=cfg.flows.filter(x=>x!==f);amend(f.t,f.usd);cfg.off=[...(cfg.off||[]).filter(x=>now-x.at<3*DAY),{f,at:now}].slice(-20);return true;
+ }
  async function addFlows(by,list){
-  cfg.flows=cfg.flows.filter(f=>!(f.wait&&f.by===by&&list.some(x=>x.id===f.id&&!x.q))); // 0: called off, it never leaves
+  let off=false;for(const x of list)if(!x.q){const f=cfg.flows.find(f=>f.id===x.id&&f.by===by);if(!f)continue;if(f.wait)cfg.flows=cfg.flows.filter(y=>y!==f);else if(!callOff(f))continue;off=true;} // 0: called off
   const now=Date.now(),watched=now-(flowsRead[by]||0)<200000,known=new Set(cfg.flows.map(f=>f.id));flowsRead[by]=now;let n=0,more=0;
   for(const f of list){
    if(known.has(f.id)||!(Math.abs(f.q)>0)||!(f.t>now-95*DAY)||n>=30)continue;let p=stable(f.s)?1:null;
    if(p===null){n++;if(now-f.t<900000)p=price(f.s).p;else try{p=(await candles(f.s,now-f.t<40*DAY?'1h':'1d',now-f.t<40*DAY?1000:120)).filter(k=>k.t<=f.t).at(-1)?.o??null;}catch{}if(!(p>0))p=price(f.s).p;if(!(p>0))continue;}
    // Seen in the balance before the exchange listed it, however long ago: the same money, counted once, when it came in.
    const x={id:f.id,t:watched?now:f.t,s:f.s,q:f.q,usd:f.q*p,by};let g=-1;cfg.flows.forEach((y,i)=>{const d=Math.abs(y.usd-x.usd);if(y.guess&&y.by===by&&y.usd*x.usd>0&&y.t>f.t-3600000&&y.t<f.t+3*DAY&&d<Math.max(5,Math.abs(x.usd)*.05)&&(g<0||d<Math.abs(cfg.flows[g].usd-x.usd)))g=i;});
-   if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=1;cfg.flows.splice(g,1);}else if(watched){const l=drift[by]||[],i=l.findIndex(y=>y.t>f.t-3600000&&Math.abs(y.v-x.usd)<=Math.max(.05,Math.abs(x.usd)*.02));if(i>=0){x.t=l[i].t;x.used=1;l.splice(i,1);}else x.wait=now;}else x.used=1;cfg.flows.push(x);more++;
+   if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=x.moved=1;cfg.flows.splice(g,1);}else if(watched){const l=drift[by]||[],i=l.findIndex(y=>y.t>f.t-3600000&&Math.abs(y.v-x.usd)<=Math.max(.05,Math.abs(x.usd)*.02));if(i>=0){x.t=l[i].t;x.used=x.moved=1;l.splice(i,1);}else x.wait=now;}else x.used=1;cfg.flows.push(x);more++;
   }
-  cfg.flows=cfg.flows.filter(f=>f.t>now-100*DAY).slice(-600);if(more)soon();
+  cfg.flows=cfg.flows.filter(f=>f.t>now-100*DAY).slice(-600);if(more||off)soon();
  }
  // Amounts that came in without an explanation (guess), up to a month old, each looked up five times at most: bills can come late.
  const strange=by=>cfg.flows.some(f=>f.guess&&f.by===by&&f.usd>0&&(f.look||0)<5&&f.t>Date.now()-30*DAY);
@@ -3080,7 +3112,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // contracts: positions at OKX, whose profit moves the balance without any trade that is listed here. What moves then is profit or loss;
  // deposits and withdrawals still come from the exchange's own lists.
  function spot(by,was,q,debt,pos,contracts){
-  const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=l=>{for(const f of l){delete f.wait;f.used=1;f.t=now;f.usd=at(f);}},at=f=>{const p=f.s&&f.q?price(f.s).p:0;return p>0?f.q*p:f.usd;}; // at the prices of this moment, like the balance
+  const now=Date.now(),last=syncedAt[by],mine=cfg.flows.filter(f=>f.by===by&&f.wait),land=(l,seen)=>{for(const f of l){delete f.wait;f.used=1;if(seen)f.moved=1;f.t=now;f.usd=at(f);}},at=f=>{const p=f.s&&f.q?price(f.s).p:0;return p>0?f.q*p:f.usd;}; // at the prices of this moment, like the balance
   // Connected for the first time: what is in it was there before, so it is no profit of today.
   if(!was.q){cfg.flows.push({id:'e'+now+by,t:now,usd:worthOf(q,debt,pos),by});land(mine);return;}
   const skip=[...was.skip,...unpriced],p=s=>price(s).p,after=worthOf(q,debt,pos,skip),all=after-worthOf(was.q,was.debt,was.pos,skip),since=last-120000,traded=cfg.legs.filter(x=>x.t>since).reduce((n,x)=>n+Math.abs(x.q)*(p(x.s)||0),0)+(pos?[...new Set([...pos,...(was.pos||[])].map(x=>x.s))].reduce((n,s)=>{const z=l=>(l||[]).filter(x=>x.s===s).reduce((a,x)=>a+x.q,0);return n+Math.abs(z(pos)-z(was.pos))*(p(s)||0);},0):0);
@@ -3088,22 +3120,32 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const sum=mine.reduce((n,f)=>n+at(f),0),room=Math.max(20,pos?Math.abs(after)*.003:0)+traded*.03,ok=v=>Math.abs(v)<=room;
   // Listed ones have come in once the balance has moved by them: all together or one alone, whichever fits best, and better than none.
   let best=null;for(const l of mine.length>1?[mine,...mine.map(f=>[f])]:mine.length?[mine]:[]){const d=Math.abs(all-l.reduce((n,f)=>n+at(f),0));if(d<Math.abs(all)&&(contracts||ok(d))&&(!best||d<best.d))best={d,l};}
-  if(best){land(best.l);return;}const old=mine.filter(f=>now-f.wait>DAY);if(old.length){land(old);return;}
+  if(best){land(best.l,1);return;}
+  // Money of a payment that was called off and never came back: then it never went either. Both are taken off.
+  const old=mine.filter(f=>now-f.wait>DAY),gone=old.filter(f=>f.ret);if(gone.length){for(const r of gone){const f=cfg.flows.find(x=>x.id===r.ret);cfg.flows=cfg.flows.filter(x=>x!==r&&x!==f);if(f)amend(f.t,f.usd);}soon();return;}if(old.length){land(old);return;}
+  const off=(cfg.off||[]).find(x=>x.f.by===by&&x.f.usd*all<0&&Math.abs(all+x.f.usd)<=Math.max(1,Math.abs(x.f.usd)*.02));
+  if(off){cfg.off=cfg.off.filter(x=>x!==off);const f=off.f;if(f.t<startDay(now)){cfg.flows.push({...f,back:1,moved:1},{id:f.id+'r',t:now,s:f.s,q:-f.q,usd:-f.usd,by,used:1});amend(f.t,-f.usd);}soon();return;} // within one day out and in are nothing
+
   // After a pause nothing is guessed: too much can have happened in between.
   if(!last||now-last>200000){if(!contracts&&!ok(all))land(mine);return;}if(ok(all)||contracts){if(Math.abs(all)>=.5)(drift[by]||=[]).push({t:now,v:all}),drift[by].splice(0,drift[by].length-50);return;}
   land(mine);const jump=all-sum;if(jump<0&&(was.debt||0)-(debt||0)>Math.abs(jump)*.9)return;
   cfg.flows.push({id:'j'+now+by,t:now,usd:jump,by,guess:1,used:1});soon();
  }
- // V120: midnight's net worth from another device of his (sync below), for one that was not open then. o: { k day, t written at, v, i, a }.
- // v holds what has come in and gone out since, as far as that device knows; i names those payments, so that here they are not taken off
- // twice. a: which accounts and hand-typed amounts it is about; with others here it is not used and the day stays an estimate.
+ // V120: midnight's net worth from another device of his (sync below), for one that was not open then. o: { k day, t written at, n, l, p, a }.
+ // V130: n is the net worth of that moment itself. l lists all payments since then and p those of the day before it, each [short name, dollars, account,
+ // 1 if it was only guessed there]: the two devices need not see one at the same minute or under the same name. Until V129 one sum was
+ // sent with the names of the last 40, and two payments could be taken for the same guess.
+ // a: which accounts and hand-typed amounts it is about; with others here it is not used and the day stays an estimate.
  let far=null,farOn=false;const today=()=>dateKey(startDay(Date.now()));
  function print(){if(!cfg.auto)return'';const l=[];for(const [a,q,miss] of [['okx',cfg.okxQ,cfg.okxMiss],['by',cfg.byQ,cfg.byMiss]])if(q){if(!cfg.uid?.[a])return'';l.push([a,cfg.uid[a],(miss||[]).slice().sort()]);}
   if(!l.length)return'';l.push(Object.entries(cfg.extra||{}).filter(x=>x[1]).sort((a,b)=>a[0]<b[0]?-1:1),cfg.xdebt||0);let h=5381,g=52711;for(const c of JSON.stringify(l)){const n=c.codePointAt(0);h=Math.imul(h,33)^n;g=Math.imul(g,65599)+n|0;}return (h>>>0).toString(36)+(g>>>0).toString(36);}
  function farDay(){ // the payments listed here: those that v holds, and later ones
-  let held=0,later=0;const lost=far.i.map(x=>/^j(\d{13})(okx|by)$/.exec(x)).filter(Boolean),in_=f=>far.i.includes(f.id)||lost.some(m=>m[2]===f.by&&(f.guess?Math.abs(f.t-m[1])<300000:f.t<=+m[1]&&m[1]-f.t<3600000));
-  for(const f of cfg.flows){if(f.id[0]==='e'||pending(f))continue;if(in_(f))held+=f.usd;else if(f.t>=far.t)later+=f.usd;}
-  return {open:far.v-held,flowed:held+later};}
+  let flowed=0;const left=new Set(cfg.flows.filter(f=>f.id[0]!=='e'&&!pending(f)&&f.t>far.t-3*DAY)),names=new Map([...left].map(f=>[tag(f.id),f])),rest=[];
+  for(const [l,on] of [[far.p,0],[far.l,1]])for(const x of l){const f=names.get(x[0]);if(on)flowed+=x[1];if(f&&left.delete(f))continue;rest.push(x);} // the same name: the same payment
+  // One that only one of the two could name: by account, direction and amount, the nearest first, each once.
+  for(const x of rest){let best=null;for(const f of left)if((x[3]||f.guess)&&f.by===(x[2]==='o'?'okx':'by')&&f.usd*x[1]>0&&f.t>far.t-DAY){const d=Math.abs(f.usd-x[1]);if(d<=Math.max(5,Math.abs(x[1])*.05)&&(!best||d<best.d))best={d,f};}if(best)left.delete(best.f);}
+  for(const f of left)if(f.t>=far.t)flowed+=f.usd;return {open:far.n,flowed};}
+ const tag=s=>{let h=5381,g=52711;for(let i=0;i<s.length;i++){const n=s.charCodeAt(i);h=Math.imul(h,33)^n;g=Math.imul(g,65599)+n|0;}return (h>>>0).toString(36)+((g>>>0)%46656).toString(36);}; // 40-odd bits: enough to tell a day's payments apart
  function farLook(){const on=!!far&&!!cfg.auto&&far.k===dateKey(day)&&!cfg.snaps[far.k]&&far.a===print();if(on===farOn)return;farOn=on;if(on){opening=farDay().open;openingAt=far.t;openingReal=true;}else if(active())loadHistory();}
  setInterval(()=>{if(active())farLook();},1000);
  let histAt=0,histTries=0; // a start of the day that could not be read is asked for again after 1, 2, 4 ... 32 minutes
@@ -3119,7 +3161,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const maps=(rs)=>new Map(names.map((s,i)=>[s,new Map(rs[i]?.status==='fulfilled'?rs[i].value.map(k=>[k.t,k]):[])]));
   const dm=maps(ds),hm=maps(hs),snap=cfg.auto?cfg.snaps[dateKey(day)]:null;opening=snap?snap.v:valueAt(dm,day,'o');openingAt=snap?snap.t:day;openingReal=!!snap;farOn=false;farLook();
   const oldest=startDay(cfg.since||day);
-  for(let i=-40;i<0;i++){const t=dayAt(day,i);if(t<early)continue;const next=dayAt(day,i+1),o=valueAt(dm,t,'o'),c=valueAt(dm,next,'o');if(o!==null&&c!==null){const result=c-o-(cfg.auto?paid(t,next,false):0);daily[dateKey(t)]=result;if(t>=oldest&&cfg.archive[dateKey(t)]===undefined)cfg.archive[dateKey(t)]={v:result,estimated:true};}}
+  for(let i=-40;i<0;i++){const t=dayAt(day,i);if(t<early)continue;const next=dayAt(day,i+1),o=valueAt(dm,t,'o'),c=valueAt(dm,next,'o');if(o!==null&&c!==null){const result=c-o-(cfg.auto?paid(t,next,false):0);daily[dateKey(t)]=result;if(t>=oldest&&(cfg.archive[dateKey(t)]===undefined||cfg.archive[dateKey(t)].redo))cfg.archive[dateKey(t)]={v:result,estimated:true};}}
   if(cfg.since)persist();
   const now=Date.now(),step=range===1?300000:range===7?3600000:range===30?14400000:DAY,whole=range===1?day:Math.floor((now-range*DAY)/step)*step,mark=cfg.auto&&real.length?Math.min(early,real[0][0]):early,first=range===1||!early?whole:Math.max(whole,Math.floor(mark/step)*step);
   if(first>whole){const q=marketLocalParts(first);el('pnl-chart-start').textContent=q.month+'/'+q.day;}
@@ -3286,8 +3328,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   if(big)redo();else for(let i=0;i<rows.length;i++)if(rowEls[i]&&mode==='full')paint(rowEls[i][1],holdText(rows[i]));
  }
  function redo(){histBase={rows:cfg.rows.map(r=>({...r})),debt:cfg.debt};resetRolling();shown=null;lastDraw=0;if(mode==='full'){buildRows();if(el('pnl-editor').hidden)buildEditor();}if(active()){loadHistory();if(floating&&floatSpan>120000)loadRollingHistory();}}
- window.dkPnl={zero:()=>{const k=today(),x=cfg.auto&&cfg.snaps[k],a=x&&print();return a?{k,t:x.t,v:Math.round((x.v+paid(x.t,Date.now()+1))*100)/100,i:cfg.flows.filter(f=>f.t>=x.t&&f.id[0]!=='e'&&!pending(f)).map(f=>f.id).slice(-40),a}:null;},
-  far(o){far=o&&typeof o.k==='string'&&o.t>0&&Number.isFinite(o.v)&&Array.isArray(o.i)&&typeof o.a==='string'&&o.a?o:null;if(active())farLook();},active,page:on=>on?show('full'):close(),stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
+ window.dkPnl={zero:()=>{const k=today(),x=cfg.auto&&cfg.snaps[k],a=x&&print();if(!a)return null;const r=v=>Math.round(v*100)/100,z=l=>l.map(f=>[tag(f.id),r(f.usd),f.by==='okx'?'o':'b',...(f.guess?[1]:[])]),l=cfg.flows.filter(f=>f.id[0]!=='e'&&!pending(f)),now=l.filter(f=>f.t>=x.t);return now.length>90?null:{k,t:x.t,n:r(x.v+cfg.flows.reduce((s,f)=>f.id[0]==='e'&&f.t>=x.t?s+f.usd:s,0)),l:z(now),p:z(l.filter(f=>f.t<x.t&&f.t>=x.t-DAY)).slice(-20),a};},
+  far(o){far=o&&typeof o.k==='string'&&o.t>0&&Number.isFinite(o.n)&&[o.l,o.p].every(l=>Array.isArray(l)&&l.every(x=>Array.isArray(x)&&Number.isFinite(x[1])))&&typeof o.a==='string'&&o.a?o:null;if(active())farLook();},active,page:on=>on?show('full'):close(),stable,auto:()=>!!cfg.auto,price:s=>price(s).p,lookup:async s=>{ // a coin Binance doesn't list is asked for again only after six hours
    if(Date.now()-(noPx.get(s)||0)<21600000)return;
    try{const t=await binanceFetch('/fapi/v1/ticker/24hr?symbol='+s+'USDT',4000),p=Number((Array.isArray(t)?t[0]:t)?.lastPrice);if(p>0)extraPx.set(s,{p,t:Date.now()});}catch(e){if(/HTTP 4(00|04)/.test(e.message)||e.status===400)noPx.set(s,Date.now());}},tile:s=>assets.some(a=>a.type==='perp'&&a.binance===s+'USDT'),
   extraWorth:()=>Object.entries(cfg.extra||{}).reduce((n,[k,q])=>n+q*(price(k).p||0),0),
@@ -3306,7 +3348,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   },
   flows:addFlows,strange,gifts,uid:a=>cfg.uid?.[a],
   // Another account behind the key: trades and payments of the old one say nothing about it. The calendar and the recorded curve stay.
-  who(a,id){if(!id)return;const old=cfg.uid?.[a];cfg.uid={...cfg.uid,[a]:id};if(old&&old!==id){if(a==='okx'){cfg.legs=[];cfg.legsKnown=0;}cfg.flows=cfg.flows.filter(f=>f.by!==a||f.id[0]==='e');flowsRead[a]=0;soon();}persist();},
+  who(a,id){if(!id)return;const old=cfg.uid?.[a];cfg.uid={...cfg.uid,[a]:id};if(old&&old!==id){if(a==='okx'){cfg.legs=[];cfg.legsKnown=0;}cfg.flows=cfg.flows.filter(f=>f.by!==a||f.id[0]==='e');cfg.off=(cfg.off||[]).filter(x=>x.f.by!==a);flowsRead[a]=0;soon();}persist();},
   known(t){if(t)cfg.legsKnown=t;return cfg.legsKnown||0;},
  sync(q,debt,by,miss=[],skip=[],contracts=false){const acct=by?'by':'okx',was=by?{q:cfg.byQ,debt:cfg.byDebt,pos:cfg.byPos,skip:cfg.bySkip||[]}:{q:cfg.okxQ,debt:cfg.okxDebt,skip:cfg.okxSkip||[]};unpriced=skip;if(cfg.auto&&!miss.length&&(was.q||cfg.okxQ||cfg.byQ))spot(acct,was,q,debt,by,contracts);cfg[acct+'Skip']=skip;cfg.priced=cfg.priced||{};for(const c of Object.keys(q))if(!stable(c))cfg.priced[c]=1;cfg[acct+'Hole']=skip.filter(c=>cfg.priced[c]);syncedAt[acct]=Date.now();const now=JSON.stringify(miss),k=by?'byMiss':'okxMiss',other=now!==JSON.stringify(cfg[k]||[]);if(!cfg.auto){cfg.manual={rows:cfg.rows,debt:cfg.debt,since:cfg.since};cfg.cost=Object.fromEntries(cfg.rows.map(r=>[r.s,{c:r.c,q:r.q}]));cfg.extra={};cfg.xdebt=0;cfg.auto=true;}if(by){cfg.byQ=q;cfg.byDebt=debt;cfg.byPos=by;}else{cfg.okxQ=q;cfg.okxDebt=debt;}cfg[k]=miss;merge(other);},
   stop(by){if(!cfg.auto)return;{const a=by?'by':'okx',v=by?worthOf(cfg.byQ,cfg.byDebt,cfg.byPos):worthOf(cfg.okxQ,cfg.okxDebt);if(by?cfg.byQ:cfg.okxQ)cfg.flows.push({id:'e'+Date.now()+a,t:Date.now(),usd:-v,by:a});syncedAt[a]=0;}for(const k of by?['byQ','byDebt','byPos','byMiss','bySkip','byHole']:['okxQ','okxDebt','okxMiss','okxSkip','okxHole'])delete cfg[k];if(cfg.okxQ||cfg.byQ){merge(true);return;}const m=cfg.manual||{rows:[],debt:0,since:0};cfg.rows=m.rows;cfg.debt=m.debt;cfg.since=m.since;for(const k of ['auto','manual','extra','xdebt','cost','costFrom','costIds','costCheck','costLast','okxMiss','byMiss'])delete cfg[k];cfg.snaps={};persist();redo();}};
@@ -3548,7 +3590,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 (()=>{
  const box=$('bybit-box'),IP='52.196.236.117',WINDOW='10000',QUERY={info:'',wallet:'accountType=UNIFIED',fund:'accountType=FUND',usdt:'category=linear&settleCoin=USDT&limit=200',usdc:'category=linear&settleCoin=USDC&limit=200',dep:'limit=50',inner:'limit=50',wd:'limit=50&withdrawType=2'};
  const NAMES={wallet:'统一账户',fund:'资金账户',usdt:'USDT 合约',usdc:'USDC 合约'},ERR={10002:'设备时间不准，打开自动校时再试',10003:'API Key 不对，或者已经删了',10004:'Secret 不对',10005:'这一项没有读取权限',10010:'IP 没对上，Bybit 里要填 '+IP,33004:'密钥过期了，重建一个并绑定 IP'};
- let acc=null,note='',note2='',busy=false,round=0,got={},bad={},sum=null;const {store,relay,oldest}=dkAccounts,times={};let tried=0;dkAccounts.parts.push(()=>acc?['Bybit',oldest(NAMES,times,bad)]:null);const n=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
+ let acc=null,note='',note2='',busy=false,round=0,got={},bad={},sum=null,was={};const {store,relay,oldest}=dkAccounts,times={};let tried=0;dkAccounts.parts.push(()=>acc?['Bybit',oldest(NAMES,times,bad)]:null);const n=v=>{v=Number(v);return Number.isFinite(v)?v:0;};
  async function ask(a,p){
   // Bybit refuses a time even slightly ahead of its own, so the clock is taken from the server's last messages.
   const ts=String(Math.round(Date.now()-(HOME.lates.length?Math.min(...HOME.lates):1000))),sig=await crypto.subtle.sign('HMAC',a.sign,new TextEncoder().encode(ts+a.key+WINDOW+QUERY[p]));
@@ -3574,13 +3616,16 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   const coins=[...new Set([...Object.keys(cash),...Object.keys(fund),...list.map(([x])=>base(x.symbol))])].filter(c=>/^[A-Z0-9]{2,20}$/.test(c)&&!dkPnl.stable(c)&&!dkPnl.tile(c));
   for(const c of coins.slice(0,12))await dkPnl.lookup(c);
   const px=c=>dkPnl.price(c)||0;if(list.some(([x])=>dkPnl.tile(base(x.symbol))&&!px(base(x.symbol))))return; // quotes not here yet
+  // V130: a contract without a quote here: its profit moves the balance and nothing in the list says why. The same when profit was taken, or funding paid,
+  // since the last look (the exchange counts that itself). Then an unexplained move is profit or loss, not a payment.
+  const blind=list.some(([x])=>!px(base(x.symbol))),earned=(got.wallet?.list?.[0]?.coin||[]).map(c=>c.coin+':'+(c.cumRealisedPnl??'')).sort().join(),moving=blind||was.blind||was.earned!=null&&was.earned!==earned;
   const equity=n(got.wallet?.list?.[0]?.totalEquity); // the leverage set on Bybit says little when the whole account backs the contract
   for(const [x,settle] of list){const s=base(x.symbol);if(!px(s))continue; // without a quote its profit stays in the cash figure
    const q=(x.side==='Sell'?-1:1)*n(x.size),upl=n(x.unrealisedPnl);cash[settle]=(cash[settle]||0)-upl;pos.push({s,q,c:n(x.avgPrice),perp:1,ref:n(x.markPrice)-upl/q,lev:equity>0?+(n(x.size)*n(x.markPrice)/equity).toFixed(1):0,liq:n(x.liqPrice)});}
   const q={},miss=[];let debt=0;const skipped=[];for(const m of [cash,fund])for(const [c,v] of Object.entries(m)){if(v<0){const p=px(c)||ex[c]||0;if(p)debt-=v*p;else miss.push(c);continue;}if(!px(c)){if(Math.abs(v)>0)skipped.push(c);continue;}q[c]=(q[c]||0)+v;}
   for(const c of Object.keys(q))if(q[c]*px(c)<.5&&!dkPnl.stable(c))delete q[c];
   const w=got.wallet?.list?.[0]||{};sum={equity:n(w.totalEquity)||(w.coin||[]).reduce((s,c)=>s+n(c.usdValue),0),fund:Object.entries(fund).reduce((s,[c,v])=>s+v*px(c),0),usdt:(got.usdt?.list||[]).filter(x=>n(x.size)>0).length,usdc:(got.usdc?.list||[]).filter(x=>n(x.size)>0).length,mm:w.accountMMRate,skipped:[...new Set(skipped)]};
-  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied))dkPnl.sync(q,debt,pos,miss,skipped);
+  if(!Object.keys(NAMES).some(p=>bad[p]&&!bad[p].denied)){dkPnl.sync(q,debt,pos,miss,skipped,moving);was={blind,earned};}
  }
  function render(){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
