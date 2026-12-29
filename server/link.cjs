@@ -15,7 +15,7 @@ module.exports = function createLinks(api) {
   function connect(key, venue, o, attempt = 0) {
     const old = links.get(key); if (old) drop(old);
     const rec = { key, venue, state: '连接中', last: Date.now(), dead: false }; links.set(key, rec);
-    const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate, headers: o.headers });
+    const ws = rec.ws = new WebSocket(o.url, { handshakeTimeout: 15000, perMessageDeflate: !!o.deflate, skipUTF8Validation: true, headers: o.headers });
     let opened = 0;
     const beat = setInterval(() => {
       if (ws.readyState !== 1) return;
@@ -25,7 +25,7 @@ module.exports = function createLinks(api) {
     }, 20000);
     ws.on('open', () => { opened = rec.last = rec.data = Date.now(); rec.state = '已连接'; o.open?.(ws); (o.subs ? o.subs() : []).forEach((m, i) => { if (!o.pace) ws.send(m); else setTimeout(() => { if (ws.readyState === 1) ws.send(m); }, i * o.pace); }); });
     ws.on('pong', () => { rec.last = Date.now(); }); ws.on('ping', () => { rec.last = Date.now(); });
-    ws.on('message', (data, binary) => timed(() => `message of ${venue}, ${Math.round(data.length / 1024)} KB`, take, null, [data, binary]));
+    ws.on('message', (data, binary) => timed(() => `message of ${venue}, ${Math.round(data.length / 1024)} KB`, take, null, [data, binary], key));
     function take(data, binary) {
       if (rec.dead) return; rec.last = Date.now();
       let q; try { q = JSON.parse(binary && data[0] === 0x1f ? zlib.gunzipSync(data, { maxOutputLength: 5e6 }) : o.text ? o.text(String(data)) : data); } catch { return; }

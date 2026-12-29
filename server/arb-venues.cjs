@@ -18,6 +18,12 @@ function split(base) {
 const DECIMAL = { 'X-Gate-Size-Decimal': '1' }; // without it Gate leaves out what is less than a whole contract, in the rules and in the books
 const rows = (l, f, z) => (l || []).map(x => [+x[0] / f, +x[1] * z]).filter(x => x[0] > 0 && x[1] > 0);
 
+// One side of a book, always in order, the best first (way 1: lowest first, -1: highest first), so that a change does not sort hundreds of levels again.
+function ladder(way) {
+  const at = [], l = []; // price * way, [price, size] as they came
+  return { put(rows) { for (const x of rows) { const p = x[0] * way; let i = 0, j = at.length; while (i < j) { const m = (i + j) >> 1; if (at[m] < p) i = m + 1; else j = m; } const same = at[i] === p; if (+x[1]) { if (same) l[i] = [x[0], x[1]]; else { at.splice(i, 0, p); l.splice(i, 0, [x[0], x[1]]); } } else if (same) { at.splice(i, 1); l.splice(i, 1); } } }, top: n => l.slice(0, n) };
+}
+
 // api: { get(url, headers) -> JSON, now, cut(venue, coin or none): books from before are worth nothing, connect(key, name, options), drop(key), book(venue, coin, bids, asks, time), log, fast: Binance's books ten times a second instead of four (only the arbitrage simulation; event-run.cjs records as before), ws: { venue: url } }
 module.exports = function createVenues(api) {
   const spec = Object.fromEntries(ALL.map(v => [v, new Map()])), byId = Object.fromEntries(ALL.map(v => [v, new Map()])), now = api.now || Date.now, get = api.get;
@@ -142,7 +148,7 @@ module.exports = function createVenues(api) {
   // (OKX and Bybit send changes). One connection per exchange; coins come and go on it.
   const want = Object.fromEntries(ALL.map(v => [v, new Set()])), on = {}, parts = new Map(), last = Object.fromEntries(ALL.map(v => [v, 0])), had = new Map();
   // Books that come as one picture and then changes: kept complete, the nearest 40 levels are handed on.
-  function changes(v, x, whole, b, a, t) { const k = v + '|' + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: new Map(), a: new Map() }); if (!d) return; for (const [m, l] of [[d.b, b], [d.a, a]]) for (const [p, z] of l) if (+z) m.set(p, z); else m.delete(p); seen(v, x, [...d.b].sort((p, q) => q[0] - p[0]).slice(0, 40), [...d.a].sort((p, q) => p[0] - q[0]).slice(0, 40), t); }
+  function changes(v, x, whole, b, a, t) { const k = v + '|' + x.id; let d = parts.get(k); if (whole) parts.set(k, d = { b: ladder(-1), a: ladder(1) }); if (!d) return; d.b.put(b); d.a.put(a); seen(v, x, d.b.top(40), d.a.top(40), t); }
   const clear = v => { for (const m of [parts, had]) for (const k of m.keys()) if (k.startsWith(v + '|')) m.delete(k); api.cut?.(v); }, id = (v, c) => spec[v].get(c)?.id, seen = (v, x, b, a, t) => { last[v] = now(); if (api.book(v, x.coin, rows(b, x.f, x.unit), rows(a, x.f, x.unit), +t || now()) !== false) had.set(v + '|' + x.id, now()); };
   // One coin again from the start: a change was missed, or nothing usable has come of it for a minute although the line is alive.
   function again(v, x) { const k = v + '|' + x.id, ws = on[v]?.ws; parts.delete(k); api.cut?.(v, x.coin); if (!want[v].has(x.coin) || now() - (redo.get(k) || 0) < 60000) return; redo.set(k, now()); if (ws?.readyState === 1) for (const o of [false, true]) for (const m of WS[v].sub([x.id], o)) ws.send(m); }

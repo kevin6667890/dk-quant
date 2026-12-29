@@ -101,22 +101,24 @@ module.exports = function createFlow(api) {
       if (!snapshot && prev == null && seq != null && st.seq != null && +seq < +st.seq) return;
       if (seq != null) st.seq = seq; this.put(st, b, a, factor); this.set(v, st, ws);
     }
-    put(st, b, a, f) { for (const [m, rows] of [[st.b, b], [st.a, a]]) for (const [ps, qs] of rows || []) { const p = +ps, q = qs * f; if (!(p > 0) || !(q >= 0)) continue; if (q) m.set(p, q); else m.delete(p); } }
+    // bb, ba: the best prices, followed change by change; undefined (greater and less than nothing): that level went, all are looked through once (set).
+    put(st, b, a, f) { for (const [m, rows] of [[st.b, b], [st.a, a]]) for (const [ps, qs] of rows || []) { const p = +ps, q = qs * f; if (!(p > 0) || !(q >= 0)) continue; if (q) { m.set(p, q); if (m === st.b ? p > st.bb : p < st.ba) { if (m === st.b) st.bb = p; else st.ba = p; } } else { m.delete(p); if (p === st.bb && m === st.b) st.bb = undefined; else if (p === st.ba && m === st.a) st.ba = undefined; } } }
     set(v, st, ws) {
-      const bb = best(st.b, true), ba = best(st.a, false);
+      const bb = st.bb ??= best(st.b, true), ba = st.ba ??= best(st.a, false);
       if (!(ba > bb)) { this.lost(v); if (st.b.size && st.a.size) ws.terminate(); return; }
       // Far levels pile up over days; keep 3% around the price (many times what is shown).
       // What was thrown away is not known any more: the book reaches only that far (st.reach, Binance) until widen() has read it again.
+      const now = Date.now(); if ((st.b.size > 5000 || st.a.size > 5000) && !(now - st.cutAt < 2000)) { st.cutAt = now; // looking through all of them ten times a second cost more than the book itself
       if (st.b.size > 5000) { for (const p of st.b.keys()) if (p < bb * .97) st.b.delete(p); if (st.reach) st.reach[0] = Math.max(st.reach[0], bb * .97); }
-      if (st.a.size > 5000) { for (const p of st.a.keys()) if (p > ba * 1.03) st.a.delete(p); if (st.reach) st.reach[1] = Math.min(st.reach[1], ba * 1.03); }
-      this.books.set(v, { b: st.b, a: st.a, bb, ba, at: Date.now() });
+      if (st.a.size > 5000) { for (const p of st.a.keys()) if (p > ba * 1.03) st.a.delete(p); if (st.reach) st.reach[1] = Math.min(st.reach[1], ba * 1.03); } }
+      this.books.set(v, { b: st.b, a: st.a, bb, ba, at: now });
     }
 
     // The venue's own time against ours, before anything is done to it: for lag.cjs. At most 1,000 a minute are kept, evenly among all. What is over a minute old
     // comes with a new connection and is history, not a late trade.
     note(v, ms, shown) { const r = this.late[v] ||= { n: 0, off: 0, l: [], max: -Infinity }; if (!shown) { if (Math.abs(ms) < MIN) r.off++; return; } r.n++; if (ms > r.max) r.max = ms; if (r.l.length < 1000) r.l.push(ms); else { const k = Math.floor(Math.random() * r.n); if (k < 1000) r.l[k] = ms; } }
     trade(v, id, p, q, t, buy) {
-      const dec = String(p).replace(/0+$/, '').split('.')[1]?.length || 0; if (v === 'Binance' && dec > this.dec) this.dec = Math.min(12, dec);
+      if (v === 'Binance') { const dec = String(p).replace(/0+$/, '').split('.')[1]?.length || 0; if (dec > this.dec) this.dec = Math.min(12, dec); }
       p = +p; q = +q; t = +t; const now = Date.now(); if (!(p > 0 && q > 0)) return; if (!(t > now - 30000 && t < now + 10000)) { this.note(v, now - t, false); return; }
       const seen = this['seen' + v] || (this['seen' + v] = new Set()); id = String(id); if (seen.has(id)) return; seen.add(id); if (seen.size > 8192) seen.delete(seen.values().next().value);
       this.note(v, now - t, true); this.lastTrade[v] = now; this.ref = p; this.refAt = now; this.n++; if (this.lags.push(now - t) > 200) this.lags.shift();

@@ -7,11 +7,12 @@
 // did: [what, ms] · faults: memory that had to be read back from the disk. cpu near ms: own code, see did. Small cpu, large queue:
 // others had the processors. Both small: disk or Amazon, see box.
 const fs = require('fs'), { performance, PerformanceObserver } = require('perf_hooks');
-const LIMIT = 300, STEP = 100, LEAST = 30, MOST = 20, nowMs = () => performance.now(), read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const LIMIT = 300, STEP = 200, LEAST = 30, MOST = 20, nowMs = () => performance.now(), read = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
 let did = []; const note = (what, ms) => { if (ms >= LEAST) { if (did.length > 40) did.shift(); did.push([nowMs(), what, Math.round(ms)]); } };
 const label = f => String(f).replace(/\s+/g, ' ').slice(0, 90);
 // what() is only asked when it took long
-function timed(what, f, self, args) { const t = nowMs(); try { return f.apply(self, args); } finally { const ms = nowMs() - t; if (ms >= LEAST) note(what(), ms); } }
+function timed(what, f, self, args, key) { const t = nowMs(); try { return f.apply(self, args); } finally { const ms = nowMs() - t; if (key !== undefined) { const c = cost.get(key); if (c) { c[0]++; c[1] += ms; } else if (cost.size < 500) cost.set(key, [1, ms]); } if (ms >= LEAST) note(what(), ms); } }
+const cost = new Map(); // per connection: messages and ms, for profile.cjs
 
 function clocks() {
   for (const n of ['setTimeout', 'setInterval', 'setImmediate']) {
@@ -51,4 +52,4 @@ module.exports = function createStall(who, tell, { top = false, clock = true } =
   if (top) { look(); setInterval(look, 5000).unref(); }
   return { note, look };
 };
-module.exports.timed = timed;
+Object.assign(module.exports, { timed, cost });
