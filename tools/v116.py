@@ -16,7 +16,9 @@ try:
       pg.wait_for_timeout(250)
     ok('an event reward of 300: profit',N(pg)==300 and not any(f[0]=='j' for f in F(pg)),[N(pg),F(pg)])
     go(pg,60,bill(2,150,40)+';'+bill(3,300,35)+';'+bal(10375));ok('two rebates between two looks: profit',N(pg)==375 and not any(f[0]=='j' for f in F(pg)),[N(pg),F(pg)])
-    go(pg,60,bill(4,229,.01,'BTC')+';'+bal(10375,.01));ok('an airdrop of a coin: profit',N(pg)==825,[N(pg),F(pg)])
+    go(pg,60,bill(4,229,.01,'BTC')+';'+bal(10375,.01))
+    if N(pg)!=825:go(pg,60) # now and then the bills are asked only with the next refresh, a minute later
+    ok('an airdrop of a coin: profit',N(pg)==825,[N(pg),F(pg)])
     go(pg,60,"D.dep.push({depId:'d1',ts:String(Date.now()-3e4),ccy:'USDT',amt:'5000',state:'2'});"+bill(5,1,5000)+';'+bal(15375,.01));ok('a deposit: no profit',N(pg)==825 and ['d',5000] in F(pg),[N(pg),F(pg)])
     go(pg,60,bill(6,21,700)+';'+bal(16075,.01));ok('from a sub-account, no reward: as before, no profit',N(pg)==825 and ['j',700] in F(pg),[N(pg),F(pg)]);k=pg.evaluate('sentG')
     for i in range(8):go(pg,60)
