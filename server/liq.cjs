@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 69;
+const VERSION = 70;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -364,7 +364,7 @@ const server = http.createServer((req, res) => {
     download.send(req.url, res); return; }
   if (req.method !== 'GET' || req.url.split('?')[0] !== '/status') { res.writeHead(404); res.end(); return; }
   const key = new URL(req.url, 'http://x').searchParams.get('pages'), ask = new URL(req.url, 'http://x').searchParams, own = key == null ? null : home.pages(key), what = ['log', 'runs'].find(k => ask.has(k)), out = key == null ? status() : own && what ? journal.read(what, ask.get(what)) : own;
-  if (own && ask.has('profile')) { const w = ask.get('profile'), sec = Math.max(1, Math.min(60, +ask.get('sec') || 20)); (w === 'front' ? flow.profile(sec) : w === 'arb' ? arb.profile(sec) : require('./profile.cjs')(sec)).catch(e => ({ error: e.message })).then(a => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(J(a)); }); return; }
+  if (own && ask.has('profile')) { const w = ask.get('profile'), n = Math.max(1, Math.min(60, +ask.get('sec') || 20)), sec = ask.has('threads') ? 'threads' + n : w === 'programs' ? 'programs' + n : n; (w === 'front' ? flow.profile(sec) : w === 'arb' ? arb.profile(sec) : require('./profile.cjs')(sec)).catch(e => ({ error: e.message })).then(a => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(J(a)); }); return; }
   if (own && ask.has('file')) { files(ask.get('file'), res); return; }
   if (out == null) { res.writeHead(403); res.end(); return; }
   if (typeof out === 'string') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(out); return; }
