@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V130 · 全球行情终端</title>
+<title>V131 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2856,26 +2856,28 @@ function mlListUpdate(root,now){
  for(const x of ML.rows){if((base==='all'||x.base===base)&&x.t>cut){want.push(x);if(want.length>=120)break;}}
  want.sort((a,b)=>b.t-a.t);want.length=Math.min(want.length,ML_LIST_MAX);
  const shown=root.mlShown||(root.mlShown=new Set()),queued=root.mlQueued||(root.mlQueued=new Set()),queue=root.mlQueue||(root.mlQueue=[]),keep=new Set(want.map(x=>x.uid));
- for(const node of [...el.querySelectorAll('.liq-row')]){const u=+node.dataset.uid;if(!keep.has(u)){node.remove();shown.delete(u);}}
  for(const x of want.filter(x=>!shown.has(x.uid)&&!queued.has(x.uid)).sort((a,b)=>a.t-b.t)){queued.add(x.uid);queue.push(x);}
+ // V131: rows that new ones push out stay until these have slid in (mlTrim). Taken away first, they left their place black for the length of the slide.
+ if(root.mlMove?.playState!=='running')for(const node of [...el.querySelectorAll('.liq-row')]){const u=+node.dataset.uid;if(!keep.has(u)&&(!queue.length||+node.dataset.t<=cut)){node.remove();shown.delete(u);}}
  if(!el.querySelector('.liq-row')&&!queue.length){if(el.textContent!=='尚未收到符合条件的事件')el.textContent='尚未收到符合条件的事件';return;}
  if(!root.mlDripTimer&&queue.length)mlDrip(root);
 }
+function mlTrim(root,el){clearTimeout(root.mlTrimTimer);root.mlTrimTimer=0;while(el.children.length>ML_LIST_MAX){const last=el.lastElementChild;root.mlShown.delete(+last.dataset.uid);last.remove();}}
 function mlDrip(root){
  root.mlDripTimer=0;const el=root.querySelector('[data-ml-rows]'),queue=root.mlQueue||[];
  if((root.id==="market-liq"&&(liveChart||document.hidden))||!el||!queue.length||root.mlPaused||root.mlHold)return;
  const wait=Math.max((root.mlBeat||0)+ML_BEAT_MS-performance.now(),root.mlMove?.playState==='running'?20:0);if(wait>0){root.mlDripTimer=setTimeout(()=>mlDrip(root),wait);return;}
- root.mlBeat=performance.now();const old=new Map();if(!el.querySelector('.liq-row'))el.textContent='';else[...el.children].forEach((n,i)=>old.set(n,i));
+ root.mlBeat=performance.now();if(root.mlTrimTimer)mlTrim(root,el);const old=new Map();if(!el.querySelector('.liq-row'))el.textContent='';else[...el.children].forEach((n,i)=>old.set(n,i));
  const cut=Date.now()-30*60000,fresh=[];
  for(const x of queue.splice(0)){root.mlQueued.delete(x.uid);if(x.t<=cut)continue;
   const t=document.createElement('template');t.innerHTML=mlRowHTML(x);const node=t.content.firstElementChild;
   // newest first, even when a delayed venue reports an older event
   let before=null;for(const c of el.children){if(+c.dataset.t<x.t){before=c;break;}}
   el.insertBefore(node,before);root.mlShown.add(x.uid);fresh.push(node);}
- while(el.children.length>ML_LIST_MAX){const last=el.lastElementChild;root.mlShown.delete(+last.dataset.uid);last.remove();}
- const rows=[...el.children];if(!fresh.length||!old.size||!rows.some(n=>old.has(n)))return; // the first filling, or everything new after an absence: just there
+ const rows=[...el.children];if(!fresh.length||!old.size||!rows.slice(0,ML_LIST_MAX).some(n=>old.has(n))){mlTrim(root,el);return;} // the first filling, or everything new after an absence: just there
  for(const n of fresh){n.classList.add('enter');n.addEventListener('animationend',()=>n.classList.remove('enter'),{once:true});}
- if(reducedMotion.matches||!el.clientHeight)return;
+ if(reducedMotion.matches||!el.clientHeight){mlTrim(root,el);return;}
+ clearTimeout(root.mlTrimTimer);root.mlTrimTimer=setTimeout(()=>mlTrim(root,el),ML_SLIDE_MS+30);
  // Every row starts where it was; a new one starts as far above its place as the rows below it move.
  const h=rows[0].offsetHeight,end=el.scrollTop+el.clientHeight,at=document.timeline.currentTime,by=[];let d=0;for(let i=rows.length-1;i>=0;i--){if(old.has(rows[i]))d=i-old.get(rows[i]);else if(!d)d=1;by[i]=d;}
  rows.forEach((n,i)=>{if(by[i]>0&&(i-by[i])*h<end){const m=root.mlMove=n.animate([{transform:`translateY(${-by[i]*h}px)`},{transform:'none'}],{duration:ML_SLIDE_MS,easing:'cubic-bezier(.25,.6,.3,1)'});m.startTime=at;}});
