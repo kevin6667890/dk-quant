@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V144 · 全球行情终端</title>
+<title>V145 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1272,7 +1272,7 @@ let perpStreams=[];let restBusy=false,infoBusy=false;
 // (SV, ML_SERVER). If its quotes stop for 4 s or arrive over 2.5 s late, the page connects to Binance itself, and goes
 // back after 10 s of good quotes. A history request the server can't answer is sent to Binance directly.
 const HOME={direct:false,since:Date.now(),last:0,good:0,lates:[],timer:0,ask:0,jobs:new Map(),id:0,skip:0,held:0,waiters:[]};
-const HOME_REST=/^\/(fapi\/v1\/(klines|exchangeInfo|ticker\/24hr)|futures\/data\/openInterestHist)(\?|$)/;
+const HOME_REST=/^\/(fapi\/v1\/(klines|exchangeInfo|openInterest|ticker\/24hr)|futures\/data\/openInterestHist)(\?|$)/;
 const homeLinked=()=>SV.ready&&SV.ws?.readyState===1;
 function homeAsk(){clearTimeout(HOME.timer);HOME.timer=setTimeout(()=>{if(homeLinked())try{SV.ws.send(JSON.stringify({op:'home',s:Object.keys(PERP_SYMBOLS),c:livePanels.map(c=>[c.sym,c.interval])}));}catch{}},20);}
 function homeReady(){HOME.since=Date.now();for(const f of HOME.waiters.splice(0))f();homeAsk();window.dkSyncLink?.();for(const c of livePanels)fillLive(c);} // the server has just answered
@@ -1774,7 +1774,7 @@ setInterval(flowPoll,1000);
 function flowNow(c){
  const f=FLOW.get(c.sym),k=f?.k,now=Date.now();if(!k||k.length<12||now-f.ok>45000)return null;const n=k.length,b=k[n-1];
  let net=0,turn=0;for(const x of k.slice(-5)){net+=cvdNet(x)||0;turn+=x.q;}const rest=k.slice(0,-5),mean=rest.reduce((a,x)=>a+x.q,0)/rest.length,mins=4+Math.max(.1,Math.min(1,(now-b.t)/60000));
- const then=t=>{const l=f.oi,i=l.findIndex(x=>x[0]>=t);if(i<0||!i&&l[0][0]-t>60000)return null;if(!i)return l[0][1];const [a,b]=[l[i-1],l[i]];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);},last=f.oi.at(-1),live=last&&now-last[0]<120000?last[1]:null,o5=live&&then(last[0]-300000),o60=live&&then(last[0]-3600000);
+ const then=t=>{const l=f.oi,i=l.findIndex(x=>x[0]>=t);if(i<0||!i&&l[0][0]-t>60000)return null;if(!i||l[i][0]===t)return l[i][1];const [a,b]=[l[i-1],l[i]];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);},last=f.oi.at(-1),live=last&&now-last[0]<660000?last[1]:null,o5=live&&then(last[0]-300000),o60=live&&then(last[0]-3600000);
  const side=(v,flat)=>v>flat?1:v<-flat?-1:0,oi=o5?(live/o5-1)*100:null,P=side((b.c/k[n-6].c-1)*100,.06),T=side(turn?net/turn*100:0,5),O=oi==null?null:side(oi,.09);
  let long=0,short=0;for(const x of bigLiq)if(x.base===mlBase(c.sym)&&now-x.t<300000)x.side==='SELL'?long+=x.amount:short+=x.amount;
  const blown=O===-1&&(P<0&&long>=1e5?'多头爆仓'+compactNum(long)+'，砸着跌':P>0&&short>=1e5?'空头爆仓'+compactNum(short)+'，推着涨':'');

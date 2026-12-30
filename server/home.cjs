@@ -13,8 +13,8 @@ module.exports = function createHome(api) {
   setInterval(() => { const now = Date.now(); for (const [k, e] of cache) if (e.at && now - e.at > 600000) cache.delete(k); }, 5000);
 
   // ---- Binance REST for the page: only the listed public reads; the same question asked at once is fetched once ----
-  const ALLOW = { '/fapi/v1/klines': ['symbol', 'interval', 'limit', 'startTime', 'endTime'], '/fapi/v1/ticker/24hr': ['symbol', 'symbols'], '/fapi/v1/exchangeInfo': [], '/futures/data/openInterestHist': ['symbol', 'period', 'limit'] };
-  const KEEP = { '/fapi/v1/ticker/24hr': 1500, '/fapi/v1/exchangeInfo': 240000, '/futures/data/openInterestHist': 5000 };
+  const ALLOW = { '/fapi/v1/klines': ['symbol', 'interval', 'limit', 'startTime', 'endTime'], '/fapi/v1/ticker/24hr': ['symbol', 'symbols'], '/fapi/v1/exchangeInfo': [], '/fapi/v1/openInterest': ['symbol'], '/futures/data/openInterestHist': ['symbol', 'period', 'limit'] };
+  const KEEP = { '/fapi/v1/ticker/24hr': 1500, '/fapi/v1/exchangeInfo': 240000, '/fapi/v1/openInterest': 4000, '/futures/data/openInterestHist': 5000 };
   const cache = new Map(), rest = { n: 0, failed: 0, issue: '', until: 0 }, unlisted = new Map(); // contracts Binance says it doesn't have: asked again after six hours
   function load(url, keep, shape) {
     const old = cache.get(url); if (old && (!old.at || Date.now() - old.at < keep)) return old.p;
