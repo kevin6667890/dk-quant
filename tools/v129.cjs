@@ -30,5 +30,5 @@ for (const n of [25000, 50000]) { const r = run({ rate: () => n, late: i => i % 
   const q = run({ rate: () => 40, late: (i, s) => src(i) === 1 && s >= 4 ? 3000 : usual(i), src, secs: 12, from: 3.5 }); is('a quiet market, OKX 3 s late: the others do not wait', q.high < 700 && q.bnb < 1000, j(q));
   const w = run({ rate: () => 600, late: (i, s) => s >= 4 ? 1500 + i % 90 : usual(i), src, secs: 14, from: 3.5 }); is('all of them 1.5 s late (the way here): it says so and still runs', w.wait > 1300 && w.gap < 500, j(w)); }
 // V130: more than the room for 60,000: all must come on the list, none twice, and the time it is behind has an end.
-{ const r = run({ rate: () => 200000, late: i => i % 20 ? usual(i) : 480, secs: 6, from: 3 }); is('70,000 waiting are too many: what is over goes on the list at once', r.most > 60000 && r.forced > 0, j(r)); }
+{ const r = run({ rate: () => 400000, late: i => i % 20 ? usual(i) : 480, secs: 5, from: 3 }); is('70,000 waiting are too many: what is over goes on the list at once', r.most > 60000 && r.forced > 0, j(r)); }
 console.log(ok, 'ok', wrong, 'wrong'); process.exit(wrong ? 1 : 0);

@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V138 · 全球行情终端</title>
+<title>V139 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2363,9 +2363,9 @@ function markUnder(c,g,k){
   // that are no liquidations share one word.
   const at=new Map();for(const q of past.values()){q.p=Math.exp(q.i/q.v/2000);if(q.p<=lo||q.p>=hi)continue;q.row=rows.get(Math.round(q.i/q.v/m));if(!gone(q)){shown.push(q);continue;}const e=at.get(q.row);if(!e){at.set(q.row,q);shown.push(q);}else{e.i+=q.i;e.v+=q.v;e.was+=q.was;e.u=(e.u??(e.kind==='u'?e.v-q.v:0))+(q.kind==='u'?q.v:0);e.kind='m';e.p=Math.exp(e.i/e.v/2000);}}
   const wing=q=>seen.find(e=>e.r===q.row?.r)?.w||0;
-  for(const q of shown){const yy=y(q.p);if('gurm'.includes(q.kind)||q.kind==='l'&&q.v<100)continue;if(q.v>=least[q.kind]){const w=wide*.6;g.strokeStyle=q.kind==='l'?'#ff9d5c':'#8a9aa3';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}}
+  // V139: a line and its words go together (markOver draws both): no line stands there without saying what it is.
   const word=q=>({s:'止损已触发',p:'止盈已触发',l:'已爆仓',g:'已平仓',r:less(q),u:less(q),m:'仓位没了',v:'挂单没了',n:'触发了没成交',w:'已撤单',h:'已改价',j:'撤掉 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%',k:'已作废'})[q.kind];least.m=300;
-  for(const q of shown.filter(q=>q.v>=least[q.kind]).sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.phone?2:k.dual?3:5)){const box='gurm'.includes(q.kind),e=seen.find(e=>e.r===q.row?.r);if(e&&'lgurm'.includes(q.kind))e.word=1;k.amounts.push([q.v,pw-Math.max(box?0:wide*.6,wing(q))-5,box&&e?y(e.p):y(q.p),word(q),q.p,q.kind==='l'?'#ff9d5c':box?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):q.kind==='u'||q.kind==='v'||q.kind==='m'&&q.u>=q.v/2?' · 原因不明':'']);}
+  for(const q of shown.filter(q=>q.v>=least[q.kind]).sort((a,b)=>(b.kind==='l')-(a.kind==='l')||b.v-a.v).slice(0,k.phone?4:k.dual?6:16)){const box='gurm'.includes(q.kind),e=seen.find(e=>e.r===q.row?.r);if(e&&'lgurm'.includes(q.kind))e.word=1;k.amounts.push([q.v,pw-Math.max(box?0:wide*.6,wing(q))-5,box&&e?y(e.p):y(q.p),word(q),q.p,q.kind==='l'?'#ff9d5c':box?'#b59a66':'#8a9aa3',q.by.size?' · '+[...q.by][0]+(q.by.size>1?'等':''):q.kind==='u'||q.kind==='v'||q.kind==='m'&&q.u>=q.v/2?' · 原因不明':'',box?0:[wide*.6,y(q.p)]]);}
   for(const q of seen)if(!q.word&&!(q.v>=10)&&q.gone+q.over>=1)k.tiny.push([q.gone+q.over,pw-q.w-4,y(q.p),'rgba(255,214,140,.5)']);
  }
  g.restore();
@@ -2373,9 +2373,9 @@ function markUnder(c,g,k){
 // Lines and words go on top. A word that finds no free place is left out rather than written over another.
 function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
- const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return;}};
+ const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return true;}};
  const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
- for(const [v,xx,yy,word,p,col,tail=''] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5)+tail;put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']]);}
+ for(const [v,xx,yy,word,p,col,tail='',dash] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5)+tail;if(put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']])&&dash)rule(pw-dash[0],pw,dash[1],col,[4,3],1.5);}
  k.late=()=>{ // Small amounts, without the price: only where neither words nor candles are in the way, so they appear when the chart is dragged left.
   const half=(X(start+1)-X(start))/2,free=(x0,x1,y0,y1)=>{for(let i=Math.max(0,Math.floor((x0-X(start))/(2*half)));i<arr.length;i++){const xx=X(start+i);if(xx-half>x1)break;if(xx+half>=x0&&y(arr[i].h)<=y1&&y(arr[i].l)>=y0)return false;}return true;};
   if(k.phone||k.slim)return;g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col,pre=''] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=pre+(v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万')),w=g.measureText(t).width;
@@ -3673,7 +3673,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 (()=>{
  const box=$('push-box'),can='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,KEY='dk_push';
  const phone=/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1,b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
- const DEF={move:1,main:2,other:3,one:1,oneM:1,burst:1,burstM:20,quiet:0,from:1,to:9,own:0,syms:[],levels:[]};
+ const DEF={move:1,main:2,other:3,one:1,oneM:.5,burst:1,burstM:10,quiet:0,from:1,to:9,own:0,syms:[],levels:[]};
  let sub=null,set=null,serverKey='',busy=false,note='',saveTimer=0,asked=0,resent=false;
  const saved=()=>{try{return JSON.parse(safeStorage.get(KEY)||'null')}catch{return null}};
  const post=o=>{if(!homeLinked()){note='还没连上服务器，稍等几秒再试';render();return false;}try{SV.ws.send(JSON.stringify({op:'push',ep:sub?.endpoint||'',...o}));return true;}catch{return false;}};
@@ -3692,7 +3692,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  window.dkPush=q=>{
   clearTimeout(asked);serverKey=q.key;busy=false;
   if(q.err)note=q.err;else if(q.test===true)note='已发出，几秒内会弹出来';else if(q.test===false)note='没发出去：'+q.why;
-  if(q.on){set={...DEF,...q.set};safeStorage.set(KEY,JSON.stringify(set));known=listed(set.syms);if(!set.own&&[...set.syms].sort().join()!==[...pushSyms()].sort().join()&&!resent){resent=true;send();}}
+  if(q.on){set={...DEF,...q.set};let old=set.oneM===1&&set.burstM===20&&!safeStorage.get('dk_push139');safeStorage.set('dk_push139','1');if(old){set.oneM=.5;set.burstM=10;setTimeout(send,0);} // V139: the phone still had the first limits (1M, 20M), the iPad half of them
+   safeStorage.set(KEY,JSON.stringify(set));known=listed(set.syms);if(!set.own&&[...set.syms].sort().join()!==[...pushSyms()].sort().join()&&!resent){resent=true;send();}}
   else if(sub&&!q.err&&saved()){set={...DEF,...saved()};send();return;} // the server has lost this phone: register it again
   render();
  };
