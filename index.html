@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V167 · 全球行情终端</title>
+<title>V168 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -980,7 +980,8 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  #pnl-modal.ph-private #pnl-calendar{display:none!important}
  .ph-name .lc-symbol{overflow:hidden;text-overflow:ellipsis}
  #ph-picker:not([open]){display:none}
- .ph-range{flex:none}
+ .ph-range{flex:none;margin:0 8px 0 3px;font-variant-numeric:tabular-nums}
+ .lc-main .lc-quotehead .lc-bookquote{flex:0 0 34vw;width:34vw;box-sizing:border-box}
  .lc-main .lc-quotehead .ph-name{overflow:hidden}
  #chart-modal .lc-quotehead .lc-price{overflow:visible}
 }
@@ -4219,11 +4220,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   head.querySelector('.ph-name .lc-daypct')?.remove();head.querySelector('.ph-name').append(c.dayPctEl);
   const el=c.priceEl,sel=head.querySelector('.lc-symbol'),pen=document.createElement('canvas').getContext('2d');
   pen.font='750 20px system-ui';sel.style.width=Math.ceil(pen.measureText(sel.selectedOptions[0]?.textContent||'').width)+20+'px';
-  const fit=()=>{
-   const n=el.textContent.trim().length;
+  let fitted='';
+  const fit=e=>{
+   // Every digit counts as a 0: the size follows how long the price is, never which digits it has.
+   const shape=el.textContent.trim().replace(/\d/g,'0'),n=shape.length;
+   if(!e?.type&&shape===fitted)return;fitted=shape;
    el.classList.toggle('short',n<8);el.classList.toggle('long',n>8);
    pen.font='750 40px system-ui';
-   el.style.fontSize=Math.min(40,innerWidth*.086,innerWidth*13/Math.max(1,pen.measureText(el.textContent).width))+'px';
+   el.style.fontSize=Math.min(40,innerWidth*.086,innerWidth*13/Math.max(1,pen.measureText(shape).width))+'px';
   };
   const watch=new MutationObserver(fit);watch.observe(el,{childList:true,characterData:true,subtree:true});
   window.addEventListener('resize',fit);c.extraCleanup.push(()=>{watch.disconnect();window.removeEventListener('resize',fit)});
