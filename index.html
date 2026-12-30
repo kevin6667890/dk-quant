@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V169 · 全球行情终端</title>
+<title>V170 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2682,7 +2682,7 @@ function markUnder(c,g,k){
   for(const q of seen){const yy=y(q.p),past=q.gone+q.over;if(q.v>=10)q.w=wd(q.v);if(past>=1)ghost(q,yy);if(q.v>=10){const w=wd(q.v);g.fillStyle=DKPhoneTheme.ink(q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)');g.fillRect(pw-w,yy-bh/2,w,bh);const kept=q.keep>=q.v/2&&q.v>=100;if(kept||big.includes(q))k.amounts.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-5,yy,past>=10?'还剩':'',q.at/q.v,kept||past>=10?'#ffd27a':undefined,kept?' · 碰过没爆':'']);else k.tiny.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-4,yy,'rgba(255,214,140,.8)',past>=10?'剩':'']);}if(q.wait>=100){q.word=1;k.amounts.push([q.wait,pw-q.w-5,yy,'碰到 · 确认中',q.wt/q.wait,'#d9b46c']);} // just touched, being asked again
    if(q.s>=200){const w=wd(q.s);g.fillStyle=DKPhoneTheme.ink('#5fd4ff');g.fillRect(pw-w,yy-1.25,w,2.5);const kept=q.keepS>=q.s/2;if(kept||bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.w)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s,kept?'#8fe0ff':undefined,kept?' · 碰过没触发':'']);else k.tiny.push([q.s,pw-Math.max(w,q.w)-4,yy,'rgba(143,224,255,.8)']);}}
   for(const q of seen)if(q.sw>=10){const w=wd(q.sw),yy=y(q.p);g.strokeStyle=DKPhoneTheme.ink('rgba(95,212,255,.6)');g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'碰到 · 确认中',q.swt/q.sw,'#6fb3c9']);}
-  const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200,n:200,w:200,h:200,j:200,k:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
+  const least={l:phoneMQ.matches?1000:100,g:300,r:300,u:300,s:200,p:200,v:200,n:200,w:200,h:200,j:200,k:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
   // V105: only what is known is said. g and r were looked up and are no liquidations; u and v could not be found out. Those of one row
   // that are no liquidations share one word.
   const at=new Map();for(const q of past.values()){q.p=Math.exp(q.i/q.v/2000);if(q.p<=lo||q.p>=hi)continue;q.row=rows.get(Math.round(q.i/q.v/m));if(!gone(q)){shown.push(q);continue;}const e=at.get(q.row);if(!e){at.set(q.row,q);shown.push(q);}else{e.i+=q.i;e.v+=q.v;e.was+=q.was;e.u=(e.u??(e.kind==='u'?e.v-q.v:0))+(q.kind==='u'?q.v:0);e.kind='m';e.p=Math.exp(e.i/e.v/2000);}}
