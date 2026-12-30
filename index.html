@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V136 · 全球行情终端</title>
+<title>V137 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3101,7 +3101,10 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    if(p===null){n++;if(now-f.t<900000)p=price(f.s).p;else try{p=(await candles(f.s,now-f.t<40*DAY?'1h':'1d',now-f.t<40*DAY?1000:120)).filter(k=>k.t<=f.t).at(-1)?.o??null;}catch{}if(!(p>0))p=price(f.s).p;if(!(p>0))continue;}
    // Seen in the balance before the exchange listed it, however long ago: the same money, counted once, when it came in.
    const x={id:f.id,t:watched?now:f.t,s:f.s,q:f.q,usd:f.q*p,by};let g=-1;cfg.flows.forEach((y,i)=>{const d=Math.abs(y.usd-x.usd);if(y.guess&&y.by===by&&y.usd*x.usd>0&&y.t>f.t-3600000&&y.t<f.t+3*DAY&&d<Math.max(5,Math.abs(x.usd)*.05)&&(g<0||d<Math.abs(cfg.flows[g].usd-x.usd)))g=i;});
-   if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=x.moved=1;cfg.flows.splice(g,1);}else if(watched){const l=drift[by]||[],i=l.findIndex(y=>y.t>f.t-3600000&&Math.abs(y.v-x.usd)<=Math.max(.05,Math.abs(x.usd)*.02));if(i>=0){x.t=l[i].t;x.used=x.moved=1;l.splice(i,1);}else x.wait=now;}else x.used=1;cfg.flows.push(x);more++;
+   // V137: it came together with something else (a reward): the unexplained amount is this payment and a rest, and the rest is looked up by itself.
+   // Until V136 both stood side by side, and a day later the payment was taken off a second time. The sum of the two stays what came in.
+   const y=g<0&&watched?cfg.flows.find(y=>y.guess&&y.by===by&&y.usd*x.usd>0&&Math.abs(y.usd)>Math.abs(x.usd)&&y.t>f.t-60000&&now-y.t<900000):null;
+   if(y){y.usd-=x.usd;y.look=0;x.t=y.t;x.used=x.moved=1;}else if(g>=0){x.t=cfg.flows[g].t;x.usd=cfg.flows[g].usd;x.used=x.moved=1;cfg.flows.splice(g,1);}else if(watched){const l=drift[by]||[],i=l.findIndex(y=>y.t>f.t-3600000&&Math.abs(y.v-x.usd)<=Math.max(.05,Math.abs(x.usd)*.02));if(i>=0){x.t=l[i].t;x.used=x.moved=1;l.splice(i,1);}else x.wait=now;}else x.used=1;cfg.flows.push(x);more++;
   }
   cfg.flows=cfg.flows.filter(f=>f.t>now-100*DAY).slice(-600);if(more||off)soon();
  }
