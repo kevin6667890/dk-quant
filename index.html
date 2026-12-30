@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V176 · 全球行情终端</title>
+<title>V177 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -4346,10 +4346,19 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  }
  document.addEventListener('pointerdown',closeMenus,true);document.addEventListener('keydown',closeMenus,true);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&liveChart&&phoneMQ.matches){paintDerivatives(liveChart);phPaint(liveChart)}});
+ // V177: high and low of the Toronto day (from midnight), the same on every interval; they used to be those of the candles on the screen.
+ async function dayRange(p,day){
+  const q=p.dayHL?.day===day?p.dayHL:p.dayHL={day,h:NaN,l:NaN,next:0};if(Date.now()<q.next)return q;q.next=Date.now()+60000;
+  try{const k=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(p.sym)+'&interval=15m&startTime='+day+'&limit=110',8000);
+   if(!Array.isArray(k)||!k.length)throw 0;const d=k.filter(x=>+x[0]>=day);if(!d.length)throw 0;
+   q.h=Math.max(...d.map(x=>+x[2]),q.h||0);q.l=Math.min(...d.map(x=>+x[3]),q.l||Infinity);
+  }catch{q.next=Date.now()+5000}
+ }
  setInterval(()=>{
-  const p=liveChart?.chart;if(!p?.phRange||document.hidden)return;
+  const p=liveChart?.chart;if(!p?.phRange||document.hidden)return;const day=marketDay().start;dayRange(p,day);const q=p.dayHL;
+  if(q.h>0){const see=(h,l)=>{if(h>q.h)q.h=h;if(l>0&&l<q.l)q.l=l};for(const b of p.bars.slice(-3))if(b.t>=day)see(b.h,b.l);if(p.latest?.t>=day)see(p.latest.p,p.latest.p);}
   p.phRange.querySelectorAll('b').forEach((e,i)=>{
-   const v=p.range?.[3-i],s=p.bars.length&&Number.isFinite(v)?digits(v,precisionFor(p.id,String(v))):'—';
+   const v=i?q.l:q.h,s=Number.isFinite(v)?digits(v,precisionFor(p.id,String(v))):'—';
    if(e.textContent!==s)e.textContent=s;
   });
  },1000);
