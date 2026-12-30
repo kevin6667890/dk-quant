@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V149 · 全球行情终端</title>
+<title>V150 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2317,7 +2317,7 @@ function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove(
 function sesIndex(k,at){if(!marketShut(k,at))return 'day';const [zone,a,b]=HOURS[k],d=new Date(Date.now()+zone*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();return b&&m>=a[1]&&m<b[0]&&d.getUTCDay()%6&&!(at>0&&new Date(at+zone*3600000).toISOString().slice(0,10)!==d.toISOString().slice(0,10))?'lunch':'shut';}
 function sesPaint(){
  const now=Date.now();for(const a of assets){const el=$('tile-'+a.id)?.querySelector('.name');if(!el)continue;const m=a.type==='perp'?sesMarket(a.binance):'sh';const s=m==='sh'?sesIndex('sh',state[a.id].quoteAt):m?session(m,now):null,dim=m==='sh'||!s||s==='day'?'':s==='pre'||s==='post'?'1':'2',tile=$('tile-'+a.id);sesMark(el,s,true);if((tile.dataset.dim||'')!==dim){if(dim)tile.dataset.dim=dim;else delete tile.dataset.dim;}}
- for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(!el)continue;const s=x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),dim=phoneMQ.matches||!s||s==='day'?'':s==='pre'||s==='post'?'1':'2';sesMark(el,s,false);if((el.dataset.dim||'')!==dim){if(dim)el.dataset.dim=dim;else delete el.dataset.dim;}}
+ for(const x of IDX){const el=document.querySelector(`[data-idx="${x.k}"]`),st=idxState[x.k];if(!el)continue;const s=x.bn||st.useAlt?session('us',now):st.p==null?null:sesIndex(x.k,st.at),dim=!s||s==='day'?'':s==='pre'||s==='post'?'1':'2';sesMark(el,s,false);if((el.dataset.dim||'')!==dim){if(dim)el.dataset.dim=dim;else delete el.dataset.dim;}}
  idxFit();
 }
 // Behind a stock's candles: black while the exchange is open, slightly grey before and after, slightly blue overnight. Other
