@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V142 · 全球行情终端</title>
+<title>V143 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2282,7 +2282,7 @@ function sesUnder(c,g,k){
 const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回补的空档'],['eq','等高 / 等低','外面容易堆止损'],['ob','Order Block','上下各最近一块'],['fib','斐波那契','屏幕里最高到最低']];
 // Liquidations of the last ten minutes that are worth a line on the chart: 500,000 dollars for BTC and ETH, 100,000 for others.
 // Those of Hyperliquid are drawn from the server's answer (done) already.
-let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=(x.base==='BTC'||x.base==='ETH'?5e5:1e5))||Date.now()-x.t>600000)return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-200);bigLiq.push(x);for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
+let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=1e5)||Date.now()-x.t>600000)return;const id=mlRowKey(x);if(bigLiq.some(q=>q.id===id))return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-800);bigLiq.push({base:x.base,t:x.t,price:x.price,amount:x.amount,venue:x.venue,id});for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
 const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
 function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none&&!window.dkOff);on.title=window.dkOff?'交易所大额爆仓（最近 10 分钟）':none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct()||vpOn());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
@@ -2404,7 +2404,7 @@ function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
  const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return true;}};
  const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
- for(const [v,xx,yy,word,p,col,tail='',dash] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+(word==='已爆仓'?'':' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5))+tail;if(put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right']])&&dash)rule(pw-dash[0],pw,dash[1],col,[4,3],1.5);}
+ for(const [v,xx,yy,word,p,col,tail='',dash] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+(word==='已爆仓'?'':' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5))+tail;if(put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right'],...(dash?[[xx,yy-28,'right'],[xx,yy+28,'right']]:[])])&&dash)rule(pw-dash[0],pw,dash[1],col,[4,3],1.5);}
  k.late=()=>{ // Small amounts, without the price: only where neither words nor candles are in the way, so they appear when the chart is dragged left.
   const half=(X(start+1)-X(start))/2,free=(x0,x1,y0,y1)=>{for(let i=Math.max(0,Math.floor((x0-X(start))/(2*half)));i<arr.length;i++){const xx=X(start+i);if(xx-half>x1)break;if(xx+half>=x0&&y(arr[i].h)<=y1&&y(arr[i].l)>=y0)return false;}return true;};
   if(k.phone||k.slim)return;g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col,pre=''] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=pre+(v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万')),w=g.measureText(t).width;
@@ -2835,7 +2835,8 @@ function mlAdopt(d){
  for(const x of ML.rows)x.uid=uids.get(mlRowKey(x))||x.uid; // rows already listed don't play their entrance again
  const oldest=ML.rows.length?ML.rows[ML.rows.length-1].t:d.t;
  if(ML.rows.length<500)for(const x of mine.rows)if(x.t<Math.min(oldest,d.since))ML.rows.push(x);
- bigLiq=[];for(const x of ML.rows)noteBig(x);
+ // V143: what is on the chart stays there; a new connection only adds what this page has missed (d.g: all large ones of ten minutes).
+ for(const [venue,symbol,base,side,t,price,amount] of d.g||[])noteBig({venue,symbol,base:mlBase(base||symbol),side,t,price,amount});for(const x of ML.rows)noteBig(x);
  ML.since=Math.min(ML.since,mine.since);ML.version++;return true;
 }
 function mlServer(){

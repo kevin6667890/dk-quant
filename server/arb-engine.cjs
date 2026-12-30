@@ -123,7 +123,7 @@ module.exports = function createEngine(api) {
   };
   // A coin against its own contract on one exchange. 88 days of OKX (later/arb/loan*.py): of 71 chances to borrow and sell, 67 came while the
   // interest was above half a per cent a day, when the pool is nearly or quite empty. Those are kept apart (dry): they only show what one would earn if one got the coin.
-  // His own account on 27 December, 21:25: nothing to borrow at .97, .83, .68, .43 and .31% a day; $67 of $1,492 at .19%; all of it at .003% (DOGE).
+  // Checked on 27 December: nothing to borrow at .97, .83, .68, .43 and .31% a day, a small part at .19%, all of it at .003% (DOGE).
   const DRY = .15;
   const own = (least, start) => (c, a, b, g, n, x, now, quick) => {
     if (SPOTS[a] && !api.spec(a, c)?.loan) return { why: '' }; const day = daily(c, a, b); if (quick && day < least) return {}; if (!n || !Number.isFinite(n.usual)) return { why: '历史不够' }; if (!n.same) return { why: '可能不是同一个币' };

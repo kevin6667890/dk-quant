@@ -8,11 +8,11 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 73;
+const VERSION = 74;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
-const WINDOW_MIN = 240, KEEP_MS = 30 * 60000, MAX_ROWS = 1000, MAX_CLIENTS = 50;
+const WINDOW_MIN = 240, KEEP_MS = 30 * 60000, MAX_ROWS = 1000, BIG = 1e5, BIG_MS = 10 * 60000, MAX_CLIENTS = 50;
 const BASICS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE'];
 const started = Date.now();
 const journal = require('./journal.cjs')({ version: VERSION, dir: path.join(path.dirname(FILE), 'log'), state: () => journalState() });
@@ -33,7 +33,7 @@ function dayBounds(now) {
 }
 
 // ---- State ----
-const S = { rows: [], buckets: new Map(), seen: new Map(), since: started, day: null, version: 0, count: {} };
+const S = { rows: [], big: [], buckets: new Map(), seen: new Map(), since: started, day: null, version: 0, count: {} };
 function day(now = Date.now()) {
   const { start, end } = dayBounds(now);
   if (S.day?.start !== start) S.day = { start, h: Array.from({ length: Math.round((end - start) / 3600000) }, () => [0, 0]) };
@@ -42,12 +42,15 @@ function day(now = Date.now()) {
 const cents = v => Math.round(v * 100) / 100;
 const flags = x => (x.orderOnly ? 1 : 0) | (x.delayed ? 2 : 0) | (x.estimated ? 4 : 0);
 // The same layout the page already uses for its own saved copy (mlSave / mlRestore).
+const isBig = x => !x.orderOnly && !x.part && x.venue !== 'Hyperliquid' && x.amount >= BIG;
 function snapshot(now, seenToo) {
   const first = Math.floor(now / 60000) - WINDOW_MIN + 1, cut = now - KEEP_MS, d = day(now);
   const b = []; for (const v of S.buckets.values()) if (v.minute >= first) b.push([v.minute, 'all', v.venue, v.side, v.n, cents(v.amount), v.unknown]);
   const r = []; for (const x of S.rows) { if (x.t > cut) r.push([x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]); if (r.length >= 500) break; }
+  // g, since program 74: every large one of the last ten minutes, for the lines on the chart; in a rush r is full of small ones after a minute or two.
+  const g = S.big.filter(x => x.t > now - BIG_MS).slice(-800).map(x => [x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]);
   const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
-  return { t: now, since: S.since, b, r, s: s.slice(seenToo ? -40000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
+  return { t: now, since: S.since, b, r, g, s: s.slice(seenToo ? -40000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
 }
 function save() {
   try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); }
@@ -59,6 +62,7 @@ function restore() {
   if (d.day?.start === today.start) today.h.forEach((h, i) => { for (const k of [0, 1]) if (d.day.h[i]?.[k] > 0) h[k] = d.day.h[i][k]; });
   for (const [minute, , venue, side, n, amount, unknown] of d.b || []) if (minute >= first) S.buckets.set([minute, venue, side].join('|'), { minute, venue, side, n, amount, unknown });
   for (const [venue, symbol, base, side, t, price, amount, f] of d.r || []) if (t > now - KEEP_MS) S.rows.push({ venue, symbol, base, side, t, price, amount, orderOnly: !!(f & 1), delayed: !!(f & 2), estimated: !!(f & 4) });
+  S.big = d.g ? d.g.filter(x => x[4] > now - BIG_MS).map(([venue, symbol, base, side, t, price, amount, f]) => ({ venue, symbol, base, side, t, price, amount, estimated: !!(f & 4) })) : S.rows.filter(x => isBig(x) && x.t > now - BIG_MS).reverse();
   for (const [k, t] of d.s || []) S.seen.set(k, t);
   if (d.since > 0) S.since = Math.min(now, Math.max(now - WINDOW_MIN * 60000, d.since));
   log(`restored ${S.rows.length} rows, ${S.buckets.size} minute totals`);
@@ -82,6 +86,7 @@ function event(x) {
   // Venues are re-read up to ten minutes back, so a key is forgotten by age; the count only guards the memory.
   if (S.seen.size > 20000) for (const [k, t] of S.seen) { if (t > now - 900000 && S.seen.size < 300000) break; S.seen.delete(k); }
   S.rows.unshift(x); if (S.rows.length > MAX_ROWS) S.rows.length = MAX_ROWS;
+  if (isBig(x)) { S.big.push(x); if (S.big[0].t < now - BIG_MS || S.big.length > 2000) S.big = S.big.filter(y => y.t > now - BIG_MS).slice(-2000); }
   S.version++; const c = S.count[x.venue] || (S.count[x.venue] = { n: 0, last: 0 }); c.n++; c.last = now;
   if (!x.orderOnly) {
     const minute = Math.floor(x.t / 60000), k = [minute, x.venue, x.side].join('|');
