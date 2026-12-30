@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V161 · 全球行情终端</title>
+<title>V162 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -584,6 +584,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-mk{flex:none;box-sizing:border-box;height:32px;min-height:0;margin:0;padding:0 8px;background:#171717;color:#8d8d8d;border:1px solid #3a3a3a;border-radius:6px;font:600 13px system-ui;line-height:1;white-space:nowrap}
 .lc-mk[aria-pressed=true]{background:#33290f;color:#ffd27a;border-color:#6e5820}
 .lc-mk[data-mk=st][aria-pressed=true]{background:#231f38;color:#c3b2ff;border-color:#51477f}
+.lc-mk[data-mk=brief][aria-pressed=true]{background:#1c2a3a;color:#9fcbff;border-color:#35506e}.lc-mk[hidden]{display:none}
 .lc-mk.none{opacity:.4}
 .lc-chartpair.dual .lc-mk{height:28px;padding:0 5px;font-size:12px}
 @container(max-width:330px){.lc-chartpair.dual .lc-version{display:none}.lc-chartpair.dual .lc-mk{padding:0 2px;font-size:11px}.lc-chartpair.dual .lc-main .lc-quotehead .lc-symbol{font-size:11px;padding-left:4px;padding-right:15px}}
@@ -806,7 +807,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .lc-chartpair.dual>.lc-main{border:0;padding:0}.lc-chartpair.dual>.lc-main:not(.selected){display:none}
  .lc-main .lc-quotehead,.lc-chartpair.dual .lc-quotehead{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0;padding:4px 12px 4px 10px;height:58px;flex:none}
  .lc-main .lc-quotehead .lc-controls{display:contents}
- .ph-mk{position:relative;height:0;z-index:3;flex:none}.ph-mk .lc-mk{position:absolute;left:8px;top:6px;height:28px;padding:0 8px;font-size:12px;opacity:.92}.ph-mk .lc-mk[data-mk=st]{left:54px}.ph-mk .mk-menu{right:auto;left:8px;top:40px}
+ .ph-mk{position:relative;height:0;z-index:3;flex:none}.ph-mk .lc-mk{position:absolute;left:8px;top:6px;height:28px;padding:0 8px;font-size:12px;opacity:.92}.ph-mk .lc-mk[data-mk=st]{left:54px}.ph-mk .lc-mk[data-mk=brief]{left:100px}.ph-mk .mk-menu{right:auto;left:8px;top:40px}
  .lc-main .lc-quotehead :is(.lc-mk,.mk-menu,.lc-info,.lc-mode,.lc-version,.lc-snd,.lc-interval){display:none!important}
  .lc-main .lc-controls .lc-close{order:0;display:block!important;flex:none;width:44px;height:44px!important;min-height:44px!important;padding:0!important;font-size:0!important;background:#171717!important;border-color:#3a3a3a!important;border-radius:10px!important}
  .lc-main .lc-controls .lc-close::before{content:"";display:block;width:11px;height:11px;margin:0 auto;border:solid #eee;border-width:2.3px 0 0 2.3px;transform:translateX(3px) rotate(-45deg)}
@@ -1632,7 +1633,7 @@ function openLiveChart(id,interval='15m'){
 }
 function createLivePanel(id,interval,replace=null){
  const a=map[id],pair=$('tv-chart-host').querySelector('.lc-chartpair'),host=document.createElement('div');host.className='lc-main';
- host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><button type="button" class="snd-btn lc-snd off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button type="button" class="lc-mk" data-mk="liq">爆仓</button><button type="button" class="lc-mk" data-mk="st" aria-label="K线结构">结构</button><div class="mk-menu" hidden></div><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
+ host.innerHTML='<div class="lc-quotehead"><div class="lc-summary"><select class="lc-symbol" data-chart-symbol aria-label="切换币种">'+assets.filter(x=>x.type==='perp').map(x=>'<option value="'+esc(x.id)+'"'+(x.id===id?' selected':'')+'>'+esc(x.binance.replace(/USDT$/,'')+' SWAP')+'</option>').join('')+'</select><div class="lc-info">正在读取币安历史K线</div></div><div class="lc-controls"><button type="button" class="snd-btn lc-snd off" data-snd aria-label="提示音未启动"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16.2 8.6a4.8 4.8 0 0 1 0 6.8M18.8 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button type="button" class="lc-mk" data-mk="liq">爆仓</button><button type="button" class="lc-mk" data-mk="st" aria-label="K线结构">结构</button><button type="button" class="lc-mk" data-mk="brief" aria-pressed="false">简报</button><div class="mk-menu" hidden></div><span class="lc-version" aria-label="当前版本">'+esc(document.title.split(' · ')[0])+'</span><select class="lc-interval" data-interval aria-label="K线周期">'+Object.keys(chartIntervals).map(i=>`<option value="${i}"${i===interval?' selected':''}>${i}</option>`).join('')+'</select><button type="button" class="lc-mode" data-mode>双图</button><button type="button" class="lc-close" aria-label="关闭K线">关闭 ×</button></div></div><canvas class="lc-canvas"></canvas>';
  if(replace){const old=replace.host;pair.insertBefore(host,old);if(liveChart?.chart===replace)stopLiveFlow();stopLivePanel(replace)}else pair.append(host);
  const c={id,sym:a.binance,host,canvas:host.querySelector('canvas'),bars:[],count:60,offset:0,gen:0,interval,latest:null,frame:0,drag:null};
  livePanels=Array.from(pair.children).map(el=>el===host?c:livePanels.find(p=>p.host===el)).filter(Boolean);
@@ -2410,6 +2411,10 @@ function markInit(c){
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
  c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;if(show){const v=MARKS.data.get(markCoin(c))?.cover;let p=menu.querySelector('p');if(!p)menu.append(p=document.createElement('p'));p.textContent=window.dkOff?'大户的爆仓价和止损线已经停了，数据隔几小时存一次':'爆仓价和止损只来自 Hyperliquid'+(v?.long>0?`，不是全市场。它的 ${markCoin(c)} 持仓里，多单看得到 ${Math.round(v.long)}%，空单 ${Math.round(v.short)}%`:'，不是全市场');}};
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
+ // V162: the brief (brief.js, loaded the first time): BTC and ETH only. Open stays open when the candles or the coin change.
+ const br=c.host.querySelector('[data-mk=brief]');br.hidden=!/^(BTC|ETH)USDT$/.test(c.sym);
+ const show=()=>{const v=document.title.match(/V\d+/)?.[0]||'';(window.dkBriefJs||=new Promise((ok,no)=>{const e=document.createElement('script');e.src='brief.js?'+v;e.onload=ok;e.onerror=()=>{window.dkBriefJs=null;e.remove();no();};document.head.append(e);})).then(()=>{if(window.dkBriefOn&&chartAlive(c))window.dkBrief.open(c);}).catch(()=>{window.dkBriefOn=false;});};
+ br.onclick=()=>{window.dkBriefOn=!c.brief;if(c.brief)window.dkBrief.close(c);else show();};if(window.dkBriefOn&&!br.hidden&&!livePanels.some(x=>x!==c&&x.brief?.isConnected))show();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
 function markAsk(){if(window.dkOff){if(MARKS.data.size){MARKS.data.clear();for(const c of livePanels){markButtons(c);queueLive(c);}}return;}if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:4,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
@@ -2579,6 +2584,9 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
   const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;if(mk){const tw=g.measureText(fmt(p)).width,x0=Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3)))-(right?0:tw);mk.boxes.push([x0,yy-9,x0+tw,yy+9]);}g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
   mark(hiI,arr[hiI].h,true);mark(loI,arr[loI].l,false);g.restore();}
  if(mk)markOver(c,g,mk);
+ // V162: each line has its name where it ends.
+ {const l=[];for(const [k,n,col] of [['ma60','MA60','#78b4ff'],['ma200','MA200','#cf93ef'],['upper','布林上','#ffab9b'],['mid','布林中','#c2c7cf'],['lower','布林下','#76d8c2']]){if(!on[k[0]==='m'&&k!=='mid'?k:'boll'])continue;const v=ind[k][end-1];if(v>lo&&v<hi)l.push([n,col,y(v)-9]);}l.sort((a,b)=>a[2]-b[2]);for(let i=1;i<l.length;i++)l[i][2]=Math.max(l[i][2],l[i-1][2]+15);
+ g.save();g.font='700 '+(big&&livePanels.length<2?14:12)+'px system-ui';g.textAlign='right';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='#000';for(const [n,col,yy] of l)if(yy>top&&yy<bottom){g.strokeText(n,pw-3,yy);g.fillStyle=col;g.fillText(n,pw-3,yy);}g.restore();}
  // Price scale with anchored live quote and collision-free indicator labels.
  const motionKey=c.gen+'|'+last.t+'|'+fast;
  if(c.motionKey!==motionKey){c.motionKey=motionKey;c.axisValues=new Map()}
