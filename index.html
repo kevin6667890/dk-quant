@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V143 · 全球行情终端</title>
+<title>V144 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -809,6 +809,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 </style>
 </head>
 <body>
+<script>
+/* V144, phones: iOS closes the page when it is left for a while and opens it from nothing, which was a black screen until the first prices came. What was on
+   the screen is kept when it is left (text and pictures, no scripts, on this device only) and lies over the page until the real one has something to show. */
+(()=>{if(!matchMedia('(max-width:600px) and (max-device-width:600px)').matches)return;const KEY='dk_last_look';
+ let k=null;try{k=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
+ if(k&&Date.now()-k.at<1800000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';f.onload=()=>{f.style.opacity=1;};
+  f.srcdoc='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}</style></head><body '+k.body+'>'+k.html+'</body></html>';
+  document.body.append(f);const from=Date.now(),done=()=>{try{return k.chart?livePanels.length>0&&livePanels.every(c=>c.bars.length&&c.lastDraw)&&(liveChart?.priceEl?.textContent||'—')!=='—':[...document.querySelectorAll('#grid .tile')].filter(t=>/\d/.test(t.querySelector('.valuearea,.price')?.textContent||'')).length>=8;}catch{return false;}};
+  const t=setInterval(()=>{if(!done()&&Date.now()-from<5000)return;clearInterval(t);setTimeout(()=>f.remove(),120);},60);}
+ const esc=v=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+ function keep(){try{const b=document.body;if(document.getElementById('last-look'))return;if(document.querySelector('#settings.visible,#pnl-modal.visible')||/^(pnl|set)$/.test(b.dataset.tab||'')){localStorage.removeItem(KEY);return;}
+   const d=b.cloneNode(true),from=[...b.querySelectorAll('canvas')],to=[...d.querySelectorAll('canvas')];from.forEach((c,i)=>{const m=document.createElement('img');m.style.cssText=to[i].style.cssText;m.className=to[i].className;const r=c.getBoundingClientRect();if(!r.width||!c.width){to[i].remove();return;}m.style.width=r.width+'px';m.style.height=r.height+'px';try{m.src=c.toDataURL('image/webp',.8);}catch{}to[i].replaceWith(m);});
+   for(const x of d.querySelectorAll('script,style,iframe,#settings,#pnl-modal,datalist'))x.remove();for(const l of d.querySelectorAll('.ml-rows'))while(l.children.length>30)l.lastElementChild.remove();
+   localStorage.setItem(KEY,JSON.stringify({at:Date.now(),w:innerWidth,chart:livePanels.length>0,body:[...b.attributes].map(a=>a.name+'="'+esc(a.value)+'"').join(' '),html:d.innerHTML}));}catch{try{localStorage.removeItem(KEY);}catch{}}}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)keep();else try{for(const c of livePanels){c.lastFull=0;queueLive(c);}}catch{}});
+})();
+</script>
 <div class="ph-top" aria-hidden="true"></div>
 <div class="app">
   <header class="compact-toolbar">
@@ -1734,7 +1752,33 @@ function flowRead(c,oiVals,at,running){
  const iv=chartIntervals[c.interval],long=iv>=3600000,n=long?1:Math.round(3600000/iv),i=long&&running?at-1:at,a=c.bars[i-n],b=c.bars[i];if(!a||!b)return null;
  let net=0,turn=0;for(let k=i-n+1;k<=i;k++){const x=cvdNet(c.bars[k]);if(x==null)return null;net+=x;turn+=c.bars[k].q;}
  const wide=Math.sqrt(Math.max(1,iv/3600000)),side=(v,flat)=>v>flat?1:v<-flat?-1:0,move=(b.c/a.c-1)*100,P=side(move,.2*wide),T=side(turn?net/turn*100:0,2),o0=oiVals[i-n],o1=oiVals[i],oi=o0>0&&o1>0?(o1/o0-1)*100:null,O=oi==null?null:side(oi,.3*wide);
- return {when:long?running?'上一根':'这根':'1小时',net,oi,T,P,O,share:turn?(net/turn+1)*50:50,oiSays:O==null?'':FLOW_SAYS[O+' '+T+' '+P],takerSays:TAKER_SAYS[T+' '+P]};
+ return {when:long?running?'上一根':'这根':'1小时',net,oi,T,P,O,share:turn?(net/turn+1)*50:50,oiSays:O==null?'':FLOW_SAYS[O+' '+T+' '+P],takerSays:TAKER_SAYS[T+' '+P],vol:(()=>{const l=c.bars.slice(Math.max(0,i-20),i),m=l.reduce((a,x)=>a+(x.q||0),0)/l.length;return m>0?volRead(b.q/m,P,T):null;})()};
+}
+// V144: the same for the last five minutes, read anew every 10 s whatever candles are shown: one-minute candles, open interest as it stands, and the volume.
+const VOL_SAYS={'1 1 1':'真有人在追','1 1 0':'多空对打，买方略赢','1 1 -1':'大量卖盘被接走','1 0 1':'买得多，被上方压住','1 0 0':'激烈换手，分歧大','1 0 -1':'卖得多，被下方接住','1 -1 1':'抄底的被砸穿','1 -1 0':'多空对打，卖方略赢','1 -1 -1':'真有人在砸','0 1':'量正常，在涨','0 0':'量正常，横着','0 -1':'量正常，在跌','-1 1':'涨得不扎实','-1 0':'没什么人交易','-1 -1':'抛压不大'};
+const volRead=(ratio,P,T)=>{const V=ratio>=1.8?1:ratio<=.6?-1:0;return {V,text:(V>0?'放量 ':V<0?'缩量 ':'平量 ')+ratio.toFixed(1)+'倍',says:VOL_SAYS[V>0?`1 ${P} ${T}`:`${V} ${P}`]};};
+const FLOW=new Map();
+function flowPoll(){
+ if(document.hidden)return;const now=Date.now();
+ for(const s of new Set(livePanels.map(c=>c.sym))){
+  let f=FLOW.get(s);if(!f)FLOW.set(s,f={k:[],oi:[],at:0,past:0,ok:0});if(f.busy||now-f.at<9500)continue;f.at=now;f.busy=true;const q='symbol='+encodeURIComponent(s);
+  Promise.allSettled([binanceFetch('/fapi/v1/klines?'+q+'&interval=1m&limit=61',6000),binanceFetch('/fapi/v1/openInterest?'+q,6000),now-f.past>290000?binanceFetch('/futures/data/openInterestHist?'+q+'&period=5m&limit=14',6000):null]).then(([k,o,h])=>{
+   f.busy=false;const at=Date.now();if(Array.isArray(k.value)&&k.value.length>10){f.k=k.value.map(x=>({t:+x[0],c:+x[4],q:+x[7],bq:+x[10]}));f.ok=at;}
+   if(+o.value?.openInterest>0)f.oi.push([+o.value.time||at,+o.value.openInterest]);if(Array.isArray(h.value)&&h.value.length){f.past=at;for(const x of h.value)if(+x.sumOpenInterest>0&&!f.oi.some(y=>y[0]===+x.timestamp))f.oi.push([+x.timestamp,+x.sumOpenInterest]);}
+   f.oi=f.oi.filter(x=>x[0]>at-75*60000).sort((a,b)=>a[0]-b[0]);for(const c of livePanels)if(c.sym===s)queueLive(c);
+  });
+ }
+ for(const s of FLOW.keys())if(!livePanels.some(c=>c.sym===s))FLOW.delete(s);
+}
+setInterval(flowPoll,1000);
+function flowNow(c){
+ const f=FLOW.get(c.sym),k=f?.k,now=Date.now();if(!k||k.length<12||now-f.ok>45000)return null;const n=k.length,b=k[n-1];
+ let net=0,turn=0;for(const x of k.slice(-5)){net+=cvdNet(x)||0;turn+=x.q;}const rest=k.slice(0,-5),mean=rest.reduce((a,x)=>a+x.q,0)/rest.length,mins=4+Math.max(.1,Math.min(1,(now-b.t)/60000));
+ const then=t=>{const l=f.oi,i=l.findIndex(x=>x[0]>=t);if(i<0||!i&&l[0][0]-t>60000)return null;if(!i)return l[0][1];const [a,b]=[l[i-1],l[i]];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);},last=f.oi.at(-1),live=last&&now-last[0]<120000?last[1]:null,o5=live&&then(last[0]-300000),o60=live&&then(last[0]-3600000);
+ const side=(v,flat)=>v>flat?1:v<-flat?-1:0,oi=o5?(live/o5-1)*100:null,P=side((b.c/k[n-6].c-1)*100,.06),T=side(turn?net/turn*100:0,5),O=oi==null?null:side(oi,.09);
+ let long=0,short=0;for(const x of bigLiq)if(x.base===mlBase(c.sym)&&now-x.t<300000)x.side==='SELL'?long+=x.amount:short+=x.amount;
+ const blown=O===-1&&(P<0&&long>=1e5?'多头爆仓'+compactNum(long)+'，砸着跌':P>0&&short>=1e5?'空头爆仓'+compactNum(short)+'，推着涨':'');
+ return {when:'实时5分钟',net,oi,T,P,O,share:turn?(net/turn+1)*50:50,hour:o60?(live/o60-1)*100:null,oiSays:O==null?'':blown||FLOW_SAYS[O+' '+T+' '+P],takerSays:TAKER_SAYS[T+' '+P],vol:mean>0?volRead(turn/mins/mean,P,T):null};
 }
 // V140: the card of the candle under the crosshair, on the other side of the chart, as the exchanges have it. Change and range are against the close before.
 const cardNum=n=>{if(!Number.isFinite(n))return '—';const a=Math.abs(n);return a>=1e8?(n/1e8).toFixed(2)+'亿':a>=1e4?(n/1e4).toFixed(2)+'万':n.toLocaleString('en-US',{maximumFractionDigits:2});};
@@ -2282,7 +2326,7 @@ function sesUnder(c,g,k){
 const MARK_LIST=[['bos','BOS / CHOCH','突破前高前低'],['fvg','FVG','没回补的空档'],['eq','等高 / 等低','外面容易堆止损'],['ob','Order Block','上下各最近一块'],['fib','斐波那契','屏幕里最高到最低']];
 // Liquidations of the last ten minutes that are worth a line on the chart: 500,000 dollars for BTC and ETH, 100,000 for others.
 // Those of Hyperliquid are drawn from the server's answer (done) already.
-let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=1e5)||Date.now()-x.t>600000)return;const id=mlRowKey(x);if(bigLiq.some(q=>q.id===id))return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-800);bigLiq.push({base:x.base,t:x.t,price:x.price,amount:x.amount,venue:x.venue,id});for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
+let bigLiq=[];function noteBig(x){if(x.venue==='Hyperliquid'||x.orderOnly||!(x.amount>=1e5)||Date.now()-x.t>600000)return;const id=mlRowKey(x);if(bigLiq.some(q=>q.id===id))return;bigLiq=bigLiq.filter(q=>Date.now()-q.t<600000).slice(-800);bigLiq.push({base:x.base,side:x.side,t:x.t,price:x.price,amount:x.amount,venue:x.venue,id});for(const c of livePanels)if(mlBase(c.sym)===x.base)queueLive(c);}
 const MARK_KEY=phoneMQ.matches?'dk_marks_ph':'dk_marks',MARKS={on:{liq:true},data:new Map(),stock:new Set()};try{Object.assign(MARKS.on,JSON.parse(safeStorage.get(MARK_KEY)||'{}'));}catch{}
 const markCoin=c=>c.sym.replace(/USDT$/,'').replace(/^1000/,'k'),markStruct=()=>MARK_LIST.some(([k])=>MARKS.on[k]);
 function markButtons(c){const on=c.host.querySelector('[data-mk=liq]'),st=c.host.querySelector('[data-mk=st]'),none=!!MARKS.data.get(markCoin(c))?.none;if(!on)return;on.setAttribute('aria-pressed',!!MARKS.on.liq);on.classList.toggle('none',none&&!window.dkOff);on.title=window.dkOff?'交易所大额爆仓（最近 10 分钟）':none?'这个品种没有爆仓价数据':'爆仓价和止损单（Hyperliquid）';st.setAttribute('aria-pressed',markStruct()||vpOn());for(const b of c.host.querySelectorAll('.mk-menu button'))b.setAttribute('aria-pressed',!!MARKS.on[b.dataset.k]);}
@@ -2481,9 +2525,10 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
- let says=null;const later=[];
- panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';const title=key==='stoch'?'StochRSI':key.toUpperCase()+' 币安';g.fillText(title,4,py+9,pw-8);if(key!=='stoch'){if(j===panels.findIndex(k=>k!=='stoch'))says=flowRead(c,oiVals,hov==null?end-1:focusIndex,(hov==null?end-1:focusIndex)===c.bars.length-1);
-  if(says&&(key!=='oi'||says.oi!=null)){const q=says,sign=v=>v>0?'+':'',num=key==='oi'?q.when+' '+sign(q.oi)+q.oi.toFixed(2)+'%':q.when+' '+sign(q.net)+compactNum(q.net),more=key==='cvd'?' · 买'+q.share.toFixed(0)+'%':'',tell=key==='oi'?'可能'+q.oiSays:q.takerSays,x0=4+g.measureText(title).width+10,room=pw-x0-6;g.save();const px=big&&livePanels.length<2?14:12;g.font=px+'px system-ui';
+ const later=[],atNow=(hov==null?end-1:focusIndex)===c.bars.length-1&&hov==null,says=(atNow&&flowNow(c))||flowRead(c,oiVals,hov==null?end-1:focusIndex,(hov==null?end-1:focusIndex)===c.bars.length-1);
+ if(says?.vol){const v=says.vol,px=big&&livePanels.length<2?14:12;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';const yy=volTop+9,say=(t,xx,col)=>{const m=pw-xx-4;if(m<30)return;g.strokeText(t,xx,yy,m);g.fillStyle=col;g.fillText(t,xx,yy,m);};const a='VOL  '+says.when+' '+v.text;say(a,4,v.V>0?'#ffd27a':'#c4c4c4');say(v.says,4+g.measureText(a+'  ').width,v.V>0?says.P>0?up:says.P<0?dn:'#ffd27a':'#c4c4c4');g.restore();});}
+ panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';const title=key==='stoch'?'StochRSI':key.toUpperCase()+' 币安';g.fillText(title,4,py+9,pw-8);if(key!=='stoch'){
+  if(says&&(key!=='oi'||says.oi!=null)){const q=says,sign=v=>v>0?'+':'',num=key==='oi'?q.when+' '+sign(q.oi)+q.oi.toFixed(2)+'%':q.when+' '+sign(q.net)+compactNum(q.net),more=key==='cvd'?' · 买'+q.share.toFixed(0)+'%':q.hour!=null?' · 1小时 '+sign(q.hour)+q.hour.toFixed(2)+'%':'',tell=key==='oi'?'可能'+q.oiSays:q.takerSays,x0=4+g.measureText(title).width+10,room=pw-x0-6;g.save();const px=big&&livePanels.length<2?14:12;g.font=px+'px system-ui';
    const lead=[num+more,num].find(t=>g.measureText(t+'  '+tell).width<=room)||num;g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';const put=(t,xx,col,most)=>{g.strokeText(t,xx,py+9,most);g.fillStyle=col;g.fillText(t,xx,py+9,most);};const v=key==='oi'?q.O:q.T;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';put(lead,x0,v>0?up:v<0?dn:'#b2b2b2',room);const w0=g.measureText(lead+'  ').width;if(room-w0>40)put(tell,x0+w0,q.T>0?up:q.T<0?dn:'#cfcfcf',room-w0);g.restore();});g.restore();}}if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[hov==null?end-1:focusIndex];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
  for(const f of later)f();g.font='14px system-ui';const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
@@ -3469,6 +3514,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  async function check(opening){if(document.hidden)return;const v=await latest();if(!v||verNum(v)<=verNum(CUR)||btn.classList.contains('spin'))return;
   btn.classList.add('has-update');btn.title='有新版本 '+v+'，点击刷新';
   // On opening only: move to the newer build once per version per 10 minutes, so a stale cache can never loop.
+  // V144: on a phone the new build is fetched and waits for the next opening; opening twice in a row was a second black flash.
+  if(phoneMQ.matches){renew();return;}
   const last=read('dk_auto_update');if(opening!==true||last?.v===v&&Date.now()-last.t<600000)return;
   write('dk_auto_update',{v,t:Date.now()});btn.classList.add('spin');go(v);}
  check(true);setInterval(check,300000);
@@ -3482,8 +3529,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const st=read(LIVE),recentKills=(read(LOG)||[]).filter(e=>!e.bg&&Date.now()-e.at<900000).length+quick.length;
  if(st?.open&&Array.isArray(st.p)&&st.p.length){
   if(recentKills>=3){restoring=false;setTimeout(()=>toast('15 分钟内已异常重启 '+recentKills+' 次，本次不自动恢复 K 线',4500),600);}
-  else setTimeout(()=>{restoring=false;const ok=st.p.filter(x=>map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i));if(!ok.length||livePanels.length)return;
-   try{if(!chartLayout.p.some(slotOK)){chartLayout.p=[ok[0],ok[1]||null];chartLayout.sel=st.sel===1&&ok[1]?1:0;chartLayout.dual=!!ok[1];}openChartLayout();}catch(e){console.warn(e)}saveLive();},700);
+  else setTimeout(function back(){if(document.readyState==='loading'){setTimeout(back,20);return;}restoring=false;const ok=st.p.filter(x=>map[x.id]?.type==='perp'&&Object.hasOwn(chartIntervals,x.i));if(!ok.length||livePanels.length)return;
+   try{if(!chartLayout.p.some(slotOK)){chartLayout.p=[ok[0],ok[1]||null];chartLayout.sel=st.sel===1&&ok[1]?1:0;chartLayout.dual=!!ok[1];}openChartLayout();}catch(e){console.warn(e)}saveLive();},phoneMQ.matches?60:700);
  }else restoring=false;
 })();
 </script>
