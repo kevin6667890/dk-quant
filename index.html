@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V150 · 全球行情终端</title>
+<title>V151 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -590,7 +590,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ses{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:middle;line-height:1}
 .ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
-.tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.85}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.65}
+.tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.8}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.5}
+/* V151: the name goes with them, its little sun or moon stays bright. */
+.tile[data-dim="1"]:not(.alerted) :is(.name,.name>:not(.ses)),.tile[data-dim="1"]:not(.alerted) .name::after{color:#c4c4c4!important}.tile[data-dim="2"]:not(.alerted) :is(.name,.name>:not(.ses)),.tile[data-dim="2"]:not(.alerted) .name::after{color:#7b7b7b!important}
 .idx[data-dim="1"]:not(.shut) :is(b,i,em){opacity:.8}.idx[data-dim="2"]:not(.shut) :is(b,i,em){opacity:.5}
 .idx-bar[data-tight] .ses,.idx-bar[data-tight="2"] i{display:none}
 .idx .ses{order:0;margin:0;align-self:center}.idx .ses svg{width:13px;height:13px}
