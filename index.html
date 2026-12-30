@@ -10,13 +10,70 @@
 <script>if(Math.min(screen.width,screen.height)>600){const m=document.createElement('meta');m.name='apple-mobile-web-app-status-bar-style';m.content='black-translucent';document.head.append(m);}</script>
 <meta name="apple-mobile-web-app-title" content="DK Quant">
 <meta name="theme-color" content="#000000">
+<script>
+// Phone only. Resolve before the first paint and before the iOS splash is built.
+const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
+ const key='dk_phone_theme',phone=matchMedia('(max-width:600px) and (max-device-width:600px)'),dark=matchMedia('(prefers-color-scheme:dark)');
+ let mode='system',light=false;
+ try{const v=localStorage.getItem(key);if(['system','light','dark'].includes(v))mode=v;}catch{}
+ const fixed={'#6b6b6b':'#535d68','#6f6f6f':'#535d68','#f8dda3':'#734500','#6ea8fe':'#195dbb','#c792ea':'#8935a6','#ff9f6e':'#9b490e','#f178b6':'#ac2869','#76d8c2':'#087361','#c2c7cf':'#414a56','#f3d08a':'#895600','#000000':'#ffffff','#ffffff':'#16181d','#f0485a':'#c22b43','#1fb26f':'#08794f','#c93545':'#bc2941','#137a4c':'#087348','#e9c883':'#895600','#ffd27a':'#885400','#d9a441':'#945c00','#33291a':'#fff0ce','#78b4ff':'#195dbb','#cf93ef':'#8935a6','#7ec8e3':'#006d86','#e8bc7a':'#945900','#bd91ee':'#7642ab','#ffab9b':'#bb473a','#696969':'#d3d8df'};
+ const cache=new Map();
+ function translate(raw){
+  if(['#c22b43','#08794f'].includes(raw))return raw;
+  if(cache.has(raw))return cache.get(raw);
+  let rgb,alpha='';
+  if(raw[0]==='#'){
+   let h=raw.slice(1).toLowerCase();if(h.length===3||h.length===4)h=[...h].map(c=>c+c).join('');
+   rgb=h.slice(0,6).match(/../g).map(v=>parseInt(v,16));alpha=h.slice(6);
+  }else{
+   const v=raw.slice(raw.indexOf('(')+1,-1).split(',').map(Number);rgb=v.slice(0,3);
+   if(v.length===4)alpha=Math.round(v[3]*255).toString(16).padStart(2,'0');
+  }
+  const hex=v=>'#'+v.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
+  const hi=Math.max(...rgb),lo=Math.min(...rgb),out=fixed[hex(rgb)]||
+    (hi<78?hex(rgb.map(n=>255-.55*n)):hi-lo<19?
+     (hi<115?'#b9c1cc':hi<165?'#606975':hi<205?'#414a56':'#1d232d'):
+     hex(rgb.map(n=>20+(n-lo)*116/(hi-lo))));
+  const result=out+alpha;if(cache.size<512)cache.set(raw,result);return result;
+ }
+ const token=/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[.\d]+\s*)?\)/gi;
+ // Preserve rule order, media/container conditions, selectors and SVG references.
+ const sheets=new WeakMap();
+ function style(el){
+  if(el.hasAttribute('data-dk-controls'))return;
+  let pair=sheets.get(el);
+  if(light&&!pair){
+   const original=el.textContent;
+   const white=original.replace(/url\([^)]*\)|\/\*[\s\S]*?\*\/|#[a-f0-9]{3,8}\b(?![^{};]*\{)|rgba?\([^)]*\)/gi,
+    s=>s.startsWith('url(')||s.startsWith('/*')?s:s.replace(token,translate));
+   pair={original,white};sheets.set(el,pair);
+  }
+  if(pair)el.textContent=light?pair.white:pair.original;
+ }
+ function sync(){
+  const next=phone.matches&&(mode==='light'||mode==='system'&&!dark.matches);
+  if(next===light)return;
+  light=next;
+  document.documentElement.toggleAttribute('data-phone-light',light);
+  document.querySelector('meta[name=theme-color]').content=light?'#ffffff':'#000000';
+  document.querySelector('meta[name=color-scheme]').content=light?'light':'dark';
+  document.querySelectorAll('head style').forEach(style);
+  window.dispatchEvent(new Event('dk-theme'));
+ }
+ sync();
+ for(const mq of [phone,dark])mq.addEventListener('change',sync);
+ return {get light(){return light},get mode(){return mode},style,
+  set(v){mode=v;try{localStorage.setItem(key,v)}catch{}sync()},
+  ink(v){if(light&&cache.has(v))return cache.get(v);return light&&typeof v==='string'&&/^(#|rgba?\()/.test(v)?v.replace(token,translate):v}};
+})();
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <!-- V147: what iOS shows before the page exists is white unless a picture of exactly the screen's size was named when the icon was added. -->
-<script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
+<script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V164 · 全球行情终端</title>
+<title>V165 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -829,6 +886,25 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .native-live .lc-side{display:none!important}
 }
 </style>
+<style data-dk-controls>
+#dk-appearance{display:none}
+@media(max-width:600px) and (max-device-width:600px){
+ #dk-appearance{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);font-weight:600}
+ #dk-appearance select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);min-height:44px;padding:0 12px;border-radius:10px}
+ html[data-phone-light]{color-scheme:light;--dk-label-0:#195dbb;--dk-label-1:#8935a6;--dk-label-2:#bb473a;--dk-label-3:#414a56;--dk-label-4:#087361;--dk-ar-gap:#895600;--dk-ar-shut:#195dbb;--dk-ar-clock:#8935a6;--dk-ar-fund:#606975;--dk-ar-loan:#9b490e;--dk-ar-spot:#ac2869;--dk-grid:#dadfe5;--dk-flat:#475263;--dk-muted:#59636f;--dk-gold:#895600;--dk-field:#fff;--dk-ink:#20232a;--dk-ma60:#195dbb;--dk-ma200:#8935a6}
+ html[data-phone-light] .market-layout.with-liq>.grid .top-pct:is(.positive,.negative){color:white!important}
+ html[data-phone-light] .market-layout.with-liq>.grid>.tile.shut .top-pct:is(.positive,.negative){opacity:1}
+ html[data-phone-light] .market-layout.with-liq>.grid .name::before{color:#606975!important}
+ html[data-phone-light] .ac-r .n i{color:var(--dk-muted)}
+ html[data-phone-light] .lc-liquid .liq-row{background:color-mix(in srgb,var(--liq-color) calc(var(--liq-strength) * .32),white)}
+ html[data-phone-light] .lc-liquid .liq-row small:first-of-type{font-weight:550}
+ html[data-phone-light] .lc-liquid .liq-row span:first-child small{color:#27303a!important}
+ html[data-phone-light] .lc-liquid .liq-row.liq-tier-4 strong{color:#644000}
+}
+</style>
+<script>
+if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneTheme.style);
+</script>
 </head>
 <body>
 <script>
@@ -837,20 +913,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 // V147: on iPads too, for twelve hours (dimmed after half an hour), and before the page reloads itself for a new version. Computers are left alone.
 (()=>{const UA=navigator.userAgent;if(!(/iP(ad|hone|od)|Android/.test(UA)||/Mac/.test(UA)&&navigator.maxTouchPoints>1||matchMedia('(max-width:600px) and (max-device-width:600px)').matches))return;const KEY='dk_last_look';
  let k=null;try{k=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
- if(k&&Date.now()-k.at<43200000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
-  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';f.onload=()=>{f.style.opacity=1;};const old=Date.now()-k.at>1800000;
-  f.srcdoc='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}'+(old?'body{opacity:.45}':'')+'</style></head><body '+k.body+'>'+k.html+'</body></html>';
+ if(k&&!!k.light===DKPhoneTheme.light&&Date.now()-k.at<43200000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';if(DKPhoneTheme.light){f.style.background='#fff';f.style.colorScheme='light'}f.onload=()=>{f.style.opacity=1;};const old=Date.now()-k.at>1800000;
+  f.srcdoc='<!doctype html><html lang="zh-CN"'+(DKPhoneTheme.light?' data-phone-light':'')+'><head><meta charset="utf-8"><meta name="color-scheme" content="'+(DKPhoneTheme.light?'light':'dark')+'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}'+(old?'body{opacity:.45}':'')+'</style></head><body '+k.body+'>'+k.html+'</body></html>';
   document.body.append(f);
   // A tap on the old picture only takes it away: it must not reach what lies under it.
-  const lid=document.createElement('div');lid.style.cssText='position:fixed;inset:0;z-index:10000;touch-action:none';const away=()=>{f.remove();lid.remove();};lid.onclick=away;document.body.append(lid);
+  const lid=document.createElement('div');lid.style.cssText='position:fixed;inset:0;z-index:10000;touch-action:none';const away=()=>{f.remove();lid.remove();};lid.onclick=away;window.addEventListener('dk-theme',away,{once:true});document.body.append(lid);
   window.dkTabBack=!k.chart&&/data-tab="liq"/.test(k.body);
   const from=Date.now(),done=()=>{try{return k.chart?livePanels.length>0&&livePanels.every(c=>c.bars.length&&c.lastDraw)&&(liveChart?.priceEl?.textContent||'—')!=='—':[...document.querySelectorAll('#grid .tile')].filter(t=>/\d/.test(t.querySelector('.price')?.textContent||'')).length>=8;}catch{return false;}};
-  const t=setInterval(()=>{if(!done()&&Date.now()-from<5000)return;clearInterval(t);setTimeout(away,120);},60);}
+  const t=setInterval(()=>{if(!done()&&Date.now()-from<5000)return;clearInterval(t);setTimeout(()=>{away();window.removeEventListener("dk-theme",away)},120);},60);}
  const esc=v=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
  function keep(){try{const b=document.body;if(document.getElementById('last-look'))return;if(document.querySelector('#settings.visible,#pnl-modal.visible')||/^(pnl|set)$/.test(b.dataset.tab||'')){localStorage.removeItem(KEY);return;}
    const d=b.cloneNode(true),from=[...b.querySelectorAll('canvas')],to=[...d.querySelectorAll('canvas')];from.forEach((c,i)=>{const m=document.createElement('img');m.style.cssText=to[i].style.cssText;m.className=to[i].className;const r=c.getBoundingClientRect();if(!r.width||!c.width){to[i].remove();return;}m.style.width=r.width+'px';m.style.height=r.height+'px';try{let p=c;if(innerWidth>600&&c.width>r.width*1.05){p=document.createElement('canvas');p.width=Math.round(r.width);p.height=Math.round(r.height);p.getContext('2d').drawImage(c,0,0,p.width,p.height);}m.src=p.toDataURL('image/png');}catch{}to[i].replaceWith(m);});
    for(const x of d.querySelectorAll('script,style,iframe,#settings,#pnl-modal,#pnl-mini,datalist'))x.remove();for(const l of d.querySelectorAll('.ml-rows'))while(l.children.length>30)l.lastElementChild.remove();
-   const v=JSON.stringify({at:Date.now(),w:innerWidth,chart:livePanels.length>0,body:[...b.attributes].map(a=>a.name+'="'+esc(a.value)+'"').join(' '),html:d.innerHTML});if(v.length>1800000)localStorage.removeItem(KEY);else localStorage.setItem(KEY,v);}catch{try{localStorage.removeItem(KEY);}catch{}}}
+   const v=JSON.stringify({at:Date.now(),light:DKPhoneTheme.light,w:innerWidth,chart:livePanels.length>0,body:[...b.attributes].map(a=>a.name+'="'+esc(a.value)+'"').join(' '),html:d.innerHTML});if(v.length>1800000)localStorage.removeItem(KEY);else localStorage.setItem(KEY,v);}catch{try{localStorage.removeItem(KEY);}catch{}}}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)return keep();
   // The system may have thrown the pictures away meanwhile: everything is drawn again before the first frame, not after it.
   try{for(const c of livePanels){c.lastFull=0;drawLive(c);}if(!livePanels.length)for(const a of assets)drawSpark(a.id);}catch{}});
@@ -874,7 +950,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
   <div class="market-layout"><main class="grid" id="grid" aria-label="十二个市场报价窗口"></main><div class="liq-resize" id="liq-resize" aria-label="拖动调整强平列宽度"></div><aside id="market-liq" class="market-liq" aria-label="全市场强平" hidden></aside><section id="liq-board" aria-label="爆仓榜" hidden></section></div>
 </div>
 <nav class="phone-nav" id="phone-nav" aria-label="页面"><button type="button" data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>行情</button><button type="button" data-tab="liq"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>爆仓</button><button type="button" data-tab="pnl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/></svg>P&amp;L</button><button type="button" data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg>设置</button></nav>
-<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><p>拖动卡片排序，点卡片看 K 线。</p><div class="settings-grid" id="symbol-settings"></div><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h set-a">提醒</h3><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><div id="push-box"></div><h3 class="diag-h set-b">账户（只读）</h3><h4 class="set-b">OKX</h4><div id="okx-box"></div><h4 class="set-b">Bybit</h4><div id="bybit-box"></div><h3 class="diag-h set-a">设备同步</h3><div id="sync-box"></div><details class="set-tools"><summary>排查工具</summary><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div></details></div></div><div class="alert-pop" id="alert-pop"></div>
+<div class="settings" id="settings"><div class="settings-box"><button class="action settings-close" id="settings-close">关闭 ×</button><h2>行情屏设置</h2><label id="dk-appearance">外观<select id="dk-scheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label><p>拖动卡片排序，点卡片看 K 线。</p><div class="settings-grid" id="symbol-settings"></div><button class="action primary" id="settings-save">保存并连接</button><h3 class="diag-h set-a">提醒</h3><p>急涨急跌：10 秒变化超过 <input style="width:75px" id="move-threshold" type="number" min="0.05" max="30" step="0.05" value="0.3"/> %</p><div id="push-box"></div><h3 class="diag-h set-b">账户（只读）</h3><h4 class="set-b">OKX</h4><div id="okx-box"></div><h4 class="set-b">Bybit</h4><div id="bybit-box"></div><h3 class="diag-h set-a">设备同步</h3><div id="sync-box"></div><details class="set-tools"><summary>排查工具</summary><div id="diag-box" class="diag-box">—</div><div class="diag-actions"><button type="button" class="action" id="diag-copy">复制诊断</button><button type="button" class="action" id="diag-test">白屏测试</button><button type="button" class="action" id="diag-retest">只重测订单簿</button><button type="button" class="action" id="diag-clear">清空记录</button></div></details></div></div><div class="alert-pop" id="alert-pop"></div>
 <div class="chart-modal" id="chart-modal" aria-hidden="true"><section class="chart-dialog" role="dialog" aria-modal="true" aria-label="TradingView K线图"><header class="chart-dialog-head"><strong id="chart-name">TradingView K线</strong><small id="chart-symbol"></small><span class="grow"></span><button type="button" id="chart-close">关闭 ×</button></header><div id="tv-chart-host"></div></section></div>
 <script>
 /* V97: errors of the page's own code, for the run reports (dkErr.take). What could not be sent is kept for the next start. */
@@ -1170,7 +1246,7 @@ function drawSpark(id){if(document.body.classList.contains('modal-open')||docume
  }
  const m=h.tail31={at:Date.now(),flat:high===low,ttl:period<=1?1000:period<=15?2000:5000,wrap,low:floor,high:high+pad,update(p){
   m.price=p;
-  const pos=yy(p).toFixed(2),up=dir(p-first),line=up===0?'#e6e6e6':up>0?'var(--up)':'var(--down)';
+  const pos=yy(p).toFixed(2),up=dir(p-first),line=up===0?'var(--dk-flat,#e6e6e6)':up>0?'var(--up)':'var(--down)';
   if(line!==m.line){wrap.style.setProperty('--line',line);trend.style.color=m.line=line}
   const target=+pos,origin=m.y??target,started=performance.now();
   cancelAnimationFrame(m.frame);
@@ -2038,7 +2114,9 @@ function bookReach(c,now){
 // behind the numbers. As CSS transitions and animations they made iPadOS end the page: the white-screen test died after
 // 9 minutes on the book alone, while redrawing the whole candle canvas and swapping text both ran to the end.
 function bookFx(c,side){
- const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,css=getComputedStyle(document.documentElement),col={up:css.getPropertyValue('--up').trim(),down:css.getPropertyValue('--down').trim()};
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,css=getComputedStyle(document.documentElement),col={};
+ const refreshColors=()=>{col.up=css.getPropertyValue('--up').trim();col.down=css.getPropertyValue('--down').trim()};
+ refreshColors();window.addEventListener('dk-theme',refreshColors);
  const easeOut=x=>{let lo=0,hi=1;for(let i=0;i<12;i++){const s=(lo+hi)/2;if(1.74*s*s*(1-s)+s*s*s<x)lo=s;else hi=s;}const s=(lo+hi)/2;return 3*s*s-2*s*s*s;}; // CSS ease-out
  let frame=0,until=0;
  const slide=(ms,ease)=>{const v={a:null,b:null,t:0,at:n=>{const x=(n-v.t)/ms;return x>=1?v.b:v.a+(v.b-v.a)*(ease?easeOut(Math.max(0,x)):Math.max(0,x));},
@@ -2050,15 +2128,15 @@ function bookFx(c,side){
   const now=performance.now(),dpr=Math.min(devicePixelRatio||1,3),px=v=>Math.round(v*dpr)/dpr;
   for(const l of all){
    if(l.w<1||l.h<1)continue;const g=l.cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,l.w,l.h);
-   if(l.share){if(l.share.b!=null){g.fillStyle=col.up;g.fillRect(0,0,l.w*l.share.at(now),l.h);}continue;}
+   if(l.share){if(l.share.b!=null){g.fillStyle=DKPhoneTheme.ink(col.up);g.fillRect(0,0,l.w*l.share.at(now),l.h);}continue;}
    const H=l.h/bookRows;
    l.bars.forEach((r,i)=>{
     if(i>=l.count)return;const y=px(i*H),h=px((i+1)*H)-y,w=l.w*r.size.at(now);
-    g.globalAlpha=r.far?.0624:.13;g.fillStyle=l.main;g.fillRect(l.left?0:l.w-w,y,w,h);
-    const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=col[r.dir];const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
+    g.globalAlpha=r.far?.0624:.13;g.fillStyle=DKPhoneTheme.ink(l.main);g.fillRect(l.left?0:l.w-w,y,w,h);
+    const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=DKPhoneTheme.ink(col[r.dir]);const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
    });
    const o=l.show.b==null?0:l.show.at(now);
-   if(o>.005&&l.mark.b!=null){g.globalAlpha=o;g.fillStyle=l.left?col.down:col.up;g.beginPath();g.roundRect(0,l.mark.at(now)*H+H-2,l.w,2,1);g.fill();}
+   if(o>.005&&l.mark.b!=null){g.globalAlpha=o;g.fillStyle=DKPhoneTheme.ink(l.left?col.down:col.up);g.beginPath();g.roundRect(0,l.mark.at(now)*H+H-2,l.w,2,1);g.fill();}
    g.globalAlpha=1;
   }
  }
@@ -2344,7 +2422,7 @@ function session(market,t){
  if(sesSeen.size>12000)sesSeen.clear();sesSeen.set(key,s);return s;
 }
 function sesHTML(s,word=true){return `<svg viewBox="0 0 24 24" aria-hidden="true">${SES_ICON[s]}</svg>${word&&s!=='day'?`<u>${SES[s][0]}</u>`:''}`;}
-function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove();return;}if(!e){e=document.createElement('span');host.append(e);}if(e.dataset.s===s)return;e.dataset.s=s;e.className='ses';e.style.color=SES[s][1];e.title=SES[s][0];e.setAttribute('aria-label',SES[s][0]);e.innerHTML=sesHTML(s,word);}
+function sesMark(host,s,word){let e=host.querySelector('.ses');if(!s){e?.remove();return;}if(!e){e=document.createElement('span');host.append(e);}if(e.dataset.s===s)return;e.dataset.s=s;e.className='ses';e.style.color=DKPhoneTheme.ink(SES[s][1]);e.title=SES[s][0];e.setAttribute('aria-label',SES[s][0]);e.innerHTML=sesHTML(s,word);}
 // 上证 / 日经 / KOSPI: marketShut also knows a holiday by the date of the last quote.
 function sesIndex(k,at){if(!marketShut(k,at))return 'day';const [zone,a,b]=HOURS[k],d=new Date(Date.now()+zone*3600000),m=d.getUTCHours()*60+d.getUTCMinutes();return b&&m>=a[1]&&m<b[0]&&d.getUTCDay()%6&&!(at>0&&new Date(at+zone*3600000).toISOString().slice(0,10)!==d.toISOString().slice(0,10))?'lunch':'shut';}
 function sesPaint(){
@@ -2356,11 +2434,11 @@ function sesPaint(){
 // charts get one faint line at the New York open. Up to 1h candles; all changes fall on half hours, gold's on 8:20.
 function sesUnder(c,g,k){
  const step=chartIntervals[c.interval],{pw,top,bottom,X,start,arr}=k;if(step>3600000||arr.length<2)return;const market=sesMarket(c.sym),w=X(start+1)-X(start),left=X(start)-w/2,t0=arr[0].t,at=t=>left+(t-t0)/step*w,HALF=market==='gold'?600000:1800000,end=arr.at(-1).t+step;
- const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 '+(k.phone?11:13)+'px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw||k.phone&&x0<96)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
+ const FILL={pre:'rgba(255,255,255,.05)',post:'rgba(255,255,255,.05)',lunch:'rgba(255,255,255,.05)',night:'rgba(80,120,255,.12)',shut:'rgba(255,255,255,.095)'},say=(t,x0,col)=>{g.font='600 '+(k.phone?11:13)+'px system-ui';const tw=g.measureText(t).width;if(x0+tw+10>pw||k.phone&&x0<96)return;g.textAlign='left';g.textBaseline='middle';g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,x0+6,top+10);k.boxes.push([x0,top,x0+tw+12,top+20]);};
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();let from=Math.floor(t0/HALF)*HALF,s=session(market||'us',from);
  for(let t=from+HALF;t<=end+HALF;t+=HALF){const n=t>=end?null:session(market||'us',t);if(n===s)continue;
-  if(market){const x0=Math.max(0,at(from)),x1=n?at(t):pw;if(FILL[s]){g.fillStyle=FILL[s];g.fillRect(x0,top,x1-x0,bottom-top);}if(x1-x0>40)say(SES[s][0],x0,s==='night'?'#8fa8ff':s==='day'?'#d0d0d0':'#9a9a9a');}
-  else if(n==='day'){const xx=Math.round(at(t))+.5;g.strokeStyle='rgba(255,255,255,.17)';g.lineWidth=1;g.beginPath();g.moveTo(xx,top);g.lineTo(xx,bottom);g.stroke();say('美股开盘',xx-2,'#8d8d8d');}
+  if(market){const x0=Math.max(0,at(from)),x1=n?at(t):pw;if(FILL[s]){g.fillStyle=DKPhoneTheme.ink(FILL[s]);g.fillRect(x0,top,x1-x0,bottom-top);}if(x1-x0>40)say(SES[s][0],x0,s==='night'?'#8fa8ff':s==='day'?'#d0d0d0':'#9a9a9a');}
+  else if(n==='day'){const xx=Math.round(at(t))+.5;g.strokeStyle=DKPhoneTheme.ink('rgba(255,255,255,.17)');g.lineWidth=1;g.beginPath();g.moveTo(xx,top);g.lineTo(xx,bottom);g.stroke();say('美股开盘',xx-2,'#8d8d8d');}
   if(!n)break;from=t;s=n;}
  g.restore();
 }
@@ -2402,7 +2480,7 @@ function vpAsk(c,arr,rows){
 }
 function vpUnder(c,g,k){
  if(!vpOn()||!vpCoin(c.sym)||!k.arr.length)return;vpAsk(c,k.arr,Math.max(24,Math.min(80,Math.round((k.bottom-k.top)/8))));const v=c.vp;if(!v||v.gen!==c.gen||!v.b)return;k.vp=v;if(k.slim)return;
- for(let i=0;i<v.b.length;i++){const a=k.y(v.lo+(i+1)*v.w),h=k.y(v.lo+i*v.w)-a;if(a>k.bottom||a+h<k.top)continue;g.fillStyle=i>=v.i&&i<=v.j?'rgba(176,184,222,.24)':'rgba(176,184,222,.11)';g.fillRect(0,a+.5,k.pw*.2*v.b[i]/v.max,Math.max(1,h-1));}
+ for(let i=0;i<v.b.length;i++){const a=k.y(v.lo+(i+1)*v.w),h=k.y(v.lo+i*v.w)-a;if(a>k.bottom||a+h<k.top)continue;g.fillStyle=DKPhoneTheme.ink(i>=v.i&&i<=v.j?'rgba(176,184,222,.24)':'rgba(176,184,222,.11)');g.fillRect(0,a+.5,k.pw*.2*v.b[i]/v.max,Math.max(1,h-1));}
 }
 function vpOver(k,put,rule){
  const v=k.vp;if(!v)return;const f=p=>digits(p,p>=1000?0:p>=10?2:p>=1?3:5),size=k.dual?11:12;for(const [p,t,col,dash,d] of [[v.poc,'成交最多 ','rgba(214,220,250,.6)',[],-9],[v.high,'70% 上沿 ','rgba(176,184,222,.42)',[2,4],-9],[v.low,'70% 下沿 ','rgba(176,184,222,.42)',[2,4],10]]){if(p<=k.lo||p>=k.hi)continue;const yy=k.y(p);rule(0,k.pw,yy,col,dash,1);if(!k.slim||p===v.poc)put(t+f(p),size,'#c6cdec',[[6,yy+d,'left'],[6,yy-d,'left'],[k.pw*.2+8,yy+d,'left'],[k.pw*.2+8,yy-d,'left']]);}
@@ -2455,7 +2533,7 @@ function markCalc(c){
 }
 // Zones and bars go under the candles; k carries the measures of drawLive.
 function markUnder(c,g,k){
- const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=fill;g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=edge;g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
+ const {pw,top,bottom,lo,hi,y,X,price}=k,on=MARKS.on,area=(x0,a,b,fill,edge)=>{x0=Math.max(0,x0);if(x0>=pw||b<top||a>bottom)return;g.fillStyle=DKPhoneTheme.ink(fill);g.fillRect(x0,a,pw-x0,b-a);g.strokeStyle=DKPhoneTheme.ink(edge);g.beginPath();g.moveTo(x0,a);g.lineTo(pw,a);g.moveTo(x0,b);g.lineTo(pw,b);g.stroke();};
  // V103: two charts side by side have half the width each: only the largest levels, no small numbers, no VPVR bars. What was touched
  // or triggered is always shown. One chart shows everything; the buttons stay as they are.
  k.slim=livePanels.length>1&&!phoneMQ.matches;
@@ -2474,11 +2552,11 @@ function markUnder(c,g,k){
   const seen=[...rows].map(([r,q])=>Object.assign(q,{r,p:Math.exp(r*m/2000),s:q.sl+q.tp})).filter(q=>q.p>lo&&q.p<hi),max=Math.max(1000,...seen.map(q=>Math.max(q.v,q.s+q.sw))),wide=pw*(k.slim?.17:.26),wd=v=>Math.max(2,wide*Math.sqrt(Math.min(1,v/max))),bh=Math.min(16,m*px*.72),top5=(f,min,n)=>seen.filter(q=>f(q)>=min).sort((a,b)=>f(b)-f(a)).slice(0,n),big=top5(q=>q.v,300,k.phone||k.slim?3:6),bigS=top5(q=>q.s,500,k.phone||k.slim?2:5);
   // Passed: one faint box with a dashed edge for all that is gone from a row, liquidated or closed, left of what is still there. Until
   // V113 every kind had its own box from the right edge, one over the other, which looked like a part that was filled.
-  const ghost=(q,yy)=>{const w=q.v>=10?wd(q.v):0,W=q.w=Math.max(w+4,wd(q.v+q.gone+q.over));g.fillStyle='rgba(255,190,60,.07)';g.fillRect(pw-W,yy-bh/2,W-w,bh);g.strokeStyle='rgba(255,190,60,.38)';g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-W,yy-bh/2+.5,W-w+(w?0:2),bh-1);g.setLineDash([]);};
+  const ghost=(q,yy)=>{const w=q.v>=10?wd(q.v):0,W=q.w=Math.max(w+4,wd(q.v+q.gone+q.over));g.fillStyle=DKPhoneTheme.ink('rgba(255,190,60,.07)');g.fillRect(pw-W,yy-bh/2,W-w,bh);g.strokeStyle=DKPhoneTheme.ink('rgba(255,190,60,.38)');g.lineWidth=1;g.setLineDash([3,3]);g.strokeRect(pw-W,yy-bh/2+.5,W-w+(w?0:2),bh-1);g.setLineDash([]);};
   if(k.slim)for(const q of seen){if(!big.includes(q)&&q.v<max*.25&&!q.keep)q.v=0;if(!bigS.includes(q)&&!q.keepS)q.s=0;}
-  for(const q of seen){const yy=y(q.p),past=q.gone+q.over;if(q.v>=10)q.w=wd(q.v);if(past>=1)ghost(q,yy);if(q.v>=10){const w=wd(q.v);g.fillStyle=q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)';g.fillRect(pw-w,yy-bh/2,w,bh);const kept=q.keep>=q.v/2&&q.v>=100;if(kept||big.includes(q))k.amounts.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-5,yy,past>=10?'还剩':'',q.at/q.v,kept||past>=10?'#ffd27a':undefined,kept?' · 碰过没爆':'']);else k.tiny.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-4,yy,'rgba(255,214,140,.8)',past>=10?'剩':'']);}if(q.wait>=100){q.word=1;k.amounts.push([q.wait,pw-q.w-5,yy,'碰到 · 确认中',q.wt/q.wait,'#d9b46c']);} // just touched, being asked again
-   if(q.s>=200){const w=wd(q.s);g.fillStyle='#5fd4ff';g.fillRect(pw-w,yy-1.25,w,2.5);const kept=q.keepS>=q.s/2;if(kept||bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.w)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s,kept?'#8fe0ff':undefined,kept?' · 碰过没触发':'']);else k.tiny.push([q.s,pw-Math.max(w,q.w)-4,yy,'rgba(143,224,255,.8)']);}}
-  for(const q of seen)if(q.sw>=10){const w=wd(q.sw),yy=y(q.p);g.strokeStyle='rgba(95,212,255,.6)';g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'碰到 · 确认中',q.swt/q.sw,'#6fb3c9']);}
+  for(const q of seen){const yy=y(q.p),past=q.gone+q.over;if(q.v>=10)q.w=wd(q.v);if(past>=1)ghost(q,yy);if(q.v>=10){const w=wd(q.v);g.fillStyle=DKPhoneTheme.ink(q.v>=max*.3?'rgba(255,190,60,.5)':'rgba(255,190,60,.27)');g.fillRect(pw-w,yy-bh/2,w,bh);const kept=q.keep>=q.v/2&&q.v>=100;if(kept||big.includes(q))k.amounts.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-5,yy,past>=10?'还剩':'',q.at/q.v,kept||past>=10?'#ffd27a':undefined,kept?' · 碰过没爆':'']);else k.tiny.push([q.v,pw-Math.max(q.w,q.s>=200?wd(q.s):0)-4,yy,'rgba(255,214,140,.8)',past>=10?'剩':'']);}if(q.wait>=100){q.word=1;k.amounts.push([q.wait,pw-q.w-5,yy,'碰到 · 确认中',q.wt/q.wait,'#d9b46c']);} // just touched, being asked again
+   if(q.s>=200){const w=wd(q.s);g.fillStyle=DKPhoneTheme.ink('#5fd4ff');g.fillRect(pw-w,yy-1.25,w,2.5);const kept=q.keepS>=q.s/2;if(kept||bigS.includes(q))k.amounts.push([q.s,pw-Math.max(w,q.w)-5,yy,q.sl>=q.tp?'止损':'止盈',q.st/q.s,kept?'#8fe0ff':undefined,kept?' · 碰过没触发':'']);else k.tiny.push([q.s,pw-Math.max(w,q.w)-4,yy,'rgba(143,224,255,.8)']);}}
+  for(const q of seen)if(q.sw>=10){const w=wd(q.sw),yy=y(q.p);g.strokeStyle=DKPhoneTheme.ink('rgba(95,212,255,.6)');g.lineWidth=1.5;g.setLineDash([4,3]);g.beginPath();g.moveTo(pw-w,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);if(q.sw>=200)k.amounts.push([q.sw,pw-w-5,yy,'碰到 · 确认中',q.swt/q.sw,'#6fb3c9']);}
   const least={l:100,g:300,r:300,u:300,s:200,p:200,v:200,n:200,w:200,h:200,j:200,k:200},shown=[],gone=q=>'gru'.includes(q.kind),less=q=>q.was>q.v*(1+1e-9)?'减仓 '+Math.max(1,Math.min(99,Math.round(100*q.v/q.was)))+'%':'仓位没了';
   // V105: only what is known is said. g and r were looked up and are no liquidations; u and v could not be found out. Those of one row
   // that are no liquidations share one word.
@@ -2494,17 +2572,17 @@ function markUnder(c,g,k){
 // Lines and words go on top. A word that finds no free place is left out rather than written over another.
 function markOver(c,g,k){
  const {pw,top,bottom,lo,hi,y,X,start,s:S,arr,seen}=k,on=MARKS.on;g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();g.textBaseline='middle';g.lineJoin='round';
- const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle='#000';g.strokeText(t,x0,yy);g.fillStyle=col;g.fillText(t,x0,yy);return true;}};
- const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
+ const put=(t,size,col,spots)=>{g.font='600 '+size+'px system-ui';const w=g.measureText(t).width;for(const [xx,yy,al] of spots){const x0=al==='right'?xx-w:al==='center'?xx-w/2:xx,b=[x0-2,yy-size*.48,x0+w+2,yy+size*.48];if(b[0]<0||b[2]>pw||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))continue;k.boxes.push(b);g.textAlign='left';g.lineWidth=3;g.strokeStyle=DKPhoneTheme.ink('#000');g.strokeText(t,x0,yy);g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,x0,yy);return true;}};
+ const rule=(x0,x1,yy,col,dash,wd=1.2)=>{g.strokeStyle=DKPhoneTheme.ink(col);g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(Math.max(0,x0),yy);g.lineTo(x1,yy);g.stroke();g.setLineDash([]);};
  for(const [v,xx,yy,word,p,col,tail='',dash] of k.amounts.sort((a,b)=>!!b[5]-!!a[5]||b[0]-a[0])){const t=(word?word+' ':'')+(v>=99995?(v/1e5).toFixed(2)+'亿':Math.round(v/10)+'万')+(word==='已爆仓'?'':' · '+digits(p,p>=1000?0:p>=10?2:p>=1?3:5))+tail;if(put(t,k.phone?11:k.dual?12:13,col||(word?'#8fe0ff':'#ffd27a'),[[xx,yy,'right'],[xx,yy-14,'right'],[xx,yy+14,'right'],...(dash?[[xx,yy-28,'right'],[xx,yy+28,'right']]:[])])&&dash)rule(pw-dash[0],pw,dash[1],col,[4,3],1.5);}
  k.late=()=>{ // Small amounts, without the price: only where neither words nor candles are in the way, so they appear when the chart is dragged left.
   const half=(X(start+1)-X(start))/2,free=(x0,x1,y0,y1)=>{for(let i=Math.max(0,Math.floor((x0-X(start))/(2*half)));i<arr.length;i++){const xx=X(start+i);if(xx-half>x1)break;if(xx+half>=x0&&y(arr[i].h)<=y1&&y(arr[i].l)>=y0)return false;}return true;};
   if(k.phone||k.slim)return;g.font='500 11px system-ui';g.textAlign='left';for(const [v,xx,yy,col,pre=''] of k.tiny.sort((a,b)=>b[0]-a[0])){const t=pre+(v<10?Math.max(1,Math.round(v))+'千':(v<99.5?String(+(v/10).toFixed(1)):v>=99995?(v/1e5).toFixed(1):Math.round(v/10))+(v>=99995?'亿':'万')),w=g.measureText(t).width;
-   for(const x1 of [xx,xx-w-8,xx-34]){const b=[x1-w-2,yy-6,x1+1,yy+6];if(b[0]<0||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])||!free(b[0]-3,b[2]+3,b[1],b[3]))continue;k.boxes.push(b);g.lineWidth=2.5;g.strokeStyle='#000';g.strokeText(t,x1-w,yy);g.fillStyle=col;g.fillText(t,x1-w,yy);break;}}
+   for(const x1 of [xx,xx-w-8,xx-34]){const b=[x1-w-2,yy-6,x1+1,yy+6];if(b[0]<0||b[1]<top||b[3]>bottom||k.boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])||!free(b[0]-3,b[2]+3,b[1],b[3]))continue;k.boxes.push(b);g.lineWidth=2.5;g.strokeStyle=DKPhoneTheme.ink('#000');g.strokeText(t,x1-w,yy);g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,x1-w,yy);break;}}
  };
  if(S&&on.fib){let a=0,b=0;arr.forEach((q,i)=>{if(q.h>arr[a].h)a=i;if(q.l<arr[b].l)b=i;});const [low,high]=seen,rise=b<a,x0=X(start+Math.min(a,b));if(high>low)for(const f of [.236,.382,.5,.618,.786]){const p=rise?high-(high-low)*f:low+(high-low)*f,yy=y(p);rule(x0,pw,yy,f===.618||f===.5?'rgba(214,190,140,.75)':'rgba(214,190,140,.4)',[],1);put((f*100).toFixed(1).replace('.0','')+'%',12,'#d6be8c',[[Math.max(0,x0)+4,yy-9,'left'],[Math.max(0,x0)+4,yy+9,'left'],[pw*.5,yy-9,'left']]);}}
  if(S&&on.eq)for(const e of S.eq.slice(0,k.dual?2:3)){if(e.p<lo||e.p>hi||e.b<start)continue;const x0=Math.max(0,X(e.a)),yy=y(e.p),d=e.s>0?-10:11;rule(x0,pw,yy,'#e8e8e8',[2,4]);put(e.s>0?'等高':'等低',12,'#fff',[[x0+8,yy+d,'left'],[x0-6,yy,'right'],[(x0+pw)/2,yy+d,'left'],[pw*.7,yy+d,'left']]);}
- if(S&&on.bos){for(const q of S.sw)if(q.i>=start){const yy=y(q.p)+(q.s>0?-4:4);g.fillStyle='#9a9a9a';g.beginPath();g.arc(X(q.i),yy,1.6,0,7);g.fill();}
+ if(S&&on.bos){for(const q of S.sw)if(q.i>=start){const yy=y(q.p)+(q.s>0?-4:4);g.fillStyle=DKPhoneTheme.ink('#9a9a9a');g.beginPath();g.arc(X(q.i),yy,1.6,0,7);g.fill();}
   for(const e of S.ev.filter(e=>e.b>=start).slice(k.dual?-3:-6)){const x0=Math.max(0,X(e.a)),x1=X(e.b),yy=y(e.p),col=e.t==='BOS'?'#b9a4ff':'#ffa94d',d=e.s>0?-9:10;rule(x0,x1,yy,col,[5,3]);put(e.t,12,col,[[(x0+x1)/2,yy+d,'center'],[x0,yy+d,'left'],[(x0+x1)/2,yy-d,'center'],[x0-4,yy,'right']]);}}
  if(S&&on.fvg)for(const f of S.fvg.slice(0,k.dual?2:3)){const yy=(y(f.lo)+y(f.hi))/2,xx=Math.max(4,X(f.i)+12);put('FVG',12,'#a9c2ff',[[xx,yy,'left'],[xx+40,yy,'left'],[pw*.62,yy,'left']]);}
  if(S&&on.ob)for(const o of S.ob){const yy=(Math.max(top,y(o.hi))+Math.min(bottom,y(o.lo)))/2,xx=Math.max(4,X(o.i)+12);put('OB',13,o.s>0?'#ff8794':'#5fd79f',[[xx,yy,'left'],[xx+36,yy,'left'],[pw*.5,yy,'left']]);}
@@ -2551,8 +2629,8 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  const [vLo,vHi,cLo,cHi]=view.v,half=Math.max((vHi-vLo)/2/(c.yScale||1),(cHi-cLo)/2),centre=(vLo+vHi)/2,mid=Math.max(cHi-half,Math.min(cLo+half,centre+(c.yPan||0)));
  if(c.touching){c.yScale=(vHi-vLo)/2/half;c.yPan=mid-centre;}
  lo=mid-half;hi=mid+half;c.range=[lo,hi,seenLo,seenHi];c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);g.font='14px system-ui';g.textBaseline='middle';g.lineWidth=1;
- function line(vals,col,yy){g.strokeStyle=col;g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
- for(let j=0;j<=4;j++){const p=hi-(hi-lo)*j/4,yy=y(p);g.strokeStyle='#1a1a1a';g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.fillStyle='#b2b2b2';}
+ function line(vals,col,yy){g.strokeStyle=DKPhoneTheme.ink(col);g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
+ for(let j=0;j<=4;j++){const p=hi-(hi-lo)*j/4,yy=y(p);g.strokeStyle=DKPhoneTheme.ink('#1a1a1a');g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.fillStyle=DKPhoneTheme.ink('#b2b2b2');}
  const styles=getComputedStyle(document.documentElement),up=styles.getPropertyValue('--up').trim(),dn=styles.getPropertyValue('--down').trim(),maxV=Math.max(1,...arr.map(b=>b.v));
  const fast=!c.offset&&hov==null&&h>230;
  c.tipDraw=null;
@@ -2565,23 +2643,23 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  c.tip.hidden=!fast;
  const mk={phone:!big,pw,top,bottom,lo,hi,y,X:i=>edge(i-start)+barW(i-start)/2,start,arr,price,dual:livePanels.length>1,seen:[seenLo,seenHi]};mk.dual=mk.dual||mk.phone;markUnder(c,g,mk);
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
- arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
- arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
+ arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=DKPhoneTheme.ink(col);g.fillStyle=DKPhoneTheme.ink(col);if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
+ arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=DKPhoneTheme.ink(b.c>=b.o?up:dn);g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
  // V140: the volume of the last candle, or the one under the crosshair, on the scale beside the bars.
- let volText='';const paintVol=b=>{const t=compactNum(b.v),col=b.c>=b.o?up:dn;if(volText===t+col)return;volText=t+col;const y0=Math.max(bottom+10,volTop),mid=(y0+volBottom)/2,two=volBottom-y0>=32;g.save();g.clearRect(pw+1,y0,axis,volBottom-y0);g.textBaseline='middle';if(two){g.font='12px system-ui';g.fillStyle='#8e8e8e';g.fillText('VOL',pw+4,mid-10);}g.font=(big?16:14)+'px system-ui';g.fillStyle=col;g.fillText(t,pw+4,two?mid+7:mid,Math.max(1,axis-6));g.restore();};
+ let volText='';const paintVol=b=>{const t=compactNum(b.v),col=b.c>=b.o?up:dn;if(volText===t+col)return;volText=t+col;const y0=Math.max(bottom+10,volTop),mid=(y0+volBottom)/2,two=volBottom-y0>=32;g.save();g.clearRect(pw+1,y0,axis,volBottom-y0);g.textBaseline='middle';if(two){g.font='12px system-ui';g.fillStyle=DKPhoneTheme.ink('#8e8e8e');g.fillText('VOL',pw+4,mid-10);}g.font=(big?16:14)+'px system-ui';g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,pw+4,two?mid+7:mid,Math.max(1,axis-6));g.restore();};
  paintVol(focus);
- if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
+ if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle=DKPhoneTheme.ink('#9e9e9e');g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
  const later=[],atNow=(hov==null?end-1:focusIndex)===c.bars.length-1&&hov==null,says=weigh((atNow&&flowNow(c))||flowRead(c,oiVals,hov==null?end-1:focusIndex,(hov==null?end-1:focusIndex)===c.bars.length-1));
- if(says?.vol){const v=says.vol,px=big&&livePanels.length<2?14:12;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';const yy=volTop+9,say=(t,xx,col)=>{const m=pw-xx-4;if(m<30)return;g.strokeText(t,xx,yy,m);g.fillStyle=col;g.fillText(t,xx,yy,m);};const a='VOL  '+says.when+' '+v.text;say(a,4,v.V>0?'#ffd27a':'#c4c4c4');say(v.says,4+g.measureText(a+'  ').width,v.V>0?says.P>0?up:says.P<0?dn:'#ffd27a':'#c4c4c4');g.restore();});}
- panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle='#222222';g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle='#b2b2b2';const title=key==='stoch'?'StochRSI':key.toUpperCase()+' 币安';g.fillText(title,4,py+9,pw-8);if(key!=='stoch'){
+ if(says?.vol){const v=says.vol,px=big&&livePanels.length<2?14:12;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle=DKPhoneTheme.ink('#000');g.lineJoin='round';const yy=volTop+9,say=(t,xx,col)=>{const m=pw-xx-4;if(m<30)return;g.strokeText(t,xx,yy,m);g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,xx,yy,m);};const a='VOL  '+says.when+' '+v.text;say(a,4,v.V>0?'#ffd27a':'#c4c4c4');say(v.says,4+g.measureText(a+'  ').width,v.V>0?says.P>0?up:says.P<0?dn:'#ffd27a':'#c4c4c4');g.restore();});}
+ panels.forEach((key,j)=>{const py=volBottom+j*panelH+2,bot=py+panelH-4;g.font='14px system-ui';g.strokeStyle=DKPhoneTheme.ink('#222222');g.beginPath();g.moveTo(0,py);g.lineTo(w,py);g.stroke();const series=key==='stoch'?[[ind.k,'#bd91ee'],[ind.d,'#f5c65c']]:key==='oi'?[[oiVals,'#7ec8e3']]:[[ind.cvd,'#e8bc7a']];const vals=series.flatMap(([v])=>v.slice(start,end)).filter(Number.isFinite);let low=key==='stoch'?0:key==='oi'&&vals.length?Math.min(...vals):Math.min(0,...vals),high=key==='stoch'?100:Math.max(0,...vals);if(key==='oi'&&vals.length){const pad=Math.max((high-low)*.12,Math.abs(high)*.00005,1e-12);low=Math.max(0,low-pad);high+=pad;}if(low===high){low-=Math.max(1,Math.abs(low)*.001);high+=Math.max(1,Math.abs(high)*.001);}const yy=v=>py+17+(high-v)/(high-low)*Math.max(1,bot-py-19);g.fillStyle=DKPhoneTheme.ink('#b2b2b2');const title=key==='stoch'?'StochRSI':key.toUpperCase()+' 币安';g.fillText(title,4,py+9,pw-8);if(key!=='stoch'){
   if(says&&(key!=='oi'||says.oi!=null)){const q=says,sign=v=>v>0?'+':'',num=key==='oi'?q.when+' '+sign(q.oi)+q.oi.toFixed(2)+'%':q.when+' '+sign(q.net)+compactNum(q.net),more=key==='cvd'?' · 买'+q.share.toFixed(0)+'%':q.hour!=null?' · 1小时 '+sign(q.hour)+q.hour.toFixed(2)+'%':'',tell=key==='oi'?q.oiTell:q.cvdTell,x0=4+g.measureText(title).width+10,room=pw-x0-6;g.save();const px=big&&livePanels.length<2?14:12;g.font=px+'px system-ui';
-   const lead=[num+more,num,num.replace('实时5分钟','实时')].find(t=>g.measureText(t+'  '+tell).width<=room)||num.replace('实时5分钟','实时');g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';const put=(t,xx,col,most)=>{g.strokeText(t,xx,py+9,most);g.fillStyle=col;g.fillText(t,xx,py+9,most);};const v=key==='oi'?q.O:q.T;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#000';g.lineJoin='round';put(lead,x0,v>0?up:v<0?dn:'#b2b2b2',room);const w0=g.measureText(lead+'  ').width;if(room-w0>40)put(tell,x0+w0,q.V<0||!q.T?'#b2b2b2':q.T>0?up:dn,room-w0);g.restore();});g.restore();}}if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle='#1e1e1e';g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=col;const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn;g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=col;const lastVal=v[hov==null?end-1:focusIndex];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
- for(const f of later)f();g.font='14px system-ui';const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle='#aaa';g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
+   const lead=[num+more,num,num.replace('实时5分钟','实时')].find(t=>g.measureText(t+'  '+tell).width<=room)||num.replace('实时5分钟','实时');g.lineWidth=3;g.strokeStyle=DKPhoneTheme.ink('#000');g.lineJoin='round';const put=(t,xx,col,most)=>{g.strokeText(t,xx,py+9,most);g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,xx,py+9,most);};const v=key==='oi'?q.O:q.T;later.push(()=>{g.save();g.font=px+'px system-ui';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle=DKPhoneTheme.ink('#000');g.lineJoin='round';put(lead,x0,v>0?up:v<0?dn:'#b2b2b2',room);const w0=g.measureText(lead+'  ').width;if(room-w0>40)put(tell,x0+w0,q.V<0||!q.T?'#b2b2b2':q.T>0?up:dn,room-w0);g.restore();});g.restore();}}if(big)g.font='16px system-ui';if(!vals.length){g.fillText('—',pw+4,py+12);return;}if(key==='stoch'){for(const v of [20,80]){g.strokeStyle=DKPhoneTheme.ink('#1e1e1e');g.beginPath();g.moveTo(0,yy(v));g.lineTo(pw,yy(v));g.stroke();}}for(const [v,col] of series){if(key==='stoch'||key==='oi'){if(key==='oi'){g.fillStyle=DKPhoneTheme.ink(col);const oi=oiVals[hov==null?end-1:focusIndex];g.fillText(Number.isFinite(oi)?compactNum(oi):'—',pw+4,py+panelH/2,Math.max(1,axis-6));g.lineWidth=1.6;}line(v,col,yy);g.lineWidth=1;}else{const base=yy(0);v.slice(start,end).forEach((value,i)=>{if(!Number.isFinite(value))return;const prior=v[start+i-1];g.fillStyle=DKPhoneTheme.ink(key==='cvd'?(value>=0?up:dn):!Number.isFinite(prior)||value===prior?'#888888':value>prior?up:dn);g.globalAlpha=.8;g.fillRect(edge(i),Math.min(base,yy(value)),barW(i),Math.max(1,Math.abs(base-yy(value))));g.globalAlpha=1;});}g.fillStyle=DKPhoneTheme.ink(col);const lastVal=v[hov==null?end-1:focusIndex];if(Number.isFinite(lastVal)&&key!=='oi')g.fillText(key==='stoch'?lastVal.toFixed(1):compactNum(lastVal),pw+4,key==='stoch'?(v===ind.k?py+8:bot-5):py+panelH/2,Math.max(1,axis-6));}});
+ for(const f of later)f();g.font='14px system-ui';const labelW=Math.ceil(g.measureText(barTime(arr[0].t)).width)+14;let nextX=0;arr.forEach((b,i)=>{if(x(i)>=nextX&&x(i)+labelW<w){g.fillStyle=DKPhoneTheme.ink('#aaa');g.fillText(barTime(b.t),x(i),h-9);nextX=x(i)+labelW;}});
  // Highest high and lowest low of the visible candles, OKX style: short leader line + price.
  {let hiI=0,loI=0;arr.forEach((b,i)=>{if(b.h>arr[hiI].h)hiI=i;if(b.l<arr[loI].l)loI=i;});
-  g.save();g.font=(big?17:14)+'px system-ui';g.textBaseline='middle';g.fillStyle='#d6d6d6';g.strokeStyle='#8a8a8a';g.lineWidth=1;
+  g.save();g.font=(big?17:14)+'px system-ui';g.textBaseline='middle';g.fillStyle=DKPhoneTheme.ink('#d6d6d6');g.strokeStyle=DKPhoneTheme.ink('#8a8a8a');g.lineWidth=1;
   const mark=(i,p,above)=>{if(p>hi||p<lo)return;const xx=x(i),yy=y(p)+(above?-5:5),right=xx<pw/2,len=16;if(mk){const tw=g.measureText(fmt(p)).width,x0=Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3)))-(right?0:tw);mk.boxes.push([x0,yy-9,x0+tw,yy+9]);}g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(right?len:-len),yy);g.stroke();g.textAlign=right?'left':'right';g.fillText(fmt(p),Math.max(2,Math.min(pw-2,xx+(right?len+3:-len-3))),yy,Math.max(1,right?pw-xx-len-5:xx-len-5));};
   mark(hiI,arr[hiI].h,true);mark(loI,arr[loI].l,false);g.restore();}
  if(mk)markOver(c,g,mk);
@@ -2639,25 +2717,25 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  for(let i=anchor+1;i<marks.length;i++)marks[i].pos=Math.min(floor+offsets[i],Math.max(marks[i].at,marks[i-1].pos+offsets[i]-offsets[i-1]));
  }
  // V163: the name of each line stands level with its number, wherever the crowd on the scale has moved that to.
- {let l=c.names;if(!l){l=c.names=document.createElement('div');l.className='lc-names';l.innerHTML=['#78b4ff MA60','#cf93ef MA200','#ffab9b 布林上','#c2c7cf 布林中','#76d8c2 布林下'].map(x=>`<span style="color:${x.slice(0,7)}">${x.slice(8)}</span>`).join('');cv.parentElement.append(l);}
+ {let l=c.names;if(!l){l=c.names=document.createElement('div');l.className='lc-names';l.innerHTML=['#78b4ff MA60','#cf93ef MA200','#ffab9b 布林上','#c2c7cf 布林中','#76d8c2 布林下'].map((x,i)=>`<span style="color:var(--dk-label-${i},${x.slice(0,7)})">${x.slice(8)}</span>`).join('');cv.parentElement.append(l);}
  const at=cv.offsetLeft+'|'+cv.offsetTop+'|'+pw+'|'+(big&&livePanels.length<2);if(l.at!==at){l.at=at;Object.assign(l.style,{left:cv.offsetLeft+'px',top:cv.offsetTop+'px',width:pw-3+'px',fontSize:big&&livePanels.length<2?'14px':'12px'});}
  [...l.children].forEach((e,k)=>{const m=marks.find(m=>m.name===k),p=m?Math.round(m.pos):-1;if(e.pos===p)return;e.pos=p;e.hidden=!m;if(m)e.style.top=p+'px';});}
  let rest=null;g.save();g.font=fontSize+'px system-ui';
- for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>m.pos-py>=(big?20:18)||py-m.pos>=(big?20:18)+(m.live?sub:0))){g.fillStyle='#aaa';g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
+ for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>m.pos-py>=(big?20:18)||py-m.pos>=(big?20:18)+(m.live?sub:0))){g.fillStyle=DKPhoneTheme.ink('#aaa');g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
  for(let i=0;i<marks.length;i++){
  const m=marks[i],yy=Math.round(m.pos),height=heights[i],ty=yy-Math.floor(height/2);
  // V107: the live price is the brightest on the scale; averages and bands keep their colour as a strip and in the number.
- g.fillStyle=m.color?'#000':(m.live?'#ececec':'#696969');
+ g.fillStyle=DKPhoneTheme.ink(m.color?'#000':(m.live?'#ececec':'#696969'));
  g.fillRect(pw+2,ty,axis-3,height);
- if(m.color){g.fillStyle=m.color;g.globalAlpha=.17;g.fillRect(pw+2,ty,axis-3,height);g.globalAlpha=1;g.fillRect(pw+2,ty,3,height);}
+ if(m.color){g.fillStyle=DKPhoneTheme.ink(m.color);g.globalAlpha=.17;g.fillRect(pw+2,ty,axis-3,height);g.globalAlpha=1;g.fillRect(pw+2,ty,3,height);}
  g.font=(m.color ? smallFont : fontSize)+'px system-ui';
- g.fillStyle=m.color||(m.live?'#0c0c0c':'#fff');
+ g.fillStyle=DKPhoneTheme.ink(m.color||(m.live?'#0c0c0c':'#fff'));
  g.fillText(m.cursor?fmt(hi-(m.at-top)/(bottom-top)*(hi-lo)):fmt(m.v),pw+6,yy,axis-10);
  if(m.live)rest=ty+height;
  }
  g.restore();
  // Painted here with the axis, and by the timer below when a second passes without a trade.
- let shown='';c.paintCount=rest==null?null:force=>{const text=barLeft(c);if(!force&&text===shown)return;shown=text;g.save();g.fillStyle='#ececec';g.fillRect(pw+2,rest,axis-3,sub);g.font=(big?Math.min(15,fontSize*.92):12)+'px system-ui';g.textBaseline='middle';g.fillStyle='#3a3a3a';g.fillText(text,pw+6,rest+sub/2-1,axis-10);g.restore();};c.paintCount?.(true);
+ let shown='';c.paintCount=rest==null?null:force=>{const text=barLeft(c);if(!force&&text===shown)return;shown=text;g.save();g.fillStyle=DKPhoneTheme.ink('#ececec');g.fillRect(pw+2,rest,axis-3,sub);g.font=(big?Math.min(15,fontSize*.92):12)+'px system-ui';g.textBaseline='middle';g.fillStyle=DKPhoneTheme.ink('#3a3a3a');g.fillText(text,pw+6,rest+sub/2-1,axis-10);g.restore();};c.paintCount?.(true);
  }
 
  if(!fast)paintAxis(price);
@@ -2690,7 +2768,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  const priceMoved=first||next!==sig;first=false;sig=next;
  if(priceMoved){
  const Y=p=>Math.max(top,Math.min(bottom,y(p))),dh=Math.max(d.h,d.c,b.o),dl=Math.min(d.l,d.c,b.o),bw=barW(li),X=edge(li)+bw/2-left,vh=Math.min(1,d.v/maxV)*(volBottom-volTop);
- pen.clearRect(0,0,width,height);pen.strokeStyle=pen.fillStyle=d.c>=b.o?up:dn;
+ pen.clearRect(0,0,width,height);pen.strokeStyle=pen.fillStyle=DKPhoneTheme.ink(d.c>=b.o?up:dn);
  pen.beginPath();pen.moveTo(X,Y(dh));pen.lineTo(X,Y(dl));pen.stroke();
  pen.fillRect(edge(li)-left,Math.min(Y(b.o),Y(d.c)),bw,Math.max(1,Math.abs(Y(b.o)-Y(d.c))));
  pen.globalAlpha=.45;pen.fillRect(edge(li)-left,volBottom-vh,bw,vh);pen.globalAlpha=1;
@@ -2704,9 +2782,9 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(hov==null){if(c.card)c.card.hidden=true;}
  else{
   const cx=x(hov),cy=c.cross.y,onPrice=cy>=top&&cy<=bottom;
-  g.save();g.strokeStyle='#d8d8d8';g.globalAlpha=.75;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,0);g.lineTo(cx,h-18);if(onPrice){g.moveTo(0,cy);g.lineTo(pw,cy);}g.stroke();g.restore();
+  g.save();g.strokeStyle=DKPhoneTheme.ink('#d8d8d8');g.globalAlpha=.75;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,0);g.lineTo(cx,h-18);if(onPrice){g.moveTo(0,cy);g.lineTo(pw,cy);}g.stroke();g.restore();
   const label=barTime(focus.t),tw=g.measureText(label).width+10,tx=Math.max(0,Math.min(pw-tw,cx-tw/2));
-  g.fillStyle='#696969';g.fillRect(tx,h-18,tw,18);g.fillStyle='#fff';g.fillText(label,tx+5,h-9);
+  g.fillStyle=DKPhoneTheme.ink('#696969');g.fillRect(tx,h-18,tw,18);g.fillStyle=DKPhoneTheme.ink('#fff');g.fillText(label,tx+5,h-9);
   candleCard(c,focus,before,label,fmt,cx,pw,!big||livePanels.length>1);
  }
  if(ranging)queueLive(c);
@@ -2978,18 +3056,18 @@ function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-
  const total=long+short;{const el=q('[data-ml-total]');el.classList.toggle('long',mlMoney(total).length>6);mlCount(el,total);}{const lg=long,r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));const side=long===short?'':long>short?'l':'s',stat=r.closest('.liq-stat');if(stat&&stat.dataset.side!==side)stat.dataset.side=side;}}mlCount(q('[data-ml-long]'),long);mlCount(q('[data-ml-short]'),short);
  // One bar per 2 or 8 minutes, or all hours of today. Until the window is filled, only the collected part is drawn (at least 10 slots),
  // so early bars aren't squeezed into the right edge.
- const cv=q('[data-ml-chart]'),chartKey=ML.version+'|'+slot+'|'+oldest+'|'+span+'|'+cv?.clientWidth;if(cv&&root.mlChartKey!==chartKey){root.mlChartKey=chartKey;const dpr=Math.min(2,devicePixelRatio||1),cw=Math.max(60,cv.clientWidth),ch=Math.max(20,cv.clientHeight);if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
+ const cv=q('[data-ml-chart]'),chartKey=Number(DKPhoneTheme.light)+'|'+ML.version+'|'+slot+'|'+oldest+'|'+span+'|'+cv?.clientWidth;if(cv&&root.mlChartKey!==chartKey){root.mlChartKey=chartKey;const dpr=Math.min(2,devicePixelRatio||1),cw=Math.max(60,cv.clientWidth),ch=Math.max(20,cv.clientHeight);if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
   const shown=isDay?bars:Math.min(ML_BARS,Math.max(10,slot-Math.floor(ML.since/60000/span)+1)),list=buckets.slice(bars-shown),max=Math.max(1,...list.map(x=>x.long+x.short)),step=cw/shown,bw=Math.max(1,step*.7);
   // Bars grow from their previous height to the new one over 0.4 s (kept per time slot, so a new slot starts at 0).
   const prev=root.mlBarPx||new Map(),firstMin=slot-shown+1,target=list.map((b,i)=>[b.long/max*(ch-4),b.short/max*(ch-4)]),from=target.map((t,i)=>prev.get(firstMin+i)||[0,0]);
-  const draw=k=>{g.clearRect(0,0,cw,ch);g.fillStyle='#262626';g.fillRect(0,ch-1,cw,1);const cur=new Map();target.forEach(([lt,st],i)=>{const[lf,sf]=from[i],l=lf+(lt-lf)*k,sh=sf+(st-sf)*k,x0=i*step+(step-bw)/2;cur.set(firstMin+i,[l,sh]);g.fillStyle='#1fb26f';g.fillRect(x0,ch-1-l,bw,l);g.fillStyle='#f0485a';g.fillRect(x0,ch-1-l-sh,bw,sh);});root.mlBarPx=cur;};
+  const draw=k=>{g.clearRect(0,0,cw,ch);g.fillStyle=DKPhoneTheme.ink('#262626');g.fillRect(0,ch-1,cw,1);const cur=new Map();target.forEach(([lt,st],i)=>{const[lf,sf]=from[i],l=lf+(lt-lf)*k,sh=sf+(st-sf)*k,x0=i*step+(step-bw)/2;cur.set(firstMin+i,[l,sh]);g.fillStyle=DKPhoneTheme.ink('#1fb26f');g.fillRect(x0,ch-1-l,bw,l);g.fillStyle=DKPhoneTheme.ink('#f0485a');g.fillRect(x0,ch-1-l-sh,bw,sh);});root.mlBarPx=cur;};
   cancelAnimationFrame(root.mlBarRaf);
   if(reducedMotion.matches||document.hidden||!root.mlBarPx)draw(1);else{const t0=performance.now();const f=t=>{const k=Math.min(1,(t-t0)/400);draw(1-Math.pow(1-k,3));if(k<1)root.mlBarRaf=requestAnimationFrame(f);};draw(0);root.mlBarRaf=requestAnimationFrame(f);}}
  mlListUpdate(root,now);}
 // Liquidation list: whatever has come within a beat (ML_BEAT_MS) goes in together, and the whole list slides down once by as many rows:
 // one movement for one row and for thirty, finished before the next begins. A finger or mouse resting on the list holds it.
 const ML_LIST_MAX=50,ML_BEAT_MS=250,ML_SLIDE_MS=200;let mlUid=0;
-function mlRowHTML(x){const v=x.amount||0,col=x.side==='SELL'?'#1fb26f':'#f0485a',tier=v>=1e6?4:v>=1e5?3:v>=1e4?2:v>=1e3?1:0,strength=['6%','15%','30%','48%','65%'][tier];return `<div class="liq-row liq-tier-${tier}" data-uid="${x.uid}" data-t="${x.t}" title="${esc(x.symbol)} · 价格 ${mlPrice(x.price)}" style="--liq-color:${col};--liq-strength:${strength}"><span><em class="ml-sym">${esc(x.base)}</em><small style="color:${col}">${x.venue} ${x.side==='SELL'?'多':'空'}</small></span><span title="${x.orderOnly?'强平挂单':x.delayed?'延迟':x.estimated&&x.amount!==null?'估算金额':x.amount===null?'面值未知':''}"><strong>${mlMoneyShort(x.amount)}</strong>${x.orderOnly?'<small>挂单</small>':x.delayed?'<small>延迟</small>':x.amount===null?'<small>未知</small>':''}</span><span>${nowTime(x.t)}</span></div>`}
+function mlRowHTML(x){const v=x.amount||0,col=x.side==='SELL'?'var(--down)':'var(--up)',tier=v>=1e6?4:v>=1e5?3:v>=1e4?2:v>=1e3?1:0,strength=['6%','15%','30%','48%','65%'][tier];return `<div class="liq-row liq-tier-${tier}" data-uid="${x.uid}" data-t="${x.t}" title="${esc(x.symbol)} · 价格 ${mlPrice(x.price)}" style="--liq-color:${col};--liq-strength:${strength}"><span><em class="ml-sym">${esc(x.base)}</em><small style="color:${col}">${x.venue} ${x.side==='SELL'?'多':'空'}</small></span><span title="${x.orderOnly?'强平挂单':x.delayed?'延迟':x.estimated&&x.amount!==null?'估算金额':x.amount===null?'面值未知':''}"><strong>${mlMoneyShort(x.amount)}</strong>${x.orderOnly?'<small>挂单</small>':x.delayed?'<small>延迟</small>':x.amount===null?'<small>未知</small>':''}</span><span>${nowTime(x.t)}</span></div>`}
 function mlListUpdate(root,now){
  const el=root.querySelector('[data-ml-rows]');if(!el||root.mlPaused||root.mlHold)return;
  const base=root.mlBase||'all',cut=now-30*60000,want=[];
@@ -3131,7 +3209,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  cfg.debt=Math.max(0,finite(cfg.debt));cfg.fx=finite(cfg.fx)>0?finite(cfg.fx):7;cfg.ccy=cfg.ccy==='CNY'?'CNY':'USD';
  cfg.archive=cfg.archive&&typeof cfg.archive==='object'?cfg.archive:{};
  const nodes=Object.fromEntries([...dialog.querySelectorAll('[data-pnl-v]')].map(n=>[n.dataset.pnlV,n]));
- const dotPatterns=new WeakMap();let lastLiveFrame=-Infinity,washCache=null;
+ let dotPatterns=new WeakMap();let lastLiveFrame=-Infinity,washCache=null;
  let openingAt=0,openingReal=false;
  let probe=null,rowEls=[],dailyEls=[],range=1,day=0,opening=null,history=[],daily={},generation=0,frame=0,lastFrame=0,lastDraw=0,lastHist=0,shown=null,historyStatus='',historyLoading=false,mode='closed',floating=false,floatSpan=120000,livePts=[],longPts=[],lastLiveSample=0,lastLongSample=0,rollingRev=0,rollingLoads=0,rollingLoaded=false,rollingLoading=false,rollingNote='',rollingCache=null,rollingAxis=null,rollingEq=null,rollingPaintAt=0,chartFirst=0,chartEnd=0,calendarMonth=0,calendarCells=[],lastDayPL=null,lastCalendarPaint=0; const mini=el('pnl-mini'),calendar=el('pnl-calendar'),active=()=>mode!=='closed';
  const fmt2=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -3170,7 +3248,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function readFx(){if(document.hidden)return;const k='v_whUSDCNY';outside('https://qt.gtimg.cn/q=whUSDCNY',[k],8000).then(r=>{const v=String(r[k]||'').split('~'),p=Number(v[3]),q=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(v[5]||'');if(!(p>4&&p<12))return;cfg.fx=p;cfg.fxAt=q?Date.UTC(+q[1],q[2]-1,+q[3],q[4]-8,+q[5]):Date.now();el('pnl-fx-input').value=p;el('pnl-editor').classList.add('fx-auto');persist();lastDraw=0;},()=>{});}
  setTimeout(readFx,4000);setInterval(readFx,600000);
  const fxNote=()=>{if(!cfg.fxAt)return '手动';const d=new Date(cfg.fxAt),z=n=>String(n).padStart(2,'0');return '更新于 '+(Date.now()-cfg.fxAt>72000000?z(d.getMonth()+1)+'/'+z(d.getDate())+' ':'')+z(d.getHours())+':'+z(d.getMinutes());};
- function buildEditor(){const f=el('pnl-fields'),due=costDue(),only=costOnly()&&!otherOpen;otherOpen=false;el('pnl-editor').classList.toggle('cost-only',only);el('pnl-editor').classList.toggle('fx-auto',!!cfg.fxAt);el('pnl-save').textContent=cfg.auto?'保存':'保存持仓';f.replaceChildren();for(const s of [...new Set([...due,...symbols(),...cfg.rows.filter(r=>!r.perp).map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s&&!x.perp);if(only?!r||stable(s):!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:#1e1b15;color:#eee;padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
+ function buildEditor(){const f=el('pnl-fields'),due=costDue(),only=costOnly()&&!otherOpen;otherOpen=false;el('pnl-editor').classList.toggle('cost-only',only);el('pnl-editor').classList.toggle('fx-auto',!!cfg.fxAt);el('pnl-save').textContent=cfg.auto?'保存':'保存持仓';f.replaceChildren();for(const s of [...new Set([...due,...symbols(),...cfg.rows.filter(r=>!r.perp).map(r=>r.s)])]){const r=cfg.rows.find(x=>x.s===s&&!x.perp);if(only?!r||stable(s):!base.includes(s)&&!r)continue;addField(s,r)}const add=document.createElement('select');add.style.cssText='max-width:100%;background:var(--dk-field,#1e1b15);color:var(--dk-ink,#eee);padding:6px;border:1px solid #48402f;border-radius:5px';add.setAttribute('aria-label','添加币种');add.innerHTML='<option value="">＋ 添加主页币种</option>';for(const s of symbols()){if(f.querySelector('[data-pnl-symbol="'+s+'"]'))continue;const o=document.createElement('option');o.value=s;o.textContent=s;add.append(o)}add.onchange=()=>{if(add.value){addField(add.value,null);add.selectedOptions[0].remove();add.value='';}};f.append(add);el('pnl-debt-input').value=cfg.auto?cfg.xdebt||0:cfg.debt;el('pnl-fx-input').value=cfg.fx;
   dialog.querySelector('#pnl-editor .p-inputrow.p-muted span:nth-child(2)').textContent=cfg.auto?'其他平台数量':'数量';dialog.querySelector('label[for=pnl-debt-input]').textContent=cfg.auto?'其他负债 USD':'负债 USD';function addField(s,r){const d=document.createElement('div');d.className='p-inputrow'+(due.includes(s)?' due':'');d.dataset.pnlSymbol=s;const label=document.createElement('b');label.textContent=s+(due.includes(s)?' · 待更新':'');const q=document.createElement('input'),c=document.createElement('input');for(const n of [q,c]){n.type='number';n.min='0';n.step='any';}q.className='pq';q.setAttribute('aria-label',s+' 数量');c.setAttribute('aria-label',s+' 均价 USD');q.value=cfg.auto?cfg.extra?.[s]||'':r?r.q:'';q.placeholder='0';c.value=r?r.c||'':stable(s)?'1':'';c.placeholder='选填';d.append(label,q,c);f.insertBefore(d,f.querySelector('select'));}}
  function buildDays(){const host=el('pnl-daily-list');host.replaceChildren();dailyEls=[];for(let i=6;i>=0;i--){const t=dayAt(day,-i),e=document.createElement('div');e.className='p-day';const label=document.createElement('small'),v=document.createElement('b');label.textContent=i===0?'今天':dateKey(t).slice(5).replace('-','/');v.textContent='—';e.append(label,v);host.append(e);dailyEls.push({t,v});}}
  async function candles(s,interval,limit){const rows=await binanceFetch('/fapi/v1/klines?symbol='+encodeURIComponent(s+'USDT')+'&interval='+interval+'&limit='+limit,7000);if(!Array.isArray(rows))throw Error('历史不可用');return rows.filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&+x[1]>0&&+x[4]>0).map(x=>({t:+x[0],o:+x[1],c:+x[4]}))}
@@ -3321,24 +3399,24 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  }
  // Stable time domain: historical points do not slide on each tick. Chart extends only at interval boundaries.
  function renderChart(eq,now){const compact=mode==='mini',cv=el(compact?'pm-canvas':'pnl-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;const d=Math.min(compact?1.5:2,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const live=false,pts=history.slice();if(Number.isFinite(eq)&&(live||pts.length))pts.push({t:now,v:eq,r:pts.at(-1)?.r});if(pts.length<2){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
+ const live=false,pts=history.slice();if(Number.isFinite(eq)&&(live||pts.length))pts.push({t:now,v:eq,r:pts.at(-1)?.r});if(pts.length<2){ctx.fillStyle=DKPhoneTheme.ink('#a7a093');ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText(historyStatus||'等待行情',w/2,h/2);return;}
  const interval=range===1?300000:range===7?3600000:range===30?14400000:DAY; if(now>chartEnd)chartEnd=Math.ceil(now/interval)*interval;
  let low=pts[0],high=pts[0];for(const p of pts){if(p.v<low.v)low=p;if(p.v>high.v)high=p;}const min=low.v,max=high.v,pad=Math.max(live?.01:1,(max-min)*.09),lo=min-pad,hi=max+pad,top=compact?16:22,bt=h-(compact?17:23),right=w-6;
  const first=live?Math.max(now-120000,pts[0].t):chartFirst||pts[0].t,end=live?Math.max(first+1000,now):chartEnd||now;const x=t=>5+Math.max(0,Math.min(1,(t-first)/Math.max(1,end-first)))*(right-5),y=v=>bt-(v-lo)/(hi-lo)*(bt-top);
  const line=()=>{ctx.moveTo(x(pts[0].t),y(pts[0].v));for(let i=1;i<pts.length;i++)ctx.lineTo(x(pts[i].t),y(pts[i].v));};
  const gold='#e9c883',last=pts.at(-1);ctx.save();ctx.beginPath();line();ctx.lineTo(x(last.t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.clip();
- const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fillRect(0,top,w,bt-top);
- let pattern=dotPatterns.get(ctx);if(!pattern){const tile=document.createElement('canvas');tile.width=compact?5:6;tile.height=tile.width;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pattern=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pattern);}ctx.fillStyle=pattern;ctx.fillRect(0,top,w,bt-top);ctx.restore();
+ const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,DKPhoneTheme.ink('#e9c88318'));wash.addColorStop(1,DKPhoneTheme.ink('#e9c88300'));ctx.fillStyle=DKPhoneTheme.ink(wash);ctx.fillRect(0,top,w,bt-top);
+ let pattern=dotPatterns.get(ctx);if(!pattern){const tile=document.createElement('canvas');tile.width=compact?5:6;tile.height=tile.width;const tc=tile.getContext('2d');tc.fillStyle=DKPhoneTheme.ink('#e9c88366');tc.fillRect(1,1,1.25,1.25);pattern=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pattern);}ctx.fillStyle=DKPhoneTheme.ink(pattern);ctx.fillRect(0,top,w,bt-top);ctx.restore();
  // V154: one line throughout. What was worked out backwards says so under the finger (估) and in the note below.
- ctx.beginPath();line();ctx.lineWidth=compact?1.25:2;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=gold;ctx.stroke();
- ctx.fillStyle=gold;ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();line();ctx.lineWidth=compact?1.25:2;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=DKPhoneTheme.ink(gold);ctx.stroke();
+ ctx.fillStyle=DKPhoneTheme.ink(gold);ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
  if(probe!==null&&!compact){const t=first+(probe-5)/Math.max(1,right-5)*(end-first);let p=pts[0];for(const q of pts)if(Math.abs(q.t-t)<Math.abs(p.t-t))p=q;
  const z=marketLocalParts(p.t),two=n=>String(n).padStart(2,'0'),px=x(p.t),py=y(p.v),a=p===last?'现在':(range===1?'':(range===365?z.year+'/':'')+z.month+'/'+z.day)+(range===365?'':(range===1?'':' ')+two(z.hour)+':'+two(z.minute)),b=money(p.v)+(p.r||p===last?'':' 估');
- ctx.strokeStyle='#8b8579';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,4);ctx.lineTo(px,bt);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=DKPhoneTheme.ink('#8b8579');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px,4);ctx.lineTo(px,bt);ctx.stroke();ctx.fillStyle=DKPhoneTheme.ink('#fff');ctx.beginPath();ctx.arc(px,py,4.5,0,Math.PI*2);ctx.fill();
  ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='13px Arial';const wa=ctx.measureText(a).width;ctx.font='700 17px Arial';const bw=Math.max(wa,ctx.measureText(b).width)+18,bx=px<w/2?Math.min(px+12,w-bw-2):Math.max(2,px-12-bw),by=py<h/2?h-23-50:4;
- ctx.fillStyle='#242019';ctx.fillRect(bx,by,bw,46);ctx.fillStyle='#fff';ctx.fillText(b,bx+9,by+38);ctx.font='13px Arial';ctx.fillStyle='#bcb7ad';ctx.fillText(a,bx+9,by+17);return;}
+ ctx.fillStyle=DKPhoneTheme.ink('#242019');ctx.fillRect(bx,by,bw,46);ctx.fillStyle=DKPhoneTheme.ink('#fff');ctx.fillText(b,bx+9,by+38);ctx.font='13px Arial';ctx.fillStyle=DKPhoneTheme.ink('#bcb7ad');ctx.fillText(a,bx+9,by+17);return;}
  {const fs=compact?10:12;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';const boxes=[],clampLabel=(n,a,b)=>Math.max(a,Math.min(b,n)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
- const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3);if(current){let a=py,b=py;pts.forEach((q,i)=>{const n=pts[i+1];if(x(q.t)>=lx-4||n&&x(n.t)>lx-4){a=Math.min(a,y(q.v));b=Math.max(b,y(q.v));}});dy=a-7>fs+1&&(py-a<=b-py||b+fs+6>h-3)?a-7-py:b+fs+6-py;}const base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
+ const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3);if(current){let a=py,b=py;pts.forEach((q,i)=>{const n=pts[i+1];if(x(q.t)>=lx-4||n&&x(n.t)>lx-4){a=Math.min(a,y(q.v));b=Math.max(b,y(q.v));}});dy=a-7>fs+1&&(py-a<=b-py||b+fs+6>h-3)?a-7-py:b+fs+6-py;}const base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle=DKPhoneTheme.ink('#15120de8');ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=DKPhoneTheme.ink(current?gold:'#bcb7ad');ctx.fillText(v,lx,yy);};
  if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
  }
  // Floating time windows: cached historical raster, shifted with time; live tail is drawn separately.
@@ -3360,7 +3438,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  }
  function renderRolling(eq,now){const compact=true,cv=el('pm-canvas'),w=cv.clientWidth,h=cv.clientHeight;if(!w||h<36)return;const d=Math.min(1.5,window.devicePixelRatio||1),cw=Math.round(w*d),ch=Math.round(h*d);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch;}const ctx=cv.getContext('2d');ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
  const span=floatSpan,first=now-span,right=w-7,left=5,top=22,bt=h-22,fillBottom=h-4,scale=Math.max(1,right-left)/span,gold='#e9c883',last={t:now,v:eq};
- if(!Number.isFinite(eq)){ctx.fillStyle='#a7a093';ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('等待行情',w/2,h/2);return;}
+ if(!Number.isFinite(eq)){ctx.fillStyle=DKPhoneTheme.ink('#a7a093');ctx.font='11px Arial';ctx.textAlign='center';ctx.fillText('等待行情',w/2,h/2);return;}
  let q=rollingCache;
  // Recompute extrema immediately if one leaves the window (even between sample updates).
  if(!q||q.span!==span||q.rev!==rollingRev||now-q.now>=1000||(q.low&&q.low.t<first)||(q.high&&q.high.t<first)){
@@ -3382,19 +3460,19 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  strokePath.lineTo(right,ey);
  
  ctx.save();ctx.beginPath();ctx.rect(left,top,Math.max(1,right-left),Math.max(1,fillBottom-top));ctx.clip();
- if(!washCache||washCache.h!==h){const wash=ctx.createLinearGradient(0,top,0,fillBottom);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');washCache={h,wash};}
- ctx.fillStyle=washCache.wash;
+ if(!washCache||washCache.h!==h){const wash=ctx.createLinearGradient(0,top,0,fillBottom);wash.addColorStop(0,DKPhoneTheme.ink('#e9c88318'));wash.addColorStop(1,DKPhoneTheme.ink('#e9c88300'));washCache={h,wash};}
+ ctx.fillStyle=DKPhoneTheme.ink(washCache.wash);
  const fillPath=new Path2D(strokePath);fillPath.lineTo(right,fillBottom);fillPath.lineTo(xx(q.pts[0].t),fillBottom);fillPath.closePath();ctx.fill(fillPath);
- let pat=dotPatterns.get(ctx);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pat=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pat);}
+ let pat=dotPatterns.get(ctx);if(!pat){const tile=document.createElement('canvas');tile.width=tile.height=5;const tc=tile.getContext('2d');tc.fillStyle=DKPhoneTheme.ink('#e9c88366');tc.fillRect(1,1,1.25,1.25);pat=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pat);}
  // The pattern is painted once in unshifted CSS pixel coordinates.
- ctx.fillStyle=pat;ctx.fill(fillPath);ctx.strokeStyle=gold;ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.stroke(strokePath);ctx.restore();}
- ctx.fillStyle=gold;ctx.beginPath();ctx.arc(right,ey,2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=DKPhoneTheme.ink(pat);ctx.fill(fillPath);ctx.strokeStyle=DKPhoneTheme.ink(gold);ctx.lineWidth=1.25;ctx.lineJoin='round';ctx.stroke(strokePath);ctx.restore();}
+ ctx.fillStyle=DKPhoneTheme.ink(gold);ctx.beginPath();ctx.arc(right,ey,2,0,Math.PI*2);ctx.fill();
  const fs=Math.max(12,Math.min(16,Math.round(w/44)));ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';
  const boxes=[],clampLabel=(v,a,b)=>Math.max(a,Math.min(b,v)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
- const label=(p,dy,current=false)=>{const v=money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=current?base:candidates.find(v=>!boxes.some(b=>collision({x:lx,y:v,w:ww},b)));if(yy===undefined)return;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
+ const label=(p,dy,current=false)=>{const v=money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=current?base:candidates.find(v=>!boxes.some(b=>collision({x:lx,y:v,w:ww},b)));if(yy===undefined)return;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle=DKPhoneTheme.ink('#15120de8');ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=DKPhoneTheme.ink(current?gold:'#bcb7ad');ctx.fillText(v,lx,yy);};
  // Never move the live price label to make room for another label.
  label(last,-8,true);if(high!==last)label(high,-6);if(high!==low&&low!==last)label(low,fs+3);
- if(span>120000&&rollingNote){ctx.font='10px Arial';ctx.fillStyle='#a7a093';ctx.textAlign='left';ctx.fillText(rollingNote,5,h-3);}
+ if(span>120000&&rollingNote){ctx.font='10px Arial';ctx.fillStyle=DKPhoneTheme.ink('#a7a093');ctx.textAlign='left';ctx.fillText(rollingNote,5,h-3);}
  }
  // Selected-window P&L uses a complete start reference, never a fabricated value.
  function rollingWindowPL(eq,now){const label=floatSpan===120000?'近2分':floatSpan===3600000?'近1小时':floatSpan===14400000?'近4小时':({1:'日内',7:'近1周',30:'近1月',365:'近1年'}[range]||'历史');paint(el('pm-window-label'),label+' P&L');
@@ -3463,6 +3541,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  mini.addEventListener('pointerdown',e=>{if(!floating||e.target.closest('button,select')||gesture||e.button!==0)return;const r=mini.getBoundingClientRect(),edge=e.target.closest('[data-edge]')?.dataset.edge||'move';gesture={id:e.pointerId,edge,x:e.clientX,y:e.clientY,left:r.left,top:r.top,w:r.width,h:r.height};mini.setPointerCapture(e.pointerId);mini.classList.toggle('pm-moving',edge==='move');e.preventDefault();});
  mini.addEventListener('pointermove',e=>{if(!gesture||e.pointerId!==gesture.id)return;const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y;if(g.edge==='move')setFloat(g.left+dx,g.top+dy,g.w,g.h);else{setFloat(g.left,g.top,g.w+(g.edge.includes('x')?dx:0),g.h+(g.edge.includes('y')?dy:0));lastDraw=0;}});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])mini.addEventListener(ev,e=>{if(gesture&&e.pointerId===gesture.id){gesture=null;mini.classList.remove('pm-moving');}});
+ window.addEventListener('dk-theme',()=>{dotPatterns=new WeakMap();washCache=null;lastDraw=0;rollingCache=null;rollingAxis=null;});
  window.addEventListener('resize',()=>{if(floating&&mode==='mini')fitFloat();lastDraw=0;});
  el('pnl-edit').onclick=()=>{const ed=el('pnl-editor');if(ed.hidden)buildEditor();ed.hidden=!ed.hidden;};
  el('pnl-save').onclick=()=>{const list=[];for(const d of dialog.querySelectorAll('[data-pnl-symbol]')){const [q,c]=d.querySelectorAll('input'),qty=finite(q.value),cost=finite(c.value);if(qty>0)list.push({s:d.dataset.pnlSymbol,q:qty,c:Math.max(0,cost)});}const fx=Number(el('pnl-fx-input').value),debt=Number(el('pnl-debt-input').value);if(!Number.isFinite(fx)||fx<=0||fx>100||!Number.isFinite(debt)||debt<0){el('pnl-save-msg').textContent='请输入有效汇率和负债';return;}
@@ -3733,9 +3812,9 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
    box.querySelector('form').onsubmit=e=>{e.preventDefault();const v=k=>box.querySelector(`[data-k=${k}]`).value.trim();connect(v('key'),v('secret'),v('pass'));};return;
   }
   const f=v=>'$'+Math.round(v).toLocaleString('en-US'),s=summary;
-  box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):s?f(s.worth[p]):got[p]?'已读到':'读取中…'}</span>`).join('')}${s?`<b>负债</b><span>${f(s.debt)}</span>`:''}${s?.okx?`<b>OKX 自己的估值</b><span${s.agree?'':' class="no"'}>${f(s.okx)}${s.okxBy?` <small style="color:#999">资金 ${f(n(s.okxBy.funding))} · 交易 ${f(n(s.okxBy.trading))} · 赚币 ${f(n(s.okxBy.earn))}</small>`:''}</span>`:''}</div>`
+  box.innerHTML=`<div class="okx-st">${Object.entries(NAMES).map(([p,name])=>`<b>${name}</b><span${bad[p]?' class="no"':''}>${bad[p]?esc(bad[p].text):s?f(s.worth[p]):got[p]?'已读到':'读取中…'}</span>`).join('')}${s?`<b>负债</b><span>${f(s.debt)}</span>`:''}${s?.okx?`<b>OKX 自己的估值</b><span${s.agree?'':' class="no"'}>${f(s.okx)}${s.okxBy?` <small style="color:var(--dk-muted,#999)">资金 ${f(n(s.okxBy.funding))} · 交易 ${f(n(s.okxBy.trading))} · 赚币 ${f(n(s.okxBy.earn))}</small>`:''}</span>`:''}</div>`
    +(s&&!s.agree?'<p class="push-msg">和上面加起来对不上，可能有一份被算了两次，或者有东西没读到。把这一页截图给 Claude。</p>':'')+(s?.skipped.length?`<p class="push-msg">没有报价、没算进去：${s.skipped.map(esc).join('、')}</p>`:'')
-   +`<p class="push-msg">${bad.costs?'<span style="color:#e9a23b">成本没法自动算：'+esc(bad.costs.text)+'。</span>':costText()}${bad.paid?'充提记录读不到（'+esc(bad.paid.text)+'），改看余额变化。':''}别的平台的币，在 P&amp;L 的“成本 → 其他平台”里填。</p><div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
+   +`<p class="push-msg">${bad.costs?'<span style="color:var(--dk-gold,#e9a23b)">成本没法自动算：'+esc(bad.costs.text)+'。</span>':costText()}${bad.paid?'充提记录读不到（'+esc(bad.paid.text)+'），改看余额变化。':''}别的平台的币，在 P&amp;L 的“成本 → 其他平台”里填。</p><div class="diag-actions"><button type="button" class="action" data-now>立即更新</button><button type="button" class="action" data-del>断开并删除密钥</button></div>${msg}`;
   box.querySelector('[data-now]').onclick=()=>{note='';read(true);};
   box.querySelector('[data-del]').onclick=async()=>{acc=null;summary=null;note='';for(const o of [got,bad,times])for(const k of Object.keys(o))delete o[k];try{await store('readwrite',s=>s.delete('a'));note='已删除。OKX 里的那个 API 也记得删掉。';}catch(e){note='本机删除失败：'+e.message;}dkPnl.stop();paintLoan();render();};
  }
@@ -3912,6 +3991,14 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
 <script>
 /* V75: phones. The bar at the bottom switches between pages made of the same elements the iPad shows; the rest is CSS. */
 (()=>{
+ const scheme=$('dk-scheme');scheme.value=DKPhoneTheme.mode;
+ scheme.onchange=()=>DKPhoneTheme.set(scheme.value);
+ window.addEventListener('dk-theme',()=>{
+  if(!livePanels.length)for(const a of assets)drawSpark(a.id);
+  for(const c of livePanels){c.lastFull=0;c.tipDraw=null;drawLive(c)}
+  const root=$('market-liq');if(root&&!root.hidden){cancelAnimationFrame(root.mlBarRaf);root.mlChartKey=null;mlPaint(root,Date.now())}
+  for(const e of document.querySelectorAll('.ses[data-s]'))if(SES[e.dataset.s])e.style.color=DKPhoneTheme.ink(SES[e.dataset.s][1]);
+ });
  const nav=$('phone-nav'),seg=$('ph-seg');let tab='home';
  function go(t){
   if(!phoneMQ.matches)return;const old=tab;
@@ -3990,7 +4077,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   note.textContent=[q.d===7?'含今日':'多伦多零点起',late,hl].filter(Boolean).join(' · ');
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;const y=el.scrollTop;
-  body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:#1fb26f">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:#f0485a">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'#1fb26f':'#f0485a'}">${best?usd(best[3]):'—'}</b></div></div>
+  body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:var(--down,#1fb26f)">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:var(--up,#f0485a)">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'var(--down)':'var(--up)'}">${best?usd(best[3]):'—'}</b></div></div>
 <div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，'+(window.dkOff?'实时列表里没有':'实时列表里只有当场查到的'):''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;if(y&&el.scrollTop!==y)el.scrollTop=y;
  };
  window.dkBoardClose=()=>{if(el.hidden&&!parked)return false;show(false);return true;};
@@ -4079,7 +4166,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function render(text=''){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
   if(!S){box.innerHTML='<p class="push-msg">币种、收藏的账户这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
-  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:#ffd27a">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。零点净值加密后会传，没在零点开着的设备靠它算今日盈亏。</p>';
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:var(--dk-gold,#ffd27a)">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。零点净值加密后会传，没在零点开着的设备靠它算今日盈亏。</p>';
   if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
  }
  box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=seen=mine=null;window.dkPnl?.far(null);on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};

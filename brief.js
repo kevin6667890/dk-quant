@@ -169,7 +169,7 @@ if (typeof document !== 'undefined') (() => {
 .bf-t{font-size:21px;font-weight:800;line-height:1.3;margin:8px 0 10px}.bf p{margin:0 0 9px;font-size:16px;line-height:1.55;color:#dcdcdc}.bf i{font-style:normal;font-weight:700}
 .bf-w{border-top:1px solid #2c2c2c;margin-top:12px;padding-top:10px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}.bf-w b{font-size:18px}.bf-w span{color:#c4c4c4;font-size:15px}
 .bf-s{font-size:14px;line-height:1.45;color:#b4b4b4}.bf-s:not(:empty){border-top:1px solid #2c2c2c;margin-top:12px;padding-top:10px}.bf-s b{color:#8d8d8d;font-size:13px;font-weight:600}.bf-s div{display:flex;gap:10px;margin-top:6px}.bf-s time{color:#8d8d8d;flex:none}.bf-s em{color:#8d8d8d;font-style:normal;font-size:12px}
-@media(max-width:600px) and (max-device-width:600px){.bf{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:62%;border-width:1px 0 0;border-radius:14px 14px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}}`; document.head.append(css);
+@media(max-width:600px) and (max-device-width:600px){.bf{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;max-height:62%;border-width:1px 0 0;border-radius:14px 14px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}}`; document.head.append(css);globalThis.DKPhoneThemeAPI?.style(css);
   const Q = 9e5, H4 = 144e5, got = {}, KEEP = 24; let view = 'now', back = 0, timer = 0;
   // Candles that are still running are left out. Asked again when the next quarter of an hour has closed.
   function read(sym) {
@@ -197,7 +197,7 @@ if (typeof document !== 'undefined') (() => {
     return seen.sort((a, b) => a.t - b.t);
   }
   const stamp = t => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Toronto', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
-  const paint = s => esc(s).replace(/MA200/g, '<i style="color:#cf93ef">MA200</i>').replace(/MA60/g, '<i style="color:#78b4ff">MA60</i>');
+  const paint = s => esc(s).replace(/MA200/g, '<i style="color:var(--dk-ma200,#cf93ef)">MA200</i>').replace(/MA60/g, '<i style="color:var(--dk-ma60,#78b4ff)">MA60</i>');
   async function draw(c) {
     const el = c.brief; if (!el) return; const mk = sesMarket(c.sym), eth = c.sym !== 'BTCUSDT' && !tradfi.has(c.sym), hours = mk && { market: mk, ses: t => session(mk, t) }, run = el.run = (el.run || 0) + 1; let out, note = '';
     for (const b of el.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b.dataset.v === view);
