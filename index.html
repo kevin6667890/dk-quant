@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V159 · 全球行情终端</title>
+<title>V160 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -591,6 +591,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
 .tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.8}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.5}
+/* V160, iPads and computers: a filling in the line's own colour, a larger title with its sun or moon in the middle, dark red or green after the close, the liquidation box black with a faint light from the side that lost more. */
+@media not all and (max-width:600px) and (max-device-width:600px){
+ .market-layout.with-liq>.grid .spark-svg .area{fill:var(--under);opacity:1}
+ .market-layout.with-liq>.grid .tile .name{font-size:clamp(18px,11cqw,34px);line-height:1.1;font-weight:800}.market-layout.with-liq>.grid .tile .top-pct{font-size:clamp(14px,7.6cqw,22px)}
+ .market-layout.with-liq>.grid .tile .name .ses{position:relative;top:-.1em}.market-layout.with-liq>.grid .tile .name .ses svg{width:clamp(14px,8cqw,24px);height:clamp(14px,8cqw,24px)}
+ .grid .tile[data-dim="2"]:not(.alerted) :is(.name,.name>:not(.ses)),.grid .tile.shut .name{color:#9a9a9a!important}
+ .idx.shut em.up{color:var(--up);opacity:.55}.idx.shut em.down{color:var(--down);opacity:.55}.grid .tile.shut .top-pct.positive{color:var(--up);opacity:.55}.grid .tile.shut .top-pct.negative{color:var(--down);opacity:.55}
+ .market-liq .liq-stat{background:#0b0b0b;border-color:#1e1e1e}.market-liq .liq-stat[data-side=s]{background:linear-gradient(to left,rgba(240,72,90,.14),transparent 75%),#0b0b0b}.market-liq .liq-stat[data-side=l]{background:linear-gradient(to right,rgba(31,178,111,.14),transparent 75%),#0b0b0b}
+}
 /* V151: the name goes with them, its little sun or moon stays bright. */
 .tile[data-dim="1"]:not(.alerted) :is(.name,.name>:not(.ses)),.tile[data-dim="1"]:not(.alerted) .name::after{color:#c4c4c4!important}.tile[data-dim="2"]:not(.alerted) :is(.name,.name>:not(.ses)),.tile[data-dim="2"]:not(.alerted) .name::after{color:#7b7b7b!important}
 .idx[data-dim="1"]:not(.shut) :is(b,i,em){opacity:.8}.idx[data-dim="2"]:not(.shut) :is(b,i,em){opacity:.5}
@@ -943,8 +952,8 @@ function buildCards(){const ph=phoneMQ.matches;
    <div class="delta-row neutral" id="delta-${a.id}"><span class="delta">—</span><span class="pct">—</span><span class="baseline">等待行情数据</span></div>
   </div><section class="spark" id="spark-${a.id}" aria-label="${esc(a.name)} 最近一小时价格走势">
    <div class="spark-head"><span>${a.type==='perp'?'近 1 小时':'近 1 交易小时'}</span><strong id="trend-${a.id}">1H</strong></div>
-   <div class="plot31"><svg class="spark-svg" id="chart-${a.id}" viewBox="0 0 240 105" preserveAspectRatio="none" aria-hidden="true"${ph?` style="--under:url(#under-${a.id})"`:''}>
-    ${ph?`<defs><linearGradient id="under-${a.id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="105"><stop offset="0" style="stop-color:var(--line,#888);stop-opacity:.34"/><stop offset="1" style="stop-color:var(--line,#888);stop-opacity:0"/></linearGradient></defs>`:''}<path class="guide" id="guide-${a.id}"/><path class="area" id="area-${a.id}" d=""/><path class="trace" id="trace-${a.id}" d=""/><path class="area" id="fill31-${a.id}"/><path class="trace" id="tail-${a.id}"/>
+   <div class="plot31"><svg class="spark-svg" id="chart-${a.id}" viewBox="0 0 240 105" preserveAspectRatio="none" aria-hidden="true" style="--under:url(#under-${a.id})">
+    <defs><linearGradient id="under-${a.id}" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="105"><stop offset="0" style="stop-color:var(--line,#888);stop-opacity:${ph?.34:.25}"/><stop offset="1" style="stop-color:var(--line,#888);stop-opacity:0"/></linearGradient></defs><path class="guide" id="guide-${a.id}"/><path class="area" id="area-${a.id}" d=""/><path class="trace" id="trace-${a.id}" d=""/><path class="area" id="fill31-${a.id}"/><path class="trace" id="tail-${a.id}"/>
    </svg><i class="tip31" id="point-${a.id}"></i><small class="high31"></small><small class="low31"></small></div>
    <div class="spark-placeholder" id="hint-${a.id}">加载1H走势…</div>
    <div class="spark-axis"><span id="chart-from-${a.id}">—</span><span id="chart-to-${a.id}">—</span></div>
@@ -2956,7 +2965,7 @@ function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-
  const buckets=Array.from({length:bars},(_,i)=>isDay?{long:day.h[i][0],short:day.h[i][1]}:{long:0,short:0});let long=0,short=0;
  if(isDay)for(const b of buckets){long+=b.long;short+=b.short;}
  else for(const v of ML.buckets.values()){if(v.minute<oldest||v.minute>minute)continue;const isLong=v.side==='SELL';if(isLong)long+=v.amount;else short+=v.amount;const b=buckets[Math.floor(v.minute/span)-slot+ML_BARS-1];if(b)b[isLong?'long':'short']+=v.amount;}
- const total=long+short;{const el=q('[data-ml-total]');el.classList.toggle('long',mlMoney(total).length>6);mlCount(el,total);}{const lg=long,r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));}}mlCount(q('[data-ml-long]'),long);mlCount(q('[data-ml-short]'),short);
+ const total=long+short;{const el=q('[data-ml-total]');el.classList.toggle('long',mlMoney(total).length>6);mlCount(el,total);}{const lg=long,r=q('[data-ml-ratio]');if(r){const w=total>0?(100*lg/total).toFixed(1)+'%':'50%';if(r.style.width!==w)r.style.width=w;r.parentNode.classList.toggle('empty',!(total>0));const side=long===short?'':long>short?'l':'s',stat=r.closest('.liq-stat');if(stat&&stat.dataset.side!==side)stat.dataset.side=side;}}mlCount(q('[data-ml-long]'),long);mlCount(q('[data-ml-short]'),short);
  // One bar per 2 or 8 minutes, or all hours of today. Until the window is filled, only the collected part is drawn (at least 10 slots),
  // so early bars aren't squeezed into the right edge.
  const cv=q('[data-ml-chart]'),chartKey=ML.version+'|'+slot+'|'+oldest+'|'+span+'|'+cv?.clientWidth;if(cv&&root.mlChartKey!==chartKey){root.mlChartKey=chartKey;const dpr=Math.min(2,devicePixelRatio||1),cw=Math.max(60,cv.clientWidth),ch=Math.max(20,cv.clientHeight);if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);}const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);
