@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V171 · 全球行情终端</title>
+<title>V172 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -643,7 +643,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-mk[data-mk=st][aria-pressed=true]{background:#231f38;color:#c3b2ff;border-color:#51477f}
 .lc-mk[data-mk=brief][aria-pressed=true]{background:#1c2a3a;color:#9fcbff;border-color:#35506e}.lc-mk[hidden]{display:none}
 .lc-mk.none{opacity:.4}
-.lc-names{position:absolute;height:0;z-index:2;pointer-events:none;font-weight:700;line-height:16px;font-family:system-ui}.lc-names span{position:absolute;right:0;margin-top:-8px;padding:0 1px 0 3px;background:rgba(0,0,0,.72);border-radius:3px;white-space:nowrap}.lc-names span[hidden]{display:none}
+.lc-names{position:absolute;z-index:2;pointer-events:none;font-weight:700;line-height:1.4;font-family:system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}.lc-names span{margin-right:.9em}.lc-names span:nth-child(2)::after{content:'\A';white-space:pre}
 .lc-chartpair.dual .lc-mk{height:28px;padding:0 5px;font-size:12px}
 @container(max-width:330px){.lc-chartpair.dual .lc-version{display:none}.lc-chartpair.dual .lc-mk{padding:0 2px;font-size:11px}.lc-chartpair.dual .lc-main .lc-quotehead .lc-symbol{font-size:11px;padding-left:4px;padding-right:15px}}
 .ses{display:inline-flex;align-items:center;gap:3px;margin-left:7px;vertical-align:middle;line-height:1}
@@ -975,7 +975,6 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  #ph-mask[aria-pressed=true] svg{color:var(--ph-gold)}
 }
 @media(max-width:600px) and (max-device-width:600px){
- .lc-names span{background:none}
  html[data-phone-light] .ph-wash[data-d=up]{background:linear-gradient(90deg,transparent,#eb4b6d1f)}
  html[data-phone-light] .ph-wash[data-d=down]{background:linear-gradient(90deg,transparent,#36bd661f)}
  #pnl-modal.ph-private #pnl-calendar{display:none!important}
@@ -2831,7 +2830,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  const n=hov==null?end-1:focusIndex;
  ['ma60','ma200','upper','mid','lower'].forEach((key,i)=>{
  const v=ind[key][n];if(!Number.isFinite(v)||v<lo||v>hi)return;
- marks.push({v:tween(key,v),at:y(v),color:['#78b4ff','#cf93ef','#ffab9b','#c2c7cf','#76d8c2'][i],name:i});
+ marks.push({v:tween(key,v),at:y(v),color:['#78b4ff','#cf93ef','#ffab9b','#c2c7cf','#76d8c2'][i]});
  });
  if(!c.offset)marks.push({v:price,at:Math.max(top,Math.min(bottom,y(price))),live:true});
  if(cursor!==null)marks.push({at:cursor,cursor:true});
@@ -2852,10 +2851,10 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  for(let i=anchor-1;i>=0;i--)marks[i].pos=Math.max(top+offsets[i],Math.min(marks[i].at,marks[i+1].pos-offsets[i+1]+offsets[i]));
  for(let i=anchor+1;i<marks.length;i++)marks[i].pos=Math.min(floor+offsets[i],Math.max(marks[i].at,marks[i-1].pos+offsets[i]-offsets[i-1]));
  }
- // V163: the name of each line stands level with its number, wherever the crowd on the scale has moved that to.
+ // V172: the lines are named, with their numbers, in the chart's top left corner; also those outside the scale.
  {let l=c.names;if(!l){l=c.names=document.createElement('div');l.className='lc-names';l.innerHTML=['#78b4ff MA60','#cf93ef MA200','#ffab9b 布林上','#c2c7cf 布林中','#76d8c2 布林下'].map((x,i)=>`<span style="color:var(--dk-label-${i},${x.slice(0,7)})">${x.slice(8)}</span>`).join('');cv.parentElement.append(l);}
- const at=cv.offsetLeft+'|'+cv.offsetTop+'|'+pw+'|'+(big&&livePanels.length<2);if(l.at!==at){l.at=at;Object.assign(l.style,{left:cv.offsetLeft+'px',top:cv.offsetTop+'px',width:pw-3+'px',fontSize:big&&livePanels.length<2?'14px':'12px'});}
- [...l.children].forEach((e,k)=>{const m=marks.find(m=>m.name===k),p=m?Math.round(m.pos):-1;if(e.pos===p)return;e.pos=p;e.hidden=!m;if(m)e.style.top=p+'px';});}
+ const at=cv.offsetLeft+'|'+cv.offsetTop+'|'+(big&&livePanels.length<2);if(l.at!==at){l.at=at;Object.assign(l.style,{left:cv.offsetLeft+4+'px',top:cv.offsetTop+3+'px',fontSize:big&&livePanels.length<2?'7px':'6px'});}
+ [...l.children].forEach((e,k)=>{const v=ind[['ma60','ma200','upper','mid','lower'][k]][n],t=['MA60','MA200','布林上','布林中','布林下'][k]+' '+(Number.isFinite(v)?fmt(v):'—');if(e.textContent!==t)e.textContent=t;});}
  let rest=null;g.save();g.font=fontSize+'px system-ui';
  for(let j=0;j<=4;j++){const v=hi-(hi-lo)*j/4,py=y(v);if(marks.every(m=>m.pos-py>=(big?20:18)||py-m.pos>=(big?20:18)+(m.live?sub:0))){g.fillStyle=DKPhoneTheme.ink('#aaa');g.fillText(fmt(v),pw+(big?6:10),py,axis-(big?9:11))}}
  for(let i=0;i<marks.length;i++){
