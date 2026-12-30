@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V148 · 全球行情终端</title>
+<title>V149 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -704,7 +704,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .market-layout.with-liq>.grid>.tile :is(.tile-top,.asset-label,.valuearea,.quote-side){display:contents}
  .market-layout.with-liq>.grid :is(.tile-actions,.delta-row,.spark-head,.spark-axis,.spark-placeholder,.plot31 small,.spark-svg .area,.spark-svg .guide){display:none!important}
  .market-layout.with-liq>.grid .name{grid-row:1;grid-column:1;font-size:0;overflow:visible}.market-layout.with-liq>.grid .name>*{display:none}
- .market-layout.with-liq>.grid .name::before{display:none}.name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
+ .name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
  .market-layout.with-liq>.grid .spark{grid-row:1;grid-column:2;display:block;align-self:stretch;height:100%;padding:0}
  .market-layout.with-liq>.grid .plot31{height:100%;margin:0}
  .spark-svg .trace{stroke-width:1.9}.plot31 .tip31{width:5px;height:5px}
@@ -713,7 +713,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .market-layout.with-liq>.grid .top-pct.positive{background:#c93545;color:#fff}.market-layout.with-liq>.grid .top-pct.negative{background:#137a4c;color:#fff}
  .market-layout.with-liq>.grid>.tile.shut .top-pct{background:#222;color:#b5b5b5}.tile.shut .name::after{color:#8c8c8c}
  .tile[data-feed-state=warning] .price{opacity:.55}
- .market-layout.with-liq>.grid .name{display:flex;align-items:center;justify-content:flex-start;gap:4px;margin:0;padding:0;text-indent:0}.market-layout.with-liq>.grid .name>.ses{display:inline-flex;order:2;margin:0}.name .ses u,.idx .ses{display:none}.name .ses svg{width:13px;height:13px}
+ .market-layout.with-liq>.grid .name{display:flex;align-items:center;gap:0}.market-layout.with-liq>.grid .name>.ses{display:inline-flex;order:2;margin:0 0 0 4px}.name .ses u,.idx .ses{display:none}.name .ses svg{width:13px;height:13px}
  /* Liquidations */
  .market-layout.with-liq>.market-liq{order:0;flex:1 1 0;width:100%;height:auto;min-height:0;gap:0;padding:0;border:0;border-radius:0;background:#000}
  .market-liq .liq-stat{margin:0;padding:2px 16px 12px;border:0;border-bottom:1px solid #1f1f1f;border-radius:0;background:none}.market-liq .liq-stat:active{background:none}
