@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V174 · 全球行情终端</title>
+<title>V175 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -957,7 +957,7 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-head .lc-bookhead,.ph-head .lc-bookgrip{display:none}
  .ph-head .lc-bookpanel [data-asks]{display:flex;flex-direction:column-reverse}
  .ph-head .lc-bookpanel .lc-bookrow{box-sizing:border-box;flex:none;row-gap:0;column-gap:2px;padding:0 1px;line-height:1}
- .ph-head .lc-bookpanel .lc-bookrow span:first-of-type{grid-row:1/3;align-self:center}
+ .ph-head .lc-bookpanel .lc-bookrow span:first-of-type{grid-row:1/3;align-self:center;font-weight:600;font-size:clamp(10px,calc(var(--book-price-fit,7cqw)*1.3),15px)}
  .ph-head .lc-bookpanel .lc-bookrow span:nth-of-type(3){color:var(--ph-muted)}
  .ph-head .book-stale>:not(.lc-stopped){opacity:.66}
  .ph-head .ph-depth-title{display:flex;justify-content:space-between;align-items:center;gap:2px;padding:0 3px;height:32px;color:var(--ph-fg);font-size:14px;font-weight:700}
@@ -968,7 +968,7 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-head .lc-bookratio span:last-child{text-align:right}
  .ph-head .lc-stepmenu,.ph-head .lc-stepmenu button{background:var(--ph-panel);color:var(--ph-fg)}
  .ph-head .lc-stepmenu button[aria-checked=true]{background:var(--ph-sel);color:var(--ph-gold)}
- .ph-head .lc-bookratio-track{height:3px;margin:0 0 5px}
+ .ph-head .lc-bookratio-track{height:2px;margin:0 0 5px}
  .ph-head .lc-stepmenu{left:50%;max-width:94%}
  .ph-head>strong{display:block;border-top:1px solid var(--ph-line);line-height:28px;font-size:14px;padding-left:8px;border-bottom:1px solid var(--ph-line)}
  .ph-feed>div{display:grid;grid-template-columns:29px minmax(0,1fr) 36px;align-items:center;gap:2px;padding:0 3px;font:600 clamp(10px,2.7vw,12px) system-ui;font-variant-numeric:tabular-nums;text-align:right;line-height:clamp(21px,2.4dvh,27px)}
@@ -2259,7 +2259,7 @@ function bookFx(c,side){
     const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=DKPhoneTheme.ink(col[r.dir]);const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
    });
    const o=l.show.b==null?0:l.show.at(now);
-   if(o>.005&&l.mark.b!=null){g.globalAlpha=o;g.fillStyle=DKPhoneTheme.ink(l.left?col.down:col.up);g.beginPath();g.roundRect(0,(flip?4-l.mark.at(now):l.mark.at(now))*H+H-2,l.w,2,1);g.fill();}
+   if(o>.005&&l.mark.b!=null){g.globalAlpha=o;g.fillStyle=DKPhoneTheme.ink(l.left?col.down:col.up);g.beginPath();g.roundRect(0,(flip?4-l.mark.at(now):l.mark.at(now))*H+H-(phoneMQ.matches?1:2),l.w,phoneMQ.matches?1:2,phoneMQ.matches?0:1);g.fill();}
    g.globalAlpha=1;
   }
  }
