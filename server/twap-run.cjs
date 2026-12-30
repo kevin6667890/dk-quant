@@ -54,9 +54,11 @@ function start(e) {
   function put(x) { if (h.state !== 'record') return; x.t = Math.max(x.t, m.last()); m.push(x); if (x.kind === 'index') h.indexAt = Date.now(); const s = J(x) + '\n'; h.bytes += s.length; if (h.bytes > 2e8 && x.kind === 'book') return; try { fs.appendFileSync(file, s); } catch (err) { fault('文件', err); } }
   h.r = reader(e, put); connect(k, k, { ...h.r, url: at(h.r.url), handle: (q, ws) => h.r.handle(q, ws), most: 5000, stale: 45000 }); log('records', k);
 }
-// The index is pushed when it changes; if it has not for a while OKX is asked, and an answer that it is the same counts as well.
+// The index is pushed when it changes; if it has not for a while the exchange is asked, and an answer that it is the same counts as well.
+// Bybit was not asked before 30 December 2026: quiet contracts (KASPERP, RESOLVPERP) then missed 9 and 6 of their 30 minutes.
 async function look(h) {
-  const now = Date.now(), e = h.e; h.r.late(); if (e.venue !== 'OKX') return;
+  const now = Date.now(), e = h.e; h.r.late();
+  if (e.venue === 'Bybit') { if (now - h.indexAt > 3000 && now - h.asked > 3000) { h.asked = now; await tried('Bybit 指数', async () => { const q = await get(BYBIT + 'market/tickers?category=linear&symbol=' + e.id), x = q.result.list[0]; if (x?.symbol === e.id && +x.indexPrice > 0) h.put({ kind: 'index', t: Date.now(), ts: +q.time || now, p: +x.indexPrice, asked: 1 }); }); } return; }
   if (now - h.indexAt > 3000 && now - h.asked > 3000) { h.asked = now; await tried('OKX 指数', async () => { const x = (await get(OKX + 'market/index-tickers?instId=' + e.index)).data[0]; if (x?.instId === e.index) h.put({ kind: 'index', t: Date.now(), ts: +x.ts, p: +x.idxPx, asked: 1 }); }); }
   if (now - h.fundAt > TUNE.fund) { h.fundAt = now; await tried('OKX 费率', async () => { const x = (await get(OKX + 'public/funding-rate?instId=' + e.id)).data[0]; h.put({ kind: 'fund', t: Date.now(), r: x.fundingRate ? +x.fundingRate : null, at: +x.fundingTime }); }); }
 }
