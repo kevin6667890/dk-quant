@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V155 · 全球行情终端</title>
+<title>V156 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -709,7 +709,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .market-layout.with-liq>.grid>.tile{position:relative;isolation:isolate}
  .tile[data-dim="2"]:not(.alerted) .name:not([data-en=""])::before{color:#55555a}
  .ph-wash{position:absolute;inset:0;z-index:-1;opacity:0;pointer-events:none}.ph-wash[data-d=up]{background:linear-gradient(90deg,transparent 8%,rgba(240,72,90,.34))}.ph-wash[data-d=down]{background:linear-gradient(90deg,transparent 8%,rgba(31,178,111,.32))}
- .name:not([data-en=""])::before{content:attr(data-en);position:absolute;left:0;top:calc(50% + 9px);font-size:11px;font-weight:500;letter-spacing:0;color:#85858a;white-space:nowrap}.market-layout.with-liq>.grid .name{position:relative;align-self:stretch}.name:not([data-en=""])::after,.name:not([data-en=""])>.ses{transform:translateY(-7px)}
+ .name:not([data-en=""])::before{content:attr(data-en);position:absolute;left:0;top:calc(50% + 9px);font-size:11px;font-weight:400;letter-spacing:.1px;color:#85858a;white-space:nowrap}.market-layout.with-liq>.grid .name{position:relative;align-self:stretch}.name:not([data-en=""])::after,.name:not([data-en=""])>.ses{transform:translateY(-7px)}
  .market-layout.with-liq>.grid .name{grid-row:1;grid-column:1;font-size:0;overflow:visible}.market-layout.with-liq>.grid .name>*{display:none}
  .name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
  .market-layout.with-liq>.grid .spark{grid-row:1;grid-column:2;display:block;align-self:stretch;height:100%;padding:0}
@@ -928,7 +928,7 @@ const quoteFrame=new Set();let framePending=false;
 function schedulePaint(id){if(document.body.classList.contains('modal-open')||document.hidden)return;quoteFrame.add(id);if(!framePending){framePending=true;requestAnimationFrame(()=>{framePending=false;for(const key of quoteFrame)renderQuote(key);quoteFrame.clear();});}}
 // V155, phones only: the English name in small letters, a pale wash over the row at every price change (red up, green down), a pale filling under the line.
 const ENGLISH={BTC:'Bitcoin',ETH:'Ethereum',ZEC:'Zcash',XRP:'XRP Ledger',DOGE:'Dogecoin',SOL:'Solana',BNB:'BNB Chain',HYPE:'Hyperliquid',ANT:'Anthropic',ANTHROPIC:'Anthropic',ZHIPU:'Zhipu AI',XAU:'Gold',XAG:'Silver',PAXG:'PAX Gold',MU:'Micron',SNDK:'SanDisk',NVDA:'NVIDIA',TSLA:'Tesla',AAPL:'Apple',GOOGL:'Alphabet',MSFT:'Microsoft',AMZN:'Amazon',META:'Meta',AMD:'AMD',INTC:'Intel',COIN:'Coinbase',HOOD:'Robinhood',MSTR:'Strategy',CRCL:'Circle',SPY:'S&P 500',QQQ:'Nasdaq 100',SUI:'Sui',ADA:'Cardano',LINK:'Chainlink',AVAX:'Avalanche',LTC:'Litecoin',BCH:'Bitcoin Cash',TRX:'Tron',TON:'Toncoin',DOT:'Polkadot',XMR:'Monero',UNI:'Uniswap',AAVE:'Aave',NEAR:'NEAR',PEPE:'Pepe','1000PEPE':'Pepe',WLD:'Worldcoin',ARB:'Arbitrum',OP:'Optimism',APT:'Aptos'};
-const englishName=a=>a.type==='perp'?ENGLISH[a.binance.replace(/USDT$/,'')]||'':a.id==='tunnel'?'Shanghai Tunnel':'';
+const englishName=a=>a.type==='perp'?ENGLISH[a.binance.replace(/USDT$/,'')]||'':'';
 const washes=new Map(); // one animation a row, started again: new ones by the hundred are what once turned an iPad white
 function rowWash(id,up){const el=$('wash-'+id);if(!el||document.hidden)return;const c=up>0?'up':'down';if(el.dataset.d!==c)el.dataset.d=c;let w=washes.get(id);if(w?.el!==el){w={el,a:el.animate([{opacity:1},{opacity:0}],{duration:650,easing:'ease-out'})};washes.set(id,w);}else{w.a.currentTime=0;w.a.play();}}
 function buildCards(){const ph=phoneMQ.matches;
