@@ -7,7 +7,7 @@ const DKBrief = (() => {
   const at = t => fmt.formatToParts(new Date(t)).reduce((o, x) => (o[x.type] = +x.value, o), {});
   const med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; }, sum = (a, f) => a.reduce((n, x) => n + f(x), 0);
   const ma = (h, n, end = h.length) => end < n ? null : sum(h.slice(end - n, end), b => b.c) / n;
-  const money = p => p >= 1000 ? Math.round(p).toLocaleString('en-US') : p.toFixed(2);
+  const money = p => p >= 1000 ? Math.round(p).toLocaleString('en-US') : p >= 1 ? p.toFixed(2) : p.toPrecision(4);
   const part = h => h < 5 ? '凌晨' : h < 9 ? '早上' : h < 12 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上';
   // "昨晚 11 点", "半夜 0 点", "下午 3 点" as seen from the end of the report
   let dated = false; // set per report
@@ -30,7 +30,7 @@ const DKBrief = (() => {
   // The fastest stretch of one to `most` candles
   function rush(w, most) { let best = null; for (let i = 0; i < w.length; i++) for (let k = 1; k <= most && i + k <= w.length; k++) { const move = (w[i + k - 1].c / w[i].o - 1) * 100, s = Math.abs(move) / Math.sqrt(k + 1); if (!best || s > best.s) best = { s, move, i, k, from: w[i].o, to: w[i + k - 1].c, t: w[i].t, end: w[i + k - 1].t + Q }; } return best; }
 
-  function facts({ m, h, oi, n = 16 }) {
+  function facts({ m, h, oi, n = 16, ses, market }) {
     const w = m.slice(-n), a = w[0], z = w.at(-1), end = z.t + Q, start = a.t, old = h.filter(b => b.t + H4 <= start), done = h.filter(b => b.t + H4 <= end);
     const day = n > 32, sizes = []; { const step = n; for (let i = m.length - 2 * step; i >= 0 && sizes.length < 42; i -= day ? 24 : 4) { const x = m.slice(i, i + step); sizes.push((Math.max(...x.map(b => b.h)) / Math.min(...x.map(b => b.l)) - 1) * 100); } }
     const u = Math.max(.25, med(sizes)), f = { w, start, end, u, n, day, o: a.o, c: z.c, hi: Math.max(...w.map(b => b.h)), lo: Math.min(...w.map(b => b.l)) };
@@ -41,6 +41,8 @@ const DKBrief = (() => {
     const r = rush(w, day ? 8 : 4); r.vol = sum(w.slice(r.i, r.i + r.k), b => b.q) / r.k / (sum(m.slice(-n - 20 + r.i, -n + r.i || undefined).slice(0, 20), b => b.q) / 20);
     r.oi = d(r.t, r.end); r.real = Math.abs(r.move) >= .55 * u * (day ? .8 : 1) && (r.vol >= 1.3 || Math.abs(r.move) >= 1.1 * u); r.kept = (f.c - r.from) / (r.to - r.from); r.late = w.length - r.i - r.k;
     { const x = O(r.t), y = O(r.end), e = O(end); r.back = x && y && e && Math.abs(y / x - 1) > .003 ? (e - y) / (x - y) : null; } f.rush = r;
+    // A stock's contract trades around the clock, its exchange does not
+    if (ses) { const l = w.map(b => ses(b.t)), quiet = x => x === 'shut' || x === 'night'; f.market = market; f.off = l.filter(quiet).length / n; f.openAt = w.find((b, i) => l[i] === 'day' && (i ? l[i - 1] : ses(b.t - Q)) !== 'day' && (i ? l[i - 1] : ses(b.t - Q)) !== 'lunch')?.t || 0; }
     const tol = f.c * u / 100 * (day ? .1 : .2); f.tol = tol; f.up = places(old, 1, tol, end); f.dn = places(old, -1, tol, end); f.old = old; f.done = done;
     f.ma = {}; for (const k of [20, 60, 200]) { const v = ma(old, k); if (v) { const e = v * .001, near = tol * .5; let how = null; if (f.o > v + e && f.lo <= v + near) how = f.c >= v ? 'held' : 'lost'; else if (f.o < v - e && f.hi >= v - near) how = f.c <= v ? 'stopped' : 'won'; else if (Math.abs(f.o - v) <= e) how = f.c > v + near ? 'held' : f.c < v - near ? 'lost' : null; f.ma[k] = { v, how, above: f.c > v }; } }
     // Where the days before left it: a box, or tops and bottoms moving one way
@@ -114,11 +116,11 @@ const DKBrief = (() => {
       }
     } else if (calm) {
       path.push(say(`${span}基本没动，来回就这么点地方。`, `${span}一直横着，谁也没使劲。`, `没什么可说的，${span}就在原地磨。`));
-      if (f.oi != null && f.oi >= 1) path.push(say('价没动，仓位倒是在往上加，两边都在憋着。', '横是横，持仓却在涨，多空都在往里押。')); else if (f.oi != null && f.oi <= -1) path.push(say('有人在撤，持仓往下掉，都不想在这儿耗。', '持仓在减，两边都有人离场。')); else if (f.vol < .6) path.push(say('成交也少，没什么人玩。', '量也缩了，先别太当真。'));
+      if (f.oi != null && f.oi >= 1) path.push(say('价没动，仓位倒是在往上加，两边都在憋着。', '横是横，持仓却在涨，多空都在往里押。')); else if (f.oi != null && f.oi <= -1) path.push(say('有人在撤，持仓往下掉，都不想在这儿耗。', '持仓在减，两边都有人离场。')); else if (f.vol < .6 && !f.off) path.push(say('成交也少，没什么人玩。', '量也缩了，先别太当真。'));
     } else {
       const dir = big > .45 ? up ? 1 : -1 : 0;
       if (both) path.push(dipFirst ? say('先往下扎，再往上冲，两头的止损都扫了一遍。', '先跌后涨，上下都捅了一下，最后回到中间。') : say('先往上冲，再往下砸，两头都没讨到好。', '先涨后跌，上下都捅了一下。'));
-      else if (dir) path.push((big > 1.5 ? up ? '从头涨到尾，一路没怎么停' : '从头跌到尾，一路没怎么停' : up ? say('没有哪一下特别猛，是一点点磨上去的', `${span}慢慢往上爬`) : say('没有急跌，是一点点阴下来的', `${span}慢慢往下滑`)) + (all === -1 ? up ? '，持仓在减，像是空头陆续平仓。' : '，持仓也在减，像是多头陆续在撤。' : all === 1 ? up ? '，持仓在加，有人边涨边买。' : '，持仓在加，有人边跌边开空。' : f.vol < .6 ? '，量很小，不太扎实。' : '，持仓没怎么变。'));
+      else if (dir) path.push((big > 1.5 ? up ? '从头涨到尾，一路没怎么停' : '从头跌到尾，一路没怎么停' : up ? say('没有哪一下特别猛，是一点点磨上去的', `${span}慢慢往上爬`) : say('没有急跌，是一点点阴下来的', `${span}慢慢往下滑`)) + (all === -1 ? up ? '，持仓在减，像是空头陆续平仓。' : '，持仓也在减，像是多头陆续在撤。' : all === 1 ? up ? '，持仓在加，有人边涨边买。' : '，持仓在加，有人边跌边开空。' : f.vol < .6 && !f.off ? '，量很小，不太扎实。' : '，持仓没怎么变。'));
       else if (dip) path.push(say('中间跌了一段，又慢慢收回来了。', `${when(f.loT)}往下掉了一段，后面补回来了。`)); else if (poke) path.push(say('中间冲了一段，没留住，又回来了。', `${when(f.hiT)}冲高过，后面吐回去了。`)); else path.push(say('来回晃，没走出方向。', '涨一点跌一点，最后还在原地附近。') + (all === 1 ? '持仓在加，两边都没退。' : all === -1 ? '持仓在减，有人不玩了。' : ''));
     }
     if (!rushed && f.past && path.length < 3) { const g = f.past, down = g.move < 0, D = day(g.t, f.end), b = g.back; path.push(`${D}那波${down ? '大跌' : '大涨'}${b >= 1 ? '已经全还回去了' : b > .6 ? down ? '收回来大半了' : '吐掉大半了' : b > .3 ? down ? '收回来一部分，还没完全缓过来' : '吐掉了一部分' : b > -.15 ? down ? '以后，到现在没弹回多少' : '以后，基本没吐回去' : down ? '以后，还在接着往下' : '以后，还在接着往上'}。`); }
@@ -130,6 +132,8 @@ const DKBrief = (() => {
     if (other) { const g = f.chg / f.u - other.chg / other.u, same = r.real && other.rush.real && Math.abs(r.t - other.rush.t) <= 2 * Q && ru === other.rush.move > 0; const raw = f.chg - other.chg; cmp = g > .55 && raw > .15 ? 1 : g < -.55 && raw < -.15 ? -1 : 0;
       if (cmp) path.push(cmp > 0 ? other.chg > 0 ? say('比 BTC 涨得狠。', 'BTC 也涨，它涨得更猛。') : up ? say('BTC 在跌，它没跟。', 'BTC 往下走，它自己是红的。') : say('比 BTC 抗跌。', 'BTC 跌得更多，它扛住了一些。') : other.chg < 0 ? say('比 BTC 跌得多。', 'BTC 也跌，它跌得更狠。') : up ? say('没 BTC 涨得多，跟得有点勉强。', 'BTC 带头，它跟得慢。') : say('BTC 在涨，它没跟上。', 'BTC 是红的，它没动静，偏弱。')); else if (same) path.push(say('跟 BTC 是同一时间一起动的。', '跟着 BTC 一起走的，没有自己的行情。')); }
 
+    if (f.market && !f.day) { const M = { us: '美股', hk: '港股', gold: '金市' }[f.market];
+      if (f.off >= .75) path.splice(Math.min(path.length, 3), 9, `这段${M}没开，盘子薄，动静先打个折扣。`); else if (r.real && f.openAt && r.t >= f.openAt - Q && r.t <= f.openAt + 3 * Q) path.splice(Math.min(path.length, 3), 9, `就在${M}开盘那会儿动的。`); }
     // the headline: what happened, and where that leaves it
     let A, B, a = 0, b = 0; const inBox = f.trend === 0, set = (v, ...l) => { a = v; A = say(...l); };
     if (md?.how === 'broke' && !up) R === -1 && !ru ? set(-1, '前低没守住，多头在跑', '多头被打穿，前低丢了') : R === 1 && !ru ? set(-1, '空头压着打，前低丢了', '前低破了，像有人在加空') : set(-1, '前低丢了', '没守住前低');
@@ -177,9 +181,16 @@ if (typeof document !== 'undefined') (() => {
   const midnight = t => { const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hour: 'numeric', hourCycle: 'h23' }); let x = Math.floor(t / 36e5) * 36e5; while (+f.format(x) !== 0) x -= 36e5; return x; };
   // Headlines of Tree News (free, no key), scored there; repeats, adverts and single small coins are left out. Shown as they are: that one came at the time of a move does not make it the reason.
   const BIG = /\b(bitcoin|btc|ethereum|ether|eth|crypto (market|stocks|prices)|fed|fomc|powell|rate (cut|hike)|cpi|inflation|payrolls|treasury yields?|yields|tariffs?|hormuz|iran|cuba|china|taiwan|russia|ukraine|strikes?|war|missiles?|oil|liquidat\w+|tether|usdt|usdc|stablecoins?|binance|coinbase|blackrock|strategy|microstrategy|sec|nasdaq|s&p|nvidia|gold)\b/i;
+  // A stock: its own name, or what moves all stocks. Gold: the Fed, yields, wars. Other coins: their own name as well.
+  const WIDE = /\b(fed|fomc|powell|rate (cut|hike)|cpi|inflation|payrolls|treasury yields?|yields|tariffs?|hormuz|iran|cuba|taiwan|strikes?|war|missiles?|oil|nasdaq|s&p|wall street|stocks|gold)\b/i, CHIPS = /\b(chips?|chipmakers?|semiconductors?|memory|dram|nand|hbm)\b/i;
+  const own = sym => { const b = sym.replace(/USDT$/, ''), full = fullName(b); return new RegExp('\\b(' + [b.length > 2 ? b : '', full !== b ? full : '', ENGLISH[b] || ''].filter(Boolean).map(x => x.replace(/[^\w ]/g, '\\$&')).join('|') + ')\\b', 'i'); };
+  function weigh(x, sym) {
+    if (/^(BTC|ETH)USDT$/.test(sym)) return weight(x); const t = x.en || x.title || '', mine = own(sym).test(t) || x.mainStock === sym.replace(/USDT$/, ''); if (x.old || x.kind === 'opinion') return 0; if (mine) return (+x.importance || 0) + 1.8;
+    if (!tradfi.has(sym)) return weight(x); if (/^(crypto|neither|none)$/.test(x.traders || '')) return 0; const chip = /^(NVDA|MU|SNDK|AMD|INTC|TSM|AVGO)USDT$/.test(sym) && CHIPS.test(t); return WIDE.test(t) || chip ? (+x.importance || 0) + (x.macro || x.kind === 'macro' ? .8 : 0) + (chip ? 1 : 0) : 0;
+  }
   const weight = x => { const t = x.en || x.title || '', named = BIG.test(t); const coins = (x.suggestions || []).map(c => c.coin).filter(Boolean); return x.old || !named || /^proposals$/i.test(x.sourceName || '') || coins.length && !coins.some(c => c === 'BTC' || c === 'ETH') || ['launch', 'partnership', 'opinion', 'listing', 'funding'].includes(x.kind) || /^(neither|none|stocks)$/.test(x.traders || '') && !x.macro ? 0 : (+x.importance || 0) + (x.traders === 'both' ? .7 : 0) + (x.macro || x.kind === 'macro' ? .8 : 0); };
   let feed = null;
-  function news() { const due = Math.floor(Date.now() / Q * 3); if (feed?.due === due) return feed.p; const n = feed = { due }; n.p = fetch('https://news.treeofalpha.com/api/news?limit=500', { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); }).then(l => l.map(x => ({ t: +x.time, w: weight(x), s: String(x.sourceName || x.source || '').slice(0, 24), x: String(x.en || x.title || '').replace(/https?:\S+/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.t > 0)); n.p.catch(() => { if (feed === n) feed = null; }); return n.p; }
+  function news() { const due = Math.floor(Date.now() / Q * 3); if (feed?.due === due) return feed.p; const n = feed = { due }; n.p = fetch('https://news.treeofalpha.com/api/news?limit=500', { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); }).then(l => l.map(x => ({ t: +x.time, raw: x, s: String(x.sourceName || x.source || '').slice(0, 24), x: String(x.en || x.title || '').replace(/https?:\S+/g, '').replace(/\s+/g, ' ').trim() })).filter(x => x.t > 0)); n.p.catch(() => { if (feed === n) feed = null; }); return n.p; }
   function pick(l, out) {
     if (!l.length || Math.min(...l.map(x => x.t)) > out.from) return null; const hot = out.rush && (x => x.t > out.rush[0] - 12e5 && x.t < out.rush[1] + 6e5), day = out.t - out.from > 5 * 36e5, seen = [];
     for (const x of l.filter(x => x.t >= out.from - 9e5 && x.t < out.t).map(x => ({ ...x, w: x.w + (x.w && hot?.(x) ? .8 : 0) })).filter(x => x.w >= 5).sort((a, b) => b.w - a.w)) { const words = new Set(x.x.toLowerCase().match(/[a-z]{4,}/g) || []); if (seen.some(y => [...words].filter(k => y.words.has(k)).length >= Math.min(4, words.size * .5))) continue; seen.push({ ...x, words }); if (seen.length === (day ? 3 : 2)) break; }
@@ -188,17 +199,17 @@ if (typeof document !== 'undefined') (() => {
   const stamp = t => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Toronto', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
   const paint = s => esc(s).replace(/MA200/g, '<i style="color:#cf93ef">MA200</i>').replace(/MA60/g, '<i style="color:#78b4ff">MA60</i>');
   async function draw(c) {
-    const el = c.brief; if (!el) return; const eth = c.sym === 'ETHUSDT', run = el.run = (el.run || 0) + 1; let out, note = '';
+    const el = c.brief; if (!el) return; const mk = sesMarket(c.sym), eth = c.sym !== 'BTCUSDT' && !tradfi.has(c.sym), hours = mk && { market: mk, ses: t => session(mk, t) }, run = el.run = (el.run || 0) + 1; let out, note = '';
     for (const b of el.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b.dataset.v === view);
     try {
       const [d, b] = await Promise.all([read(c.sym), eth ? read('BTCUSDT') : null]); if (el.run !== run || !el.isConnected) return;
-      const last = Math.min(d.m.at(-1).t, b ? b.m.at(-1).t : Infinity) + Q, today = midnight(last - 1); let end = last, n = 16, dated = false;
+      if (d.m.length < 800) throw Error('new'); const last = Math.min(d.m.at(-1).t, b ? b.m.at(-1).t : Infinity) + Q, today = midnight(last - 1); let end = last, n = 16, dated = false;
       if (view === '4h') { end = Math.floor(last / H4) * H4 - back * H4; dated = end <= today; note = stamp(end - H4) + ' 到 ' + stamp(end).split(' ').at(-1); } else if (view === 'day') { end = today; n = 96; dated = true; note = stamp(end - 1).split(' ')[0] + ' 全天'; } else note = '最近 4 小时，算到 ' + stamp(end).split(' ').at(-1);
-      out = DKBrief.report(cut(d, end, n, dated), b && cut(b, end, n, dated));
-    } catch (e) { if (el.run !== run) return; console.warn(e); el.querySelector('.bf-b').innerHTML = '<p>行情没读到，过一会儿自己会再试。</p>'; el.run++; return; }
+      out = DKBrief.report({ ...cut(d, end, n, dated), ...hours }, b && cut(b, end, n, dated));
+    } catch (e) { if (el.run !== run) return; console.warn(e); el.querySelector('.bf-b').innerHTML = e.message === 'new' ? '<p>上市太短，历史不够，还写不了。</p>' : '<p>行情没读到，过一会儿自己会再试。</p>'; el.run++; return; }
     el.querySelector('.bf-n').innerHTML = (view === '4h' ? `<button type="button" data-go="1" aria-label="前一份"${back >= KEEP ? ' disabled' : ''}>‹</button><button type="button" data-go="-1" aria-label="后一份"${back ? '' : ' disabled'}>›</button>` : '') + `<span>${esc(note)}</span>`;
     el.querySelector('.bf-b').innerHTML = `<div class="bf-t">${paint(out.title)}</div>${out.text.map(x => `<p>${paint(x)}</p>`).join('')}<div class="bf-w"><b>${out.up[0]}</b><span>${paint(out.up[1])}</span><b>${out.down[0]}</b><span>${paint(out.down[1])}</span></div><div class="bf-s"></div>`;
-    const box = el.querySelector('.bf-s'); news().then(l => { if (el.run !== run || !box.isConnected) return; const p = pick(l, out); if (!p) return; box.innerHTML = '<b>这段时间的消息</b>' + (p.length ? p.map(x => { const t = x.x.toUpperCase().startsWith(x.s.toUpperCase() + ':') ? x.x.slice(x.s.length + 1).trim() : x.x; return `<div><time>${stamp(x.t).split(' ').at(-1)}</time><span>${esc(t.length > 150 ? t.slice(0, 148) + '…' : t)} <em>${esc(x.s)}</em></span></div>`; }).join('') : '<div><span>没筛到跟大盘有关的大消息。</span></div>'); }).catch(() => { if (el.run === run && box.isConnected) box.innerHTML = '<div><span>消息没读到。</span></div>'; });
+    const box = el.querySelector('.bf-s'); news().then(l => { if (el.run !== run || !box.isConnected) return; const p = pick(l.map(x => ({ ...x, w: weigh(x.raw, c.sym) })), out); if (!p) return; box.innerHTML = '<b>这段时间的消息</b>' + (p.length ? p.map(x => { const t = x.x.toUpperCase().startsWith(x.s.toUpperCase() + ':') ? x.x.slice(x.s.length + 1).trim() : x.x; return `<div><time>${stamp(x.t).split(' ').at(-1)}</time><span>${esc(t.length > 150 ? t.slice(0, 148) + '…' : t)} <em>${esc(x.s)}</em></span></div>`; }).join('') : '<div><span>没筛到有关的大消息。</span></div>'); }).catch(() => { if (el.run === run && box.isConnected) box.innerHTML = '<div><span>消息没读到。</span></div>'; });
   }
   const button = c => c.host.querySelector('[data-mk=brief]');
   function close(c) { c.brief?.remove(); c.brief = null; button(c)?.setAttribute('aria-pressed', 'false'); }

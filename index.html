@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V163 · 全球行情终端</title>
+<title>V164 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2412,10 +2412,10 @@ function markInit(c){
  c.host.querySelector('[data-mk=liq]').onclick=()=>markSet('liq');
  c.host.querySelector('[data-mk=st]').onclick=()=>{const show=menu.hidden;for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;menu.hidden=!show;if(show){const v=MARKS.data.get(markCoin(c))?.cover;let p=menu.querySelector('p');if(!p)menu.append(p=document.createElement('p'));p.textContent=window.dkOff?'大户的爆仓价和止损线已经停了，数据隔几小时存一次':'爆仓价和止损只来自 Hyperliquid'+(v?.long>0?`，不是全市场。它的 ${markCoin(c)} 持仓里，多单看得到 ${Math.round(v.long)}%，空单 ${Math.round(v.short)}%`:'，不是全市场');}};
  menu.onclick=e=>{const b=e.target.closest('button');if(b)markSet(b.dataset.k);};markButtons(c);markAsk();
- // V162: the brief (brief.js, loaded the first time): BTC and ETH only. Open stays open when the candles or the coin change.
- const br=c.host.querySelector('[data-mk=brief]');br.hidden=!/^(BTC|ETH)USDT$/.test(c.sym);
+ // V162: the brief (brief.js, loaded the first time): every contract since V164. Open stays open when the candles or the coin change.
+ const br=c.host.querySelector('[data-mk=brief]');
  const show=()=>{const v=document.title.match(/V\d+/)?.[0]||'';(window.dkBriefJs||=new Promise((ok,no)=>{const e=document.createElement('script');e.src='brief.js?'+v;e.onload=ok;e.onerror=()=>{window.dkBriefJs=null;e.remove();no();};document.head.append(e);})).then(()=>{if(window.dkBriefOn&&chartAlive(c))window.dkBrief.open(c);}).catch(()=>{window.dkBriefOn=false;});};
- br.onclick=()=>{window.dkBriefOn=!c.brief;if(c.brief)window.dkBrief.close(c);else show();};if(window.dkBriefOn&&!br.hidden&&!livePanels.some(x=>x!==c&&x.brief?.isConnected))show();
+ br.onclick=()=>{window.dkBriefOn=!c.brief;if(c.brief)window.dkBrief.close(c);else show();};if(window.dkBriefOn&&!livePanels.some(x=>x!==c&&x.brief?.isConnected))show();
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mk-menu,[data-mk=st]'))for(const m of document.querySelectorAll('.mk-menu'))m.hidden=true;},true);
 function markAsk(){if(window.dkOff){if(MARKS.data.size){MARKS.data.clear();for(const c of livePanels){markButtons(c);queueLive(c);}}return;}if(!MARKS.on.liq||document.hidden||!homeLinked())return;const now=Date.now();for(const c of livePanels)if(tradfi.has(c.sym))MARKS.stock.add(markCoin(c));for(const s of new Set(livePanels.map(markCoin))){const d=MARKS.data.get(s)||{at:0,ask:0};if(now-d.ask<(d.none?300000:d.at&&!(d.fast>now)?14500:2500))continue;d.ask=now;MARKS.data.set(s,d);try{SV.ws.send(JSON.stringify({op:'whales',v:4,s,x:MARKS.stock.has(s)?1:undefined}));}catch{}}}
