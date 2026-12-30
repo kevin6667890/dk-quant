@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V175 · 全球行情终端</title>
+<title>V176 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1850,14 +1850,14 @@ function createLivePanel(id,interval,replace=null){
  function clearCross(){c.crossLock=false;if(c.cross){c.cross=null;queueLive(c);}}
  function cancelPress(){if(press){clearTimeout(press.timer);press=null;}}
  c.canvas.addEventListener('contextmenu',e=>e.preventDefault());
- function begin(){const ps=[...fingers.values()];gesture=ps.length>=2?{kind:'pinch',dx:Math.max(20,Math.abs(ps[0].x-ps[1].x)),dy:Math.max(20,Math.abs(ps[0].y-ps[1].y)),distance:Math.max(20,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y)),count:c.count,scale:c.yScale||1}:ps.length?{kind:ps[0].axis?'axis':'pan',x:ps[0].x,y:ps[0].y,offset:c.offset,room:c.room||0,scale:c.yScale||1,yPan:c.yPan||0}:null;}
- c.canvas.onpointerdown=e=>{e.preventDefault();selectLivePanel(c);const r=c.canvas.getBoundingClientRect();const f={x:e.clientX,y:e.clientY,axis:e.clientX-r.left>r.width-(c.axisWidth||85),sx:e.clientX,sy:e.clientY,at:performance.now(),tap:!fingers.size};for(const o of fingers.values())o.tap=false;fingers.set(e.pointerId,f);c.canvas.setPointerCapture(e.pointerId);cancelPress();clearCross();
+ function begin(){const ps=[...fingers.values()];gesture=ps.length>=2?{kind:'pinch',dx:Math.max(20,Math.abs(ps[0].x-ps[1].x)),dy:Math.max(20,Math.abs(ps[0].y-ps[1].y)),distance:Math.max(20,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y)),count:c.count,scale:c.yScale||1}:ps.length?{kind:ps[0].sub?'still':ps[0].axis?'axis':'pan',x:ps[0].x,y:ps[0].y,offset:c.offset,room:c.room||0,scale:c.yScale||1,yPan:c.yPan||0}:null;}
+ c.canvas.onpointerdown=e=>{e.preventDefault();selectLivePanel(c);const r=c.canvas.getBoundingClientRect();const f={x:e.clientX,y:e.clientY,axis:e.clientX-r.left>r.width-(c.axisWidth||85),sx:e.clientX,sy:e.clientY,at:performance.now(),tap:!fingers.size,sub:phoneMQ.matches&&e.clientY-r.top>(c.plotEnd||1e9)};for(const o of fingers.values())o.tap=false;fingers.set(e.pointerId,f);c.canvas.setPointerCapture(e.pointerId);cancelPress();clearCross();
   if(fingers.size===1&&!f.axis){const mine={x:e.clientX,y:e.clientY};mine.timer=setTimeout(()=>{if(press!==mine||fingers.size!==1)return;press=null;if(gesture){c.offset=gesture.offset;c.room=gesture.room;}gesture=null;c.crossLock=true;setCross(f.x,f.y);},LONG_PRESS_MS);press=mine;}
   begin();};
  c.canvas.onpointermove=e=>{if(!fingers.has(e.pointerId)){if(e.pointerType==='mouse')setCross(e.clientX,e.clientY);return;}const p=fingers.get(e.pointerId);p.x=e.clientX;p.y=e.clientY;if(Math.hypot(p.x-p.sx,p.y-p.sy)>12)p.tap=false;
   if(c.crossLock){setCross(e.clientX,e.clientY);return;}
   if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>PRESS_SLOP)cancelPress();
-  if(!gesture)return;const ps=[...fingers.values()];if(gesture.kind==='pinch'&&ps.length>=2){c.manualZoom=true;const dx=Math.abs(ps[0].x-ps[1].x),dy=Math.abs(ps[0].y-ps[1].y),dist=Math.hypot(dx,dy);if(gesture.dx>=gesture.dy*.6)c.count=Math.max(18,Math.min(300,Math.round(gesture.count*gesture.distance/Math.max(20,dist))));if(gesture.dy>=gesture.dx*.6){c.yScale=Math.max(.25,Math.min(8,(c.yScale||1)*Math.max(20,dy)/(gesture.lastDy||gesture.dy)));gesture.lastDy=Math.max(20,dy);}}else if(gesture.kind==='axis'){c.yScale=Math.max(.25,Math.min(8,(c.yScale||1)*Math.exp((gesture.y-p.y)/160)));gesture.y=p.y;}else{const step=Math.max(2,(c.canvas.clientWidth-(c.axisWidth||85))/c.count);panTo(c,c.offset-chartRoom(c)+(p.x-gesture.x)/step);if(c.pricePerPx)c.yPan=(c.yPan||0)+(p.y-gesture.y)*c.pricePerPx;gesture.x=p.x;gesture.y=p.y;}c.offset=Math.min(c.offset,Math.max(0,c.bars.length-c.count));c.touching=true;queueLive(c);};
+  if(!gesture||gesture.kind==='still')return;const ps=[...fingers.values()];if(gesture.kind==='pinch'&&ps.length>=2){c.manualZoom=true;const dx=Math.abs(ps[0].x-ps[1].x),dy=Math.abs(ps[0].y-ps[1].y),dist=Math.hypot(dx,dy);if(gesture.dx>=gesture.dy*.6)c.count=Math.max(18,Math.min(300,Math.round(gesture.count*gesture.distance/Math.max(20,dist))));if(gesture.dy>=gesture.dx*.6){c.yScale=Math.max(.25,Math.min(8,(c.yScale||1)*Math.max(20,dy)/(gesture.lastDy||gesture.dy)));gesture.lastDy=Math.max(20,dy);}}else if(gesture.kind==='axis'){c.yScale=Math.max(.25,Math.min(8,(c.yScale||1)*Math.exp((gesture.y-p.y)/160)));gesture.y=p.y;}else{const step=Math.max(2,(c.canvas.clientWidth-(c.axisWidth||85))/c.count);panTo(c,c.offset-chartRoom(c)+(p.x-gesture.x)/step);if(c.pricePerPx)c.yPan=(c.yPan||0)+(p.y-gesture.y)*c.pricePerPx;gesture.x=p.x;gesture.y=p.y;}c.offset=Math.min(c.offset,Math.max(0,c.bars.length-c.count));c.touching=true;queueLive(c);};
  c.canvas.onpointerup=c.canvas.onpointercancel=c.canvas.onlostpointercapture=e=>{const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);
   if(f&&e.pointerType!=='mouse'){const t=performance.now();if(e.type!=='pointerup'||!f.tap||t-f.at>250)lastTap=null;else if(lastTap&&t-lastTap.t<350&&Math.hypot(f.sx-lastTap.x,f.sy-lastTap.y)<40){lastTap=null;backToLive();}else lastTap={t,x:f.sx,y:f.sy};}
   if(!fingers.size){c.touching=false;if(c.offset&&c.offset<.5){c.offset=0;queueLive(c)}keepRoom(c);}cancelPress();if(c.crossLock&&!fingers.size)clearCross();begin();};
@@ -2800,7 +2800,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  // Stretching stops where the highest and lowest visible candles touch the edges; panning stops there too.
  const [vLo,vHi,cLo,cHi]=view.v,half=Math.max((vHi-vLo)/2/(c.yScale||1),(cHi-cLo)/2),centre=(vLo+vHi)/2,mid=Math.max(cHi-half,Math.min(cLo+half,centre+(c.yPan||0)));
  if(c.touching){c.yScale=(vHi-vLo)/2/half;c.yPan=mid-centre;}
- lo=mid-half;hi=mid+half;c.range=[lo,hi,seenLo,seenHi];c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);g.font='14px system-ui';g.textBaseline='middle';g.lineWidth=1;
+ lo=mid-half;hi=mid+half;c.range=[lo,hi,seenLo,seenHi];c.pricePerPx=(hi-lo)/Math.max(1,bottom-top);c.axisWidth=axis;c.plotEnd=bottom+10;const y=p=>top+(hi-p)/(hi-lo)*(bottom-top);g.font='14px system-ui';g.textBaseline='middle';g.lineWidth=1;
  function line(vals,col,yy){g.strokeStyle=DKPhoneTheme.ink(col);g.beginPath();let started=false;vals.slice(start,end).forEach((v,i)=>{if(!Number.isFinite(v)){started=false;return;}if(started)g.lineTo(x(i),yy(v));else{g.moveTo(x(i),yy(v));started=true;}});g.stroke();}
  for(let j=0;j<=4;j++){const p=hi-(hi-lo)*j/4,yy=y(p);g.strokeStyle=DKPhoneTheme.ink('#1a1a1a');g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.fillStyle=DKPhoneTheme.ink('#b2b2b2');}
  const styles=getComputedStyle(document.documentElement),up=styles.getPropertyValue('--up').trim(),dn=styles.getPropertyValue('--down').trim(),maxV=Math.max(1,...arr.map(b=>b.v));
@@ -4259,42 +4259,34 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // Saving the settings closes them, and an alert or a notification opens a chart from any page.
  new MutationObserver(()=>{if(tab==='set'&&!$('settings').classList.contains('visible'))go('home');}).observe($('settings'),{attributes:true,attributeFilter:['class']});
  new MutationObserver(()=>{if($('chart-modal').classList.contains('visible')&&(tab==='set'||tab==='pnl'))go('home');}).observe($('chart-modal'),{attributes:true,attributeFilter:['class']});
- // Phone chart: only a one-finger right swipe that STARTS outside the plot.
- function bindChartBack(){
-  const modal=$('chart-modal');
-  let drag=null;
-  const reset=()=>{drag=null};
-  function start(e){
-   const pending=drag;reset();
-   if(pending||!phoneMQ.matches||!liveChart||!e.isPrimary||e.pointerType!=='touch'||document.hidden)return;
-   if(!modal.classList.contains('visible')||!modal.classList.contains('native-live'))return;
-   const t=e.target,zone=t.closest('.lc-quotehead,.ph-feed,.ph-mk,.lc-work,.live-chart');
-   if(!zone||!modal.contains(zone)||t.closest('button,select,input,a,textarea,[role="button"],.lc-stepmenu,.mk-menu,.ph-tf,.lc-canvas,.lc-bookgrip,.lc-width'))return;
-   const p=liveChart.chart,r=p.canvas.getBoundingClientRect();
-   if(e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom)return;
-   // The tape recycles rows while a finger is down. Capture on their stable parent.
-   try{zone.setPointerCapture(e.pointerId)}catch{return}
-   drag={id:e.pointerId,x:e.clientX,y:e.clientY,p,interval:p.interval,width:innerWidth};
-  }
-  function track(e){
-   const d=drag;if(!d||e.pointerId!==d.id)return;
-   const dx=e.clientX-d.x,dy=Math.abs(e.clientY-d.y);
-   if(dx < -12 || (dy>12&&dy*1.5>dx)){reset();return}
-   if(e.type!=='pointerup')return;
-   reset();
-   if(dx<=d.width/4||dx<2*dy||innerWidth!==d.width||!phoneMQ.matches||document.hidden||
-      liveChart?.chart!==d.p||d.p.interval!==d.interval||!modal.classList.contains('visible'))return;
-   closeTradingChart();
-   if(tab!=='home')go('home');
-  }
-  document.addEventListener('pointerdown',start,true);
-  for(const name of ['pointermove','pointerup'])modal.addEventListener(name,track,true);
-  for(const name of ['pointercancel','lostpointercapture'])modal.addEventListener(name,e=>{if(drag?.id===e.pointerId)reset()},true);
-  document.addEventListener('visibilitychange',reset);
-  window.addEventListener('blur',reset);
-  window.addEventListener('pagehide',reset);
- }
- bindChartBack();
+ // V176, phone chart: a one-finger right swipe that starts anywhere but on the candles goes back; the page follows the finger.
+ // Touch events, not pointer events: they stay with the place the finger came down on, also when the trades there move on.
+ (()=>{
+  const modal=$('chart-modal');let d=null,gone=0;
+  const slide=(x,ms)=>{modal.style.transition=ms?'transform '+ms+'ms ease-out':'';modal.style.transform=x?'translateX('+x+'px)':ms?'translateX(0)':'';};
+  function drop(){if(!d)return;const on=d.on;d=null;if(on){slide(0,160);clearTimeout(gone);gone=setTimeout(()=>slide(0,0),180);}}
+  modal.addEventListener('touchstart',e=>{
+   if(d||e.touches.length!==1)return drop();
+   const p=liveChart?.chart,t=e.touches[0];if(!phoneMQ.matches||!p||modal.style.transform)return;
+   if(!e.target.closest||e.target.closest('button,select,input,a,.lc-stepmenu,.mk-menu,.ph-tf,.bf'))return;
+   const r=p.canvas.getBoundingClientRect(),x=t.clientX,y=t.clientY;
+   if(x>=r.left&&x<r.right&&y>=r.top&&y<r.top+(p.plotEnd||r.height))return;
+   d={id:t.identifier,x,y,p,at:performance.now(),on:false,dx:0};
+  },{passive:true});
+  modal.addEventListener('touchmove',e=>{
+   if(!d)return;const t=e.touches[0];if(e.touches.length!==1||t.identifier!==d.id||liveChart?.chart!==d.p||d.p.crossLock)return drop();
+   const dx=t.clientX-d.x,dy=Math.abs(t.clientY-d.y);
+   if(!d.on){if(Math.max(Math.abs(dx),dy)<10)return;if(dx<dy*1.2)return drop();d.on=true;d.p.cancelPress?.();clearTimeout(gone);}
+   if(e.cancelable)e.preventDefault();d.dx=Math.max(0,dx);slide(d.dx,0);
+  },{passive:false});
+  modal.addEventListener('touchend',()=>{
+   if(!d?.on)return drop();const w=innerWidth,fast=d.dx>40&&d.dx/(performance.now()-d.at)>.35;
+   if(d.dx<w*.22&&!fast)return drop();
+   const p=d.p;d=null;slide(w,150);
+   gone=setTimeout(()=>{if(liveChart?.chart===p){closeTradingChart();if(tab!=='home')go('home');}slide(0,0);},160);
+  });
+  modal.addEventListener('touchcancel',drop);document.addEventListener('visibilitychange',drop);
+ })();
  // ---- chart: price in the header, a row of intervals, all three indicators below ----
  const make=(cls,items,pick)=>{const d=document.createElement('div');d.className=cls;for(const [k,n] of items){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=n;b.onclick=()=>pick(k);d.append(b);}return d;};
  window.dkPhoneChart=c=>{
