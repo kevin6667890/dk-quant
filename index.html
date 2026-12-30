@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V166 · 全球行情终端</title>
+<title>V167 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1102,7 +1102,7 @@ quoteFrame.add(id);if(!framePending){framePending=true;requestAnimationFrame(()=
 const ENGLISH={BTC:'Bitcoin',ETH:'Ethereum',ZEC:'Zcash',XRP:'XRP Ledger',DOGE:'Dogecoin',SOL:'Solana',BNB:'BNB Chain',HYPE:'Hyperliquid',ANT:'Anthropic',ANTHROPIC:'Anthropic',ZHIPU:'Zhipu AI',XAU:'Gold',XAG:'Silver',PAXG:'PAX Gold',MU:'Micron',SNDK:'SanDisk',NVDA:'NVIDIA',TSLA:'Tesla',AAPL:'Apple',GOOGL:'Alphabet',MSFT:'Microsoft',AMZN:'Amazon',META:'Meta',AMD:'AMD',INTC:'Intel',COIN:'Coinbase',HOOD:'Robinhood',MSTR:'Strategy',CRCL:'Circle',SPY:'S&P 500',QQQ:'Nasdaq 100',SUI:'Sui',ADA:'Cardano',LINK:'Chainlink',AVAX:'Avalanche',LTC:'Litecoin',BCH:'Bitcoin Cash',TRX:'Tron',TON:'Toncoin',DOT:'Polkadot',XMR:'Monero',UNI:'Uniswap',AAVE:'Aave',NEAR:'NEAR',PEPE:'Pepe','1000PEPE':'Pepe',WLD:'Worldcoin',ARB:'Arbitrum',OP:'Optimism',APT:'Aptos'};
 const englishName=a=>a.type==='perp'?ENGLISH[a.binance.replace(/USDT$/,'')]||'':'';
 const washes=new Map(); // one animation a row, started again: new ones by the hundred are what once turned an iPad white
-function rowWash(id,up){const el=$('wash-'+id);if(!el||document.hidden||phoneMQ.matches)return;const c=up>0?'up':'down';if(el.dataset.d!==c)el.dataset.d=c;let w=washes.get(id);if(w?.el!==el){w={el,a:el.animate([{opacity:1},{opacity:0}],{duration:650,easing:'ease-out'})};washes.set(id,w);}else{w.a.currentTime=0;w.a.play();}}
+function rowWash(id,up){const el=$('wash-'+id);if(!el||document.hidden)return;const c=up>0?'up':'down';if(el.dataset.d!==c)el.dataset.d=c;let w=washes.get(id);if(w?.el!==el){w={el,a:el.animate([{opacity:1},{opacity:0}],{duration:650,easing:'ease-out'})};washes.set(id,w);}else{w.a.currentTime=0;w.a.play();}}
 function buildCards(){const ph=phoneMQ.matches;
  for(const a of assets){finishCount(a.id);clearTimeout(state[a.id].flashTimer);state[a.id].flashTimer=null;state[a.id].shownValue=null;}
  $('grid').innerHTML=assets.map(a=>`<article class="tile neutral" draggable="true" data-id="${a.id}" id="tile-${a.id}">${ph?`<i class="ph-wash" id="wash-${a.id}" aria-hidden="true"></i>`:''}
@@ -1197,7 +1197,6 @@ function stepCounts(now){
  if(counting.size)countFrame=requestAnimationFrame(stepCounts);
 }
 function brieflyFlash(id,direction,ms=180){
- if(phoneMQ.matches)return; // V166: on phones a new price just stands there
  const s=state[id],number=$('price-'+id);
  if(s.flashTimer)clearTimeout(s.flashTimer);
  number.classList.remove('neutral','positive','negative');
