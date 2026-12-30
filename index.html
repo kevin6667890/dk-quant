@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V156 · 全球行情终端</title>
+<title>V157 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -708,7 +708,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .spark-svg .area{fill:var(--under);opacity:1}
  .market-layout.with-liq>.grid>.tile{position:relative;isolation:isolate}
  .tile[data-dim="2"]:not(.alerted) .name:not([data-en=""])::before{color:#55555a}
- .ph-wash{position:absolute;inset:0;z-index:-1;opacity:0;pointer-events:none}.ph-wash[data-d=up]{background:linear-gradient(90deg,transparent 8%,rgba(240,72,90,.34))}.ph-wash[data-d=down]{background:linear-gradient(90deg,transparent 8%,rgba(31,178,111,.32))}
+ .ph-wash{position:absolute;inset:0;z-index:-1;opacity:0;pointer-events:none}.ph-wash[data-d=up]{background:linear-gradient(90deg,transparent 48%,rgba(240,72,90,.17))}.ph-wash[data-d=down]{background:linear-gradient(90deg,transparent 48%,rgba(31,178,111,.16))}.tile[data-dim="1"] .ph-wash{filter:opacity(.5)}
  .name:not([data-en=""])::before{content:attr(data-en);position:absolute;left:0;top:calc(50% + 9px);font-size:11px;font-weight:400;letter-spacing:.1px;color:#85858a;white-space:nowrap}.market-layout.with-liq>.grid .name{position:relative;align-self:stretch}.name:not([data-en=""])::after,.name:not([data-en=""])>.ses{transform:translateY(-7px)}
  .market-layout.with-liq>.grid .name{grid-row:1;grid-column:1;font-size:0;overflow:visible}.market-layout.with-liq>.grid .name>*{display:none}
  .name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
@@ -925,7 +925,11 @@ const tickDecimals=new Map(),validContracts=new Map();
 function decimalPlaces(raw){return (String(raw).split('.')[1]||'').replace(/0+$/,'').length;}
 function precisionFor(id,raw){const a=map[id];if(a.type!=='perp')return 2;const known=tickDecimals.get(a.binance);if(known!==undefined)return known;const s=state[id];const n=Number(raw);const actual=decimalPlaces(raw);const fallback=n<1?Math.max(5,actual):Math.max(2,actual);s.inferredPrecision=Math.max(s.inferredPrecision||0,fallback);return Math.min(20,s.inferredPrecision);}
 const quoteFrame=new Set();let framePending=false;
-function schedulePaint(id){if(document.body.classList.contains('modal-open')||document.hidden)return;quoteFrame.add(id);if(!framePending){framePending=true;requestAnimationFrame(()=>{framePending=false;for(const key of quoteFrame)renderQuote(key);quoteFrame.clear();});}}
+// V157, phones: a row of the home page moves once a second at most; the chart, alerts and messages go by every price as before.
+const rowPaint=new Map(),ROW_MS=1000;
+function schedulePaint(id){if(document.body.classList.contains('modal-open')||document.hidden)return;
+ if(phoneMQ.matches){const r=rowPaint.get(id)||{at:0,t:0},wait=r.at+ROW_MS-Date.now();rowPaint.set(id,r);if(r.t)return;if(wait>0&&wait<=ROW_MS){r.t=setTimeout(()=>{r.t=0;schedulePaint(id);},wait);return;}r.at=Date.now();}
+ quoteFrame.add(id);if(!framePending){framePending=true;requestAnimationFrame(()=>{framePending=false;for(const key of quoteFrame)renderQuote(key);quoteFrame.clear();});}}
 // V155, phones only: the English name in small letters, a pale wash over the row at every price change (red up, green down), a pale filling under the line.
 const ENGLISH={BTC:'Bitcoin',ETH:'Ethereum',ZEC:'Zcash',XRP:'XRP Ledger',DOGE:'Dogecoin',SOL:'Solana',BNB:'BNB Chain',HYPE:'Hyperliquid',ANT:'Anthropic',ANTHROPIC:'Anthropic',ZHIPU:'Zhipu AI',XAU:'Gold',XAG:'Silver',PAXG:'PAX Gold',MU:'Micron',SNDK:'SanDisk',NVDA:'NVIDIA',TSLA:'Tesla',AAPL:'Apple',GOOGL:'Alphabet',MSFT:'Microsoft',AMZN:'Amazon',META:'Meta',AMD:'AMD',INTC:'Intel',COIN:'Coinbase',HOOD:'Robinhood',MSTR:'Strategy',CRCL:'Circle',SPY:'S&P 500',QQQ:'Nasdaq 100',SUI:'Sui',ADA:'Cardano',LINK:'Chainlink',AVAX:'Avalanche',LTC:'Litecoin',BCH:'Bitcoin Cash',TRX:'Tron',TON:'Toncoin',DOT:'Polkadot',XMR:'Monero',UNI:'Uniswap',AAVE:'Aave',NEAR:'NEAR',PEPE:'Pepe','1000PEPE':'Pepe',WLD:'Worldcoin',ARB:'Arbitrum',OP:'Optimism',APT:'Aptos'};
 const englishName=a=>a.type==='perp'?ENGLISH[a.binance.replace(/USDT$/,'')]||'':'';
@@ -1051,7 +1055,7 @@ function renderQuote(id){
  if(tile.dataset.direction!==color){tile.classList.remove('neutral','positive','negative');tile.classList.add(color);tile.dataset.direction=color;}
  const previousText=number.dataset.value||'';
  const direction=s.paintedPrice==null?0:dir(p-s.paintedPrice);
- if(previousText&&previousText!==text&&direction!==0){brieflyFlash(id,direction,config.motion!==false?COUNT_MS+120:180);if(phoneMQ.matches)rowWash(id,direction);}
+ if(previousText&&previousText!==text&&direction!==0&&!(phoneMQ.matches&&(tile.dataset.dim==='2'||tile.classList.contains('shut')))){brieflyFlash(id,direction,config.motion!==false?COUNT_MS+120:180);if(phoneMQ.matches)rowWash(id,direction);} // overnight and closed: the number changes, nothing lights up
  s.paintedPrice=p;paintPrice(id,p,text,precision,direction);
  if(!previousText||previousText.length!==text.length||s.fitNeeded){fit(id,text);s.fitNeeded=false;}
  const amount=delta.querySelector('.delta'),percent=delta.querySelector('.pct'),base=delta.querySelector('.baseline');
@@ -1089,7 +1093,7 @@ function recordObserved(id,price,stamp){
  if(h.observed.length>3700)h.observed.splice(0,h.observed.length-3700);
  if(h.sparkPending||document.hidden||document.body.classList.contains('modal-open'))return;
  const age=now-(h.lastRender||0);
- if(age<125)return;
+ if(age<(phoneMQ.matches?ROW_MS:125))return;
  h.sparkPending=true;
  requestAnimationFrame(()=>{
   h.sparkPending=false;
