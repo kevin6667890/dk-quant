@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V139 · 全球行情终端</title>
+<title>V140 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -160,6 +160,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-price[data-dir=up]{color:var(--up)}.lc-price[data-dir=down]{color:var(--down)}
 .lc-interval{background:#282828;color:#f1f1f1;border:1px solid #484848;border-radius:5px;padding:2px 6px;font-size:12px;font-weight:700}
 .lc-info{font-size:13px;color:#bababa;min-height:13px}
+.lc-card{position:absolute;top:8px;left:0;z-index:3;pointer-events:none;box-sizing:border-box;padding:9px 12px;border:1px solid #474747;border-radius:9px;background:rgba(32,32,32,.93);color:#f0f0f0;font-size:14px;line-height:1.72;font-variant-numeric:tabular-nums;white-space:nowrap}.lc-card[hidden]{display:none}.lc-card div{display:flex;justify-content:space-between;gap:20px}.lc-card span{color:#b4b4b4}.lc-card b{font-weight:500}.lc-card.small{padding:6px 9px;font-size:12px;line-height:1.6}.lc-card.small div{gap:12px}
 .lc-work{display:flex;flex:1;gap:4px;min-height:0;overflow:auto}
 .lc-main{position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:310px}
 .lc-canvas{display:block;flex:1;width:100%;min-height:260px;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -1715,6 +1716,14 @@ function indicatorsCached(c){
  const last=b[i],[own,cut]=cvdOwn(c,last),d=cvdNet(last),before=n===1?(cvdInside(c,last)&&own!==cvdDay(last.t)?0:cvdBase(c,last)):cvdOwn(c,b[i-1])[0]===own?ind.cvd[i-1]:0;
  ind.cvd[i]=before==null||cut===null||d===null?null:before+d-cut;return ind;}
 // V96: 万 and 亿 everywhere, three figures: 189.95 · 3400 · 2.91万 · 36.1万 · 890万 · 3610万 · 1.05亿
+// V140: the card of the candle under the crosshair, on the other side of the chart, as the exchanges have it. Change and range are against the close before.
+const cardNum=n=>{if(!Number.isFinite(n))return '—';const a=Math.abs(n);return a>=1e8?(n/1e8).toFixed(2)+'亿':a>=1e4?(n/1e4).toFixed(2)+'万':n.toLocaleString('en-US',{maximumFractionDigits:2});};
+function candleCard(c,b,before,time,fmt,cx,pw,small){
+ let d=c.card;if(!d||!d.isConnected){d=c.card=document.createElement('div');d.className='lc-card';c.cardSig='';c.canvas.parentElement.append(d);}
+ const from=before?.c||b.o,move=b.c-from,coin=c.sym.replace(/USDT$/,''),sign=move>0?'+':'',sig=[time,b.o,b.h,b.l,b.c,b.v,b.q,small].join();
+ if(sig!==c.cardSig){c.cardSig=sig;d.classList.toggle('small',small);d.replaceChildren(...[['时间',time],['开盘',fmt(b.o)],['最高',fmt(b.h)],['最低',fmt(b.l)],['收盘',fmt(b.c)],['涨跌额',sign+fmt(move),move],['涨跌幅',sign+(move/from*100).toFixed(2)+'%',move],['振幅',((b.h-b.l)/from*100).toFixed(2)+'%'],['成交量 ('+coin+')',cardNum(b.v)],['成交额 (USDT)',cardNum(b.q)]].map(([k,v,m])=>{const row=document.createElement('div'),a=document.createElement('span'),x=document.createElement('b');a.textContent=k;x.textContent=v;if(m)x.style.color=m>0?'var(--up)':'var(--down)';row.append(a,x);return row;}));}
+ d.hidden=false;d.style.top=c.canvas.offsetTop+8+'px';d.style.left=c.canvas.offsetLeft+(cx>pw/2?8:Math.max(8,pw-d.offsetWidth-8))+'px';
+}
 function compactNum(n){if(!Number.isFinite(n))return '—';const a=Math.abs(n),cut=v=>+(v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2)),s=a>=99995000?cut(a/1e8)+'亿':a>=9999.5?cut(a/1e4)+'万':a>=1000?String(Math.round(a)):String(+a.toFixed(2));return (n<0&&s!=='0'?'-':'')+s;}
 function startBook21(c){
  const url='/fapi/v1/depth?symbol='+encodeURIComponent(c.sym)+'&limit=1000';
@@ -2419,7 +2428,6 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  if(infoEl.style.fontSize!==fs+'px')infoEl.style.fontSize=fs+'px';
  if(infoEl.textContent!==infoLine)infoEl.textContent=infoLine;
  if(infoEl.title!==infoText)infoEl.title=infoText;
- if(c.phCross){c.phCross.hidden=hov==null;if(hov!=null)c.phCross.textContent=infoText;}
  }
  paintInfo(focus);
  const overlays=[];for(const k of ['ma60','ma200'])if(on[k])overlays.push([ind[k],indicatorDefs.find(x=>x[0]===k)[2]]);if(on.boll)overlays.push([ind.upper,'#ffab9b'],[ind.lower,'#76d8c2'],[ind.mid,'#c2c7cf']);let lo=Math.min(...arr.map(b=>b.l)),hi=Math.max(...arr.map(b=>b.h));const seenLo=lo,seenHi=hi;for(const [v] of overlays)for(const p of v.slice(start,end))if(Number.isFinite(p)){lo=Math.min(lo,p);hi=Math.max(hi,p);}const padOf=d=>(d||Math.max(hi*.001,1e-12))*.045,pad=padOf(hi-lo),cpad=padOf(seenHi-seenLo),goal=[lo-pad,hi+pad,seenLo-cpad,seenHi+cpad],now0=c.lastDraw;
@@ -2447,6 +2455,9 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  g.save();g.beginPath();g.rect(0,top,pw,bottom-top);g.clip();
  arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=col;g.fillStyle=col;if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
  arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=b.c>=b.o?up:dn;g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
+ // V140: the volume of the last candle, or the one under the crosshair, on the scale beside the bars.
+ let volText='';const paintVol=b=>{const t=compactNum(b.v),col=b.c>=b.o?up:dn;if(volText===t+col)return;volText=t+col;const y0=Math.max(bottom+10,volTop),mid=(y0+volBottom)/2,two=volBottom-y0>=32;g.save();g.clearRect(pw+1,y0,axis,volBottom-y0);g.textBaseline='middle';if(two){g.font='12px system-ui';g.fillStyle='#8e8e8e';g.fillText('VOL',pw+4,mid-10);}g.font=(big?16:14)+'px system-ui';g.fillStyle=col;g.fillText(t,pw+4,two?mid+7:mid,Math.max(1,axis-6));g.restore();};
+ paintVol(focus);
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle='#9e9e9e';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
  if(c.oiSource!==c.oi||c.oiKey!==oiKey){c.oiSource=c.oi;c.oiKey=oiKey;c.oiVals=c.bars.map(b=>{const t=Math.min(b.t+chartIntervals[c.interval],Date.now());let a=c.oi||[],l=0,r=a.length-1,idx=-1;while(l<=r){const m=(l+r)>>1;if(a[m].t<=t){idx=m;l=m+1;}else r=m-1;}return idx>=0&&t-a[idx].t<=oiStep*2?a[idx].v:null;});}const oiVals=c.oiVals;
@@ -2553,7 +2564,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  d.at=now;d.moving=moving;
  // Redraw the full chart soon if the real candle passes a drawn extreme, nears the edge, or its volume outgrows the scale.
  if(b.h>seenHi||b.l<seenLo||b.h>hi-margin||b.l<lo+margin||b.v>maxV)queueLiveData(c,true);
- if(now-(c.infoAt||0)>=500){const s2=[b.o,b.h,b.l,b.c,b.v].join();if(s2!==c.infoSig){c.infoSig=s2;paintInfo(b);}else c.infoAt=now;}
+ if(now-(c.infoAt||0)>=500){const s2=[b.o,b.h,b.l,b.c,b.v].join();if(s2!==c.infoSig){c.infoSig=s2;paintInfo(b);}else c.infoAt=now;paintVol(b);}
  const next=d.c+'|'+d.h+'|'+d.l+'|'+d.v;
  if(!first&&next===sig&&!animating)return;
  const priceMoved=first||next!==sig;first=false;sig=next;
@@ -2570,11 +2581,13 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  };
  c.tipDraw();
  }
- if(hov!=null){
+ if(hov==null){if(c.card)c.card.hidden=true;}
+ else{
   const cx=x(hov),cy=c.cross.y,onPrice=cy>=top&&cy<=bottom;
   g.save();g.strokeStyle='#d8d8d8';g.globalAlpha=.75;g.setLineDash([3,3]);g.beginPath();g.moveTo(cx,0);g.lineTo(cx,h-18);if(onPrice){g.moveTo(0,cy);g.lineTo(pw,cy);}g.stroke();g.restore();
   const label=barTime(focus.t),tw=g.measureText(label).width+10,tx=Math.max(0,Math.min(pw-tw,cx-tw/2));
   g.fillStyle='#696969';g.fillRect(tx,h-18,tw,18);g.fillStyle='#fff';g.fillText(label,tx+5,h-9);
+  candleCard(c,focus,before,label,fmt,cx,pw,!big||livePanels.length>1);
  }
  if(ranging)queueLive(c);
 }

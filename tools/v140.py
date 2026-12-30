@@ -1,0 +1,37 @@
+# V140: the card of the candle under the crosshair and the volume number on the scale. Invented candles. python3 tools/v140.py
+import os,sys,http.server,threading,functools
+from playwright.sync_api import sync_playwright
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));bad=0
+class Q(http.server.SimpleHTTPRequestHandler):
+  def log_message(s,*a):pass
+H=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=R));threading.Thread(target=H.serve_forever,daemon=True).start()
+def ok(n,c,x=''):
+  global bad;bad+=not c;print('PASS' if c else 'FAIL',n,x,flush=True)
+WS="""(()=>{const real=Date.now.bind(Date),t0=real(),D=Date,T=Date.parse('2026-12-25T19:00:20Z');window.off=0;const now=()=>T+real()-t0+off;window.Date=class extends D{constructor(...a){a.length?super(...a):super(now())}static now(){return now()}};window.WebSocket=class extends EventTarget{constructor(){super();this.readyState=0}send(){}close(){}};})()"""
+# every minute 60 is bought and 40 sold: +20 a minute, so 14 hours after midnight = 840 minutes = 16,800
+JS=r'''()=>{window.MID=Date.parse('2026-12-25T05:00:00Z');window.urls=[];window.failPast=0;
+ binanceFetch=async p=>{urls.push(p);const u=new URL('http://x'+p),g=k=>u.searchParams.get(k);if(p.includes('openInterestHist')){const i={'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5}[g('period')],n=+g('limit'),e=Math.floor(Date.now()/i)*i;return Array.from({length:n},(_,k)=>({timestamp:e-(n-1-k)*i,sumOpenInterest:String(1000+k)}));}
+  const i=chartIntervals[g('interval')];if(!i||!p.includes('klines'))throw Error('HTTP 400');if(g('startTime')&&failPast-->0)throw Error('off');const e=g('endTime')?+g('endTime'):Date.now(),end=Math.floor(e/i)*i,n=+g('limit'),from=+(g('startTime')||0),l=[];for(let t=end-(n-1)*i;t<=end;t+=i){if(t<from)continue;const m=Math.min(i,Date.now()-t)/6e4,o=Math.round(490000+400*Math.sin(t/i/9))/10;l.push([t,o,o+20,o-20,o+(t/i%3)*5-5,10,t+i-1,m*100,1,1,m*60]);}return l;};
+ window.sent=[];window.wire={readyState:1,close(){},send(t){const q=JSON.parse(t);if(q.op==='oi'){sent.push(q);const x=[];for(let t=Math.ceil(q.from/q.p)*q.p;t<=q.to;t+=q.p)x.push([t,500]);setTimeout(()=>homeMessage({k:'oi',s:q.s,p:q.p,x}),20);}}};const hold=()=>{SV.ready=true;SV.ws=wire;HOME.last=Date.now();};hold();setInterval(hold,100);
+ window.cvd=()=>{const c=livePanels[0],i=indicatorsCached(c).cvd;return {n:c.bars.length,last:Math.round(i.at(-1)),first:i[0],b0:c.bars[0].t,at:t=>i[c.bars.findIndex(b=>b.t===t)]};};
+ window.words=[];const F=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){words.push(String(t));return F.call(this,t,...a);};}'''
+try:
+  with sync_playwright() as p:
+    b=p.webkit.launch()
+    for n,w,h in(('ipad13',1366,1024),('phone',440,956),('small',375,667),('pc',1600,900)):
+      touch=n!='pc';ph=n in('phone','small');cx=b.new_context(viewport=dict(width=w,height=h),screen=dict(width=w,height=h),device_scale_factor=2,has_touch=touch,is_mobile=touch,timezone_id='America/Toronto');cx.add_init_script(WS);cx.route(lambda u:'127.0.0.1' not in u,lambda r:r.abort());pg=cx.new_page();er=[];pg.on('pageerror',lambda e:'access control' in str(e) or er.append(str(e)));pg.goto(f'http://127.0.0.1:{H.server_port}/index.html');pg.wait_for_timeout(1300);E=pg.evaluate;E(JS)
+      E("coinIv.btc='1h';openTileChart('btc')");pg.wait_for_timeout(1200)
+      x=E("(()=>{const c=livePanels[0];c.cross=null;words=[];drawLive(c);const a=words.slice();return [a.includes('VOL'),a.includes(compactNum(c.bars.at(-1).v)),!c.card||c.card.hidden]})()");ok(n+' the volume stands on the scale, no card without the crosshair',all(x),x)
+      x=E("(()=>{const c=livePanels[0];c.bars.at(-1).v=77;words=[];c.tipDraw&&(c.infoAt=0,c.tipDraw());return words.includes('77')})()");ok(n+' it follows the running candle',x,x)
+      for side,at in(('left',.2),('right',.8)):
+        x=E("at=>{const c=livePanels[0],w=c.canvas.clientWidth-c.axisWidth;c.cross={x:w*at,y:150};words=[];drawLive(c);const d=c.card,r=d.getBoundingClientRect(),q=c.canvas.getBoundingClientRect();return {t:d.innerText.replace(/\\n+/g,' '),hid:d.hidden,l:r.left-q.left,r:r.right-q.left,b:r.bottom-q.top,y:r.top-q.top,cx:w*at,w,h:c.canvas.clientHeight,vol:words.includes('10')}}",at)
+        ok(f'{n} crosshair {side}: the card is on the other side and inside',not x['hid'] and (x['l']>x['cx'] if at<.5 else x['r']<x['cx']) and x['l']>=0 and x['r']<=x['w'] and x['b']<x['h'] and x['y']>=0,x)
+        ok(f'{n} {side}: all ten lines',all(k in x['t'] for k in('时间','开盘','最高','最低','收盘','涨跌额','涨跌幅','振幅','成交量 (BTC)','成交额 (USDT)')) and x['vol'],x['t'])
+        pg.screenshot(path=f'/tmp/v140_{n}_{side}.png')
+      x=E("(()=>{const c=livePanels[0];c.cross=null;drawLive(c);return c.card.hidden})()");ok(n+' gone with the crosshair',x)
+      if not ph:
+        pg.locator('.lc-mode').first.click();pg.wait_for_timeout(1500);x=E("(()=>{const c=livePanels[0];c.cross={x:60,y:120};drawLive(c);const r=c.card.getBoundingClientRect(),q=c.canvas.getBoundingClientRect();return [livePanels.length,r.left>=q.left,r.right<=q.right]})()");ok(n+' two charts: inside its own',x==[2,True,True],x);pg.screenshot(path=f'/tmp/v140_{n}_dual.png')
+      ok(n+' no errors',not er,er[:3]);cx.close()
+    b.close()
+finally:H.shutdown();print('bad',bad)
+sys.exit(1 if bad else 0)
