@@ -16,7 +16,7 @@
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V153 · 全球行情终端</title>
+<title>V154 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -3283,7 +3283,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   for(let t=first;t<=now;t+=step){if(t<early)continue;const v=valueAt(hm,t,'o');if(v!==null)history.push({t,v});}
   // The record takes the place of the estimate from where it starts; a hole in it is filled with the estimate again.
   const own=cfg.auto?real.filter(x=>x[0]>=first).map(([t,v])=>({t,v,r:1})):[];if(own.length){const thin=[];for(const p of own)if(!thin.length||Math.floor(p.t/step)!==Math.floor(thin.at(-1).t/step)||p===own.at(-1))thin.push(p);const hole=Math.max(3*step,3*GAP),out=history.filter(p=>p.t<thin[0].t);thin.forEach((p,i)=>{const q=thin[i-1];if(q&&p.t-q.t>hole){out.push(...history.filter(x=>x.t>q.t&&x.t<p.t));p={...p,gap:1};}out.push(p);});history=out;}
-  historyStatus=!history.length?'历史数据不可用':history.every(p=>p.r)?'真实记录':history.some(p=>p.r)?'实线是真实记录，虚线是倒推':cfg.auto?'虚线是按成交倒推的，不是真实记录':'按当前持仓倒推，不是真实记录';if(first>whole&&history.length)historyStatus+='；更早没有成交记录，不画';if(opening===null)historyStatus+=' · 今日基准缺失';
+  historyStatus=!history.length?'历史数据不可用':history.every(p=>p.r)?'真实记录':history.some(p=>p.r)?'有几段是估算的，按住会标“估”':cfg.auto?'按成交倒推的，不是真实记录':'按当前持仓倒推，不是真实记录';if(first>whole&&history.length)historyStatus+='；更早没有成交记录，不画';if(opening===null)historyStatus+=' · 今日基准缺失';
  }catch{if(g===generation)historyStatus='历史数据不可用'}finally{if(g===generation)historyLoading=false;}
  }
  // Stable time domain: historical points do not slide on each tick. Chart extends only at interval boundaries.
@@ -3296,8 +3296,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const gold='#e9c883',last=pts.at(-1);ctx.save();ctx.beginPath();line();ctx.lineTo(x(last.t),bt);ctx.lineTo(x(pts[0].t),bt);ctx.closePath();ctx.clip();
  const wash=ctx.createLinearGradient(0,top,0,bt);wash.addColorStop(0,'#e9c88318');wash.addColorStop(1,'#e9c88300');ctx.fillStyle=wash;ctx.fillRect(0,top,w,bt-top);
  let pattern=dotPatterns.get(ctx);if(!pattern){const tile=document.createElement('canvas');tile.width=compact?5:6;tile.height=tile.width;const tc=tile.getContext('2d');tc.fillStyle='#e9c88366';tc.fillRect(1,1,1.25,1.25);pattern=ctx.createPattern(tile,'repeat');dotPatterns.set(ctx,pattern);}ctx.fillStyle=pattern;ctx.fillRect(0,top,w,bt-top);ctx.restore();
- // Recorded: solid. Worked out backwards: dashed and paler.
- for(const own of [false,true]){ctx.beginPath();for(let i=1;i<pts.length;i++){if((!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)!==own)continue;ctx.moveTo(x(pts[i-1].t),y(pts[i-1].v));while(i<pts.length&&(!!pts[i].r&&!!pts[i-1].r&&!pts[i].gap)===own){ctx.lineTo(x(pts[i].t),y(pts[i].v));i++;}}ctx.lineWidth=compact?1.25:own?2.2:1.6;ctx.lineJoin='round';ctx.setLineDash(own?[]:compact?[3,2]:[5,4]);ctx.strokeStyle=own?gold:'#b39a68';ctx.stroke();}ctx.setLineDash([]);
+ // V154: one line throughout. What was worked out backwards says so under the finger (估) and in the note below.
+ ctx.beginPath();line();ctx.lineWidth=compact?1.25:2;ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=gold;ctx.stroke();
  ctx.fillStyle=gold;ctx.beginPath();ctx.arc(x(last.t),y(last.v),compact?2:3,0,Math.PI*2);ctx.fill();
  if(probe!==null&&!compact){const t=first+(probe-5)/Math.max(1,right-5)*(end-first);let p=pts[0];for(const q of pts)if(Math.abs(q.t-t)<Math.abs(p.t-t))p=q;
  const z=marketLocalParts(p.t),two=n=>String(n).padStart(2,'0'),px=x(p.t),py=y(p.v),a=p===last?'现在':(range===1?'':(range===365?z.year+'/':'')+z.month+'/'+z.day)+(range===365?'':(range===1?'':' ')+two(z.hour)+':'+two(z.minute)),b=money(p.v)+(p.r||p===last?'':' 估');
@@ -3305,7 +3305,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='13px Arial';const wa=ctx.measureText(a).width;ctx.font='700 17px Arial';const bw=Math.max(wa,ctx.measureText(b).width)+18,bx=px<w/2?Math.min(px+12,w-bw-2):Math.max(2,px-12-bw),by=py<h/2?h-23-50:4;
  ctx.fillStyle='#242019';ctx.fillRect(bx,by,bw,46);ctx.fillStyle='#fff';ctx.fillText(b,bx+9,by+38);ctx.font='13px Arial';ctx.fillStyle='#bcb7ad';ctx.fillText(a,bx+9,by+17);return;}
  {const fs=compact?10:12;ctx.font=fs+'px Arial';ctx.textAlign='left';ctx.textBaseline='alphabetic';const boxes=[],clampLabel=(n,a,b)=>Math.max(a,Math.min(b,n)),collision=(a,b)=>a.x<b.x+b.w+4&&a.x+a.w+4>b.x&&a.y-fs<b.y+4&&a.y+4>b.y-fs;
- const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3),base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
+ const label=(p,dy,current=false)=>{const v=(p.r||current?'':'约 ')+money(p.v),ww=rollingWidth(ctx,fs,v),px=x(p.t),py=y(p.v),lx=clampLabel(current?px-ww-7:px-ww/2,3,w-ww-3);if(current){let a=py,b=py;pts.forEach((q,i)=>{const n=pts[i+1];if(x(q.t)>=lx-4||n&&x(n.t)>lx-4){a=Math.min(a,y(q.v));b=Math.max(b,y(q.v));}});dy=a-7>fs+1&&(py-a<=b-py||b+fs+6>h-3)?a-7-py:b+fs+6-py;}const base=clampLabel(py+dy,fs+1,h-3),candidates=[base,clampLabel(py+(dy<0?fs+5:-7),fs+1,h-3),clampLabel(base-fs-5,fs+1,h-3),clampLabel(base+fs+5,fs+1,h-3),clampLabel(base-fs*2-10,fs+1,h-3),clampLabel(base+fs*2+10,fs+1,h-3)];const yy=candidates.find(q=>!boxes.some(b=>collision({x:lx,y:q,w:ww},b)))??base;boxes.push({x:lx,y:yy,w:ww});if(current){ctx.fillStyle='#15120de8';ctx.fillRect(lx-2,yy-fs-1,ww+4,fs+4);}ctx.fillStyle=current?gold:'#bcb7ad';ctx.fillText(v,lx,yy);};
  if(high!==last)label(high,-5);if(high!==low&&low!==last)label(low,13);label(last,last===low?13:-7,true);}
  }
  // Floating time windows: cached historical raster, shifted with time; live tail is drawn separately.
@@ -3665,7 +3665,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   for(const e of [$('pm-ltv'),$('pnl-ltv')]){const t=l?'LTV '+pc(l.ltv)+(old?' · '+when:late?.when?' · 停在 '+late.when:''):late?.when?'停在 '+late.when:'';if(e.textContent!==t)e.textContent=t;e.className=l?old||late?.when&&!level(l)?'old':level(l):late?'old':'';}
   const s=$('pnl-loan');s.hidden=!l;if(!l)return;
   const say=(v,name)=>v==null?'':v<=0?`<b class="bad">已经到${name}</b>`:`再跌约 <b>${pc(v)}</b> 到${name}`,list=l.coins.map(c=>esc(c)).join('、')||'抵押的币',top=Math.min(1,Math.max(l.liq||1,l.ltv)*1.12);
-  const h=`<div class="p-row"><strong>OKX 借贷</strong><b class="${level(l)}">LTV ${pc(l.ltv)}</b></div><div class="ln-bar"><i class="${level(l)}" style="width:${l.ltv/top*100}%"></i>${l.mc?`<u${l.mc/top>.7?' class="r"':''} data-t="补仓 ${pc(l.mc)}" style="left:${l.mc/top*100}%"></u>`:''}${l.liq?`<u class="lq${l.liq/top>.7?' r':''}" data-t="强平 ${pc(l.liq)}" style="left:${l.liq/top*100}%"></u>`:''}</div>`
+  const h=`<div class="p-row"><strong>OKX 借贷</strong><b class="${level(l)}">LTV ${pc(l.ltv)}</b></div><div class="ln-bar"><i class="${level(l)}" style="width:${l.ltv/top*100}%"></i>${l.mc?`<u${l.mc/top>.7?' class="r"':''} data-t="${l.liq&&l.liq/top>.7&&(l.liq-l.mc)/top<.24?'':'补仓 '+pc(l.mc)}" style="left:${l.mc/top*100}%"></u>`:''}${l.liq?`<u class="lq${l.liq/top>.7?' r':''}" data-t="${l.mc&&l.liq/top>.7&&(l.liq-l.mc)/top<.24?'补仓 '+pc(l.mc)+' · ':''}强平 ${pc(l.liq)}" style="left:${l.liq/top*100}%"></u>`:''}</div>`
    +`<p>${list}${l.coins.length>1?' 一起':''}${[say(l.toMc,'补仓线'),say(l.toLiq,'强平线')].filter(Boolean).join('，')}</p><p class="p-muted">${summary.interest==null?'':'近 24 小时利息 $'+summary.interest.toFixed(2)+(summary.rate?'，年化 '+pc(summary.rate):'')+' · '}${old?'停在 ':'更新于 '}${when}</p>`;
   if(s.dkHTML!==h){s.dkHTML=h;s.innerHTML=h;}
  }
