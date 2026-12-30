@@ -2,7 +2,7 @@
 
 **A real-time market terminal that merges live data from 13 exchanges into one screen.**
 
-[Open the live terminal](https://kevin6667890.github.io/dk-quant/) · [Changelog](CHANGELOG.md) · [Technical notes](HANDOFF.md)
+[Open the live terminal](https://kevin6667890.github.io/dk-quant/)
 
 ![DK Quant home screen: twelve live quote cards beside a market-wide liquidation feed](docs/screenshot.jpg)
 
@@ -55,7 +55,6 @@ NODE_PATH=$PWD/node_modules sh tools/server-tests.sh
 | `index.html`, `accounts.js`, `arb.js` | The web page |
 | `server/` | Node.js server and background jobs |
 | `tools/` | Tests and diagnostic tools |
-| `later/` | Research notes and backtests |
 
 ---
 

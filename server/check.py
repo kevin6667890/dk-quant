@@ -27,7 +27,7 @@ REST = [
     ("Paradex 接口", "https://api.prod.paradex.trade/v1/markets?market=BTC-USD-PERP"),
     ("腾讯 A股", "https://qt.gtimg.cn/q=sh600820"),
     ("东方财富", "https://push2.eastmoney.com/api/qt/stock/get?secid=1.000001&fields=f43"),
-    ("GitHub", "https://raw.githubusercontent.com/kevin6667890/dk-quant/main/CHANGELOG.md"),
+    ("GitHub", "https://raw.githubusercontent.com/kevin6667890/dk-quant/main/README.md"),
 ]
 
 
