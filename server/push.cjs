@@ -49,6 +49,25 @@ module.exports = function createPush(api) {
   // Same kind of news again within the hold time only if it is twice as large.
   function once(sub, key, size, hold) { const now = Date.now(), l = sub.sent[key]; if (l && now - l.t < hold && size < 2 * l.m) return false; sub.sent[key] = { t: now, m: size }; return true; }
 
+  // In a crash dozens of coins go at once. Ten messages a minute to a phone, the rest in one: after 15 s, then at most once a minute. Price levels and the sum of all are never held back.
+  const RATE = 10, crowd = new Map();
+  function single(u, msg, rest) {
+    const now = Date.now(); let q = crowd.get(u.ep); if (!q) crowd.set(u.ep, q = { at: [], liq: [], move: [], due: 0, last: 0 });
+    q.at = q.at.filter(t => now - t < 60000); if (q.at.length < RATE && !q.due) { q.at.push(now); return send(u, msg); }
+    q[rest.k].push(rest); if (!q.due) q.due = Math.max(now + 15000, q.last + 60000);
+  }
+  function crowded(now = Date.now()) {
+    for (const [ep, q] of crowd) {
+      if (!q.due) { if (now - (q.at.at(-1) || 0) > 60000 && now - q.last > 60000) crowd.delete(ep); continue; } if (now < q.due) continue;
+      const u = S.subs.find(x => x.ep === ep), { liq, move } = q; q.liq = []; q.move = []; q.due = 0; q.last = now; if (!u || silent(u.set)) continue;
+      liq.sort((a, b) => b.v - a.v); move.sort((a, b) => Math.abs(b.v) - Math.abs(a.v)); const sum = liq.reduce((n, x) => n + x.v, 0), long = liq.reduce((n, x) => n + (x.long ? x.v : 0), 0);
+      const a = liq.length ? `另有 ${liq.length} 笔大额爆仓，共 ${wan(sum)}美元` : '', b = move.length ? `另有 ${move.length} 个币异动` : '';
+      const la = liq.length ? `${long * 2 >= sum ? '多单占 ' + Math.round(100 * long / sum) : '空单占 ' + Math.round(100 - 100 * long / sum)}% · 最大：` + liq.slice(0, 3).map(x => `${nameOf(x.c)} ${wan(x.v)}`).join('，') : '', lb = move.slice(0, 4).map(x => `${nameOf(x.c)} ${x.v > 0 ? '+' : '−'}${Math.abs(x.v).toFixed(1)}%`).join('，');
+      send(u, { title: a || b, body: a && b ? la + '\n' + b + '：' + lb : la || lb, tag: 'rest' + now, c: (liq[0] || move[0]).c });
+    }
+  }
+  setInterval(crowded, 1000);
+
   // ---- What is watched ----
   let watched = new Set(), levels = new Map();
   function index() {
@@ -87,7 +106,7 @@ module.exports = function createPush(api) {
       for (const u of S.subs) {
         const c = u.set; if (!c.move || !c.syms.includes(s) || m < (s === 'BTCUSDT' || s === 'ETHUSDT' ? c.main : c.other * (SCALE[s] || 1)) || silent(c) || !once(u, 'm' + s + dir, m, HOLD)) continue;
         const [all, long] = since(now, s.replace(/USDT$/, ''));
-        send(u, { title: `${nameOf(s)} 5分钟 ${dir > 0 ? '+' : '−'}${m.toFixed(2)}%`, body: `现价 ${price(a.last)}` + (all >= 1e5 ? ` · 同期爆仓 ${wan(all)}美元，${long * 2 >= all ? '多单占 ' + Math.round(100 * long / all) : '空单占 ' + Math.round(100 - 100 * long / all)}%` : ''), tag: 'm' + s, c: s }); save();
+        single(u, { title: `${nameOf(s)} 5分钟 ${dir > 0 ? '+' : '−'}${m.toFixed(2)}%`, body: `现价 ${price(a.last)}` + (all >= 1e5 ? ` · 同期爆仓 ${wan(all)}美元，${long * 2 >= all ? '多单占 ' + Math.round(100 * long / all) : '空单占 ' + Math.round(100 - 100 * long / all)}%` : ''), tag: 'm' + s, c: s }, { k: 'move', c: s, v: dir * m }); save();
       }
     }
   }, 1000);
@@ -98,7 +117,7 @@ module.exports = function createPush(api) {
     if (!S.subs.length) return; const [all, long] = since(now), side = x.side === 'SELL' ? '多单' : '空单', c = x.base + 'USDT';
     for (const u of S.subs) {
       if (silent(u.set)) continue;
-      if (u.set.one && x.amount >= u.set.oneM * 1e6 && once(u, 'o' + x.base + side, x.amount, 600000)) { send(u, { title: `${nameOf(c)} ${side}爆仓 ${wan(x.amount)}美元`, body: `成交价 ${price(x.price)} · ${x.venue}` + (age > 60000 ? ` · ${Math.round(age / 60000)} 分钟前` : ''), tag: 'o' + x.base, c }); save(); }
+      if (u.set.one && x.amount >= u.set.oneM * 1e6 && once(u, 'o' + x.base + side, x.amount, 600000)) { single(u, { title: `${nameOf(c)} ${side}爆仓 ${wan(x.amount)}美元`, body: `成交价 ${price(x.price)} · ${x.venue}` + (age > 60000 ? ` · ${Math.round(age / 60000)} 分钟前` : ''), tag: 'o' + x.base, c }, { k: 'liq', c, v: x.amount, long: x.side === 'SELL' }); save(); }
       if (!x.part && u.set.burst && all >= u.set.burstM * 1e6 && once(u, 'burst', all, HOLD)) {
         const by = {}; for (const y of liqs) by[y.base] = (by[y.base] || 0) + y.v; const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3);
         send(u, { title: `连环爆仓 5分钟 ${wan(all)}美元`, body: `${long * 2 >= all ? '多单占 ' + Math.round(100 * long / all) : '空单占 ' + Math.round(100 - 100 * long / all)}% · ` + top.map(([b, v]) => `${nameOf(b + 'USDT')} ${wan(v)}`).join('，'), tag: 'burst', c: top[0][0] + 'USDT' }); save();
@@ -139,6 +158,6 @@ module.exports = function createPush(api) {
   index();
   // For the owner, with the key: whose list has what. No address, only which push service.
   const lists = () => S.subs.map(u => ({ to: new URL(u.ep).hostname, since: new Date(u.at).toISOString(), lastSent: u.ok ? new Date(u.ok).toISOString() : null, changed: u.set.at || null, ...u.set, lately: Object.entries(u.sent).filter(([, x]) => Date.now() - x.t < 86400000).map(([k, x]) => [k, new Date(x.t).toISOString().slice(11, 19), +x.m.toFixed(2)]) }));
-  return { lists, trade, liq, message, tell: note, watched: () => watched, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
+  return { lists, trade, liq, message, tell: note, watched: () => watched, crowded, status: () => ({ phones: S.subs.length, coins: watched.size, levels: [...levels.values()].flat().length, ...stat }), encrypt };
 };
 module.exports.encrypt = encrypt;

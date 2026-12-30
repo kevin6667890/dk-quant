@@ -12,9 +12,11 @@
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<!-- V147: what iOS shows before the page exists is white unless a picture of exactly the screen's size was named when the icon was added. -->
+<script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V146 · 全球行情终端</title>
+<title>V147 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -812,19 +814,23 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 <script>
 /* V144, phones: iOS closes the page when it is left for a while and opens it from nothing, which was a black screen until the first prices came. What was on
    the screen is kept when it is left (text and pictures, no scripts, on this device only) and lies over the page until the real one has something to show. */
-(()=>{if(!matchMedia('(max-width:600px) and (max-device-width:600px)').matches)return;const KEY='dk_last_look';
+// V147: on iPads too, for twelve hours (dimmed after half an hour), and before the page reloads itself for a new version. Computers are left alone.
+(()=>{const UA=navigator.userAgent;if(!(/iP(ad|hone|od)|Android/.test(UA)||/Mac/.test(UA)&&navigator.maxTouchPoints>1||matchMedia('(max-width:600px) and (max-device-width:600px)').matches))return;const KEY='dk_last_look';
  let k=null;try{k=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
- if(k&&Date.now()-k.at<1800000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
-  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';f.onload=()=>{f.style.opacity=1;};
-  f.srcdoc='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}</style></head><body '+k.body+'>'+k.html+'</body></html>';
+ if(k&&Date.now()-k.at<43200000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';f.onload=()=>{f.style.opacity=1;};const old=Date.now()-k.at>1800000;
+  f.srcdoc='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}'+(old?'body{opacity:.45}':'')+'</style></head><body '+k.body+'>'+k.html+'</body></html>';
   document.body.append(f);const from=Date.now(),done=()=>{try{return k.chart?livePanels.length>0&&livePanels.every(c=>c.bars.length&&c.lastDraw)&&(liveChart?.priceEl?.textContent||'—')!=='—':[...document.querySelectorAll('#grid .tile')].filter(t=>/\d/.test(t.querySelector('.valuearea,.price')?.textContent||'')).length>=8;}catch{return false;}};
   const t=setInterval(()=>{if(!done()&&Date.now()-from<5000)return;clearInterval(t);setTimeout(()=>f.remove(),120);},60);}
  const esc=v=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
  function keep(){try{const b=document.body;if(document.getElementById('last-look'))return;if(document.querySelector('#settings.visible,#pnl-modal.visible')||/^(pnl|set)$/.test(b.dataset.tab||'')){localStorage.removeItem(KEY);return;}
-   const d=b.cloneNode(true),from=[...b.querySelectorAll('canvas')],to=[...d.querySelectorAll('canvas')];from.forEach((c,i)=>{const m=document.createElement('img');m.style.cssText=to[i].style.cssText;m.className=to[i].className;const r=c.getBoundingClientRect();if(!r.width||!c.width){to[i].remove();return;}m.style.width=r.width+'px';m.style.height=r.height+'px';try{m.src=c.toDataURL('image/webp',.8);}catch{}to[i].replaceWith(m);});
-   for(const x of d.querySelectorAll('script,style,iframe,#settings,#pnl-modal,datalist'))x.remove();for(const l of d.querySelectorAll('.ml-rows'))while(l.children.length>30)l.lastElementChild.remove();
-   localStorage.setItem(KEY,JSON.stringify({at:Date.now(),w:innerWidth,chart:livePanels.length>0,body:[...b.attributes].map(a=>a.name+'="'+esc(a.value)+'"').join(' '),html:d.innerHTML}));}catch{try{localStorage.removeItem(KEY);}catch{}}}
- document.addEventListener('visibilitychange',()=>{if(document.hidden)keep();else try{for(const c of livePanels){c.lastFull=0;queueLive(c);}}catch{}});
+   const d=b.cloneNode(true),from=[...b.querySelectorAll('canvas')],to=[...d.querySelectorAll('canvas')];from.forEach((c,i)=>{const m=document.createElement('img');m.style.cssText=to[i].style.cssText;m.className=to[i].className;const r=c.getBoundingClientRect();if(!r.width||!c.width){to[i].remove();return;}m.style.width=r.width+'px';m.style.height=r.height+'px';try{let p=c;if(innerWidth>600&&c.width>r.width*1.05){p=document.createElement('canvas');p.width=Math.round(r.width);p.height=Math.round(r.height);p.getContext('2d').drawImage(c,0,0,p.width,p.height);}m.src=p.toDataURL('image/png');}catch{}to[i].replaceWith(m);});
+   for(const x of d.querySelectorAll('script,style,iframe,#settings,#pnl-modal,#pnl-mini,datalist'))x.remove();for(const l of d.querySelectorAll('.ml-rows'))while(l.children.length>30)l.lastElementChild.remove();
+   const v=JSON.stringify({at:Date.now(),w:innerWidth,chart:livePanels.length>0,body:[...b.attributes].map(a=>a.name+'="'+esc(a.value)+'"').join(' '),html:d.innerHTML});if(v.length>1800000)localStorage.removeItem(KEY);else localStorage.setItem(KEY,v);}catch{try{localStorage.removeItem(KEY);}catch{}}}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)return keep();
+  // The system may have thrown the pictures away meanwhile: everything is drawn again before the first frame, not after it.
+  try{for(const c of livePanels){c.lastFull=0;drawLive(c);}if(!livePanels.length)for(const a of assets)drawSpark(a.id);}catch{}});
+ window.dkKeepLook=keep;
 })();
 </script>
 <div class="ph-top" aria-hidden="true"></div>
@@ -3515,7 +3521,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  const renew=()=>Promise.all([...entries].slice(-8).map(u=>get(u,'reload')));
  // The refresh button of an older build does not renew them, so the new build does it on arrival.
  if(fromRefresh)renew();
- async function go(v,quiet){saveLive();await renew();write('dk_reload',{from:CUR,to:v||'',t:Date.now(),quiet:!!quiet});leaving=true;beat(true);location.replace(location.pathname+'?v='+Date.now()+location.hash);}
+ async function go(v,quiet){saveLive();await renew();write('dk_reload',{from:CUR,to:v||'',t:Date.now(),quiet:!!quiet});leaving=true;beat(true);window.dkKeepLook?.();location.replace(location.pathname+'?v='+Date.now()+location.hash);}
  btn.onclick=async()=>{if(btn.classList.contains('spin'))return;btn.classList.add('spin');go(await latest());};
  async function check(opening){if(document.hidden)return;const v=await latest();if(!v||verNum(v)<=verNum(CUR)||btn.classList.contains('spin'))return;
   btn.classList.add('has-update');btn.title='有新版本 '+v+'，点击刷新';
