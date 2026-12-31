@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V183 · 全球行情终端</title>
+<title>V184 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -675,6 +675,43 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;max-height:56px;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
+/* iPad: keep native controls and their hit areas. Only the spark follows the daily badge. */
+@media (min-device-width:601px) and (any-pointer:coarse){
+ .tile .plot31{--line:var(--dk-flat,#e6e6e6)!important}
+ .tile.positive .plot31{--line:var(--up)!important}
+ .tile.negative .plot31{--line:var(--down)!important}
+ .compact-toolbar :is(#period,#board-open,#pnl-open,#settings-open,#reload,.snd-btn),
+ .lc-chartpair .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval,.lc-mode,.lc-close,.lc-mk,.lc-snd){
+  background-color:transparent;border-color:transparent;border-radius:0
+ }
+ .compact-toolbar :is(#board-open,#pnl-open,#settings-open,#reload:not(.has-update)),
+ .lc-chartpair .lc-main .lc-controls :is(.lc-mode,.lc-close,.lc-mk[aria-pressed=false]){color:#d0d0d4}
+ .compact-toolbar #period,.compact-toolbar :is(#board-open,#pnl-open)[aria-expanded=true],
+ .lc-chartpair .lc-main .lc-quotehead :is(.lc-interval,.lc-mk[aria-pressed=true]){
+  color:#f2cb7d;box-shadow:inset 0 -2px currentColor
+ }
+ .compact-toolbar #period,.lc-chartpair .lc-main .lc-quotehead :is(.lc-symbol,.lc-interval){
+  appearance:none;-webkit-appearance:none;line-height:normal;
+  background-image:linear-gradient(45deg,transparent 42%,currentColor 43% 60%,transparent 61%),linear-gradient(-45deg,transparent 42%,currentColor 43% 60%,transparent 61%);
+  background-position:right 11px center,right 6px center;background-repeat:no-repeat;background-size:5px 5px
+ }
+ .compact-toolbar #period{padding-right:22px;font-weight:650}
+ .compact-toolbar #pnl-open{border-right-color:#303033}
+ .compact-toolbar #settings-open{font-size:0}
+ .compact-toolbar #settings-open::before{display:inline-block;content:"";width:20px;height:20px;vertical-align:middle;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d0d0d4' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 7h9m4 0h5M3 17h4m4 0h10'/%3E%3Ccircle cx='14' cy='7' r='2'/%3E%3Ccircle cx='9' cy='17' r='2'/%3E%3C/svg%3E")}
+ .compact-toolbar #reload{font-size:20px}
+ .lc-chartpair:not(.dual) .lc-controls .lc-close{font-size:0}
+ .lc-chartpair:not(.dual) .lc-controls .lc-close::after{content:"×";font-size:21px}
+ .lc-chartpair:not(.dual) .lc-main .lc-quotehead .lc-symbol{font-size:15px;font-weight:700;padding-left:4px}
+ .lc-chartpair.dual .lc-version{display:none}
+ .compact-toolbar :is(select,button):active,.lc-quotehead :is(select,button):active{opacity:.65}
+ .lc-chartpair .lc-main .lc-quotehead .lc-symbol{font-family:-apple-system,Arial,sans-serif;line-height:20px;color:white}
+ @container(max-width:365px){.lc-chartpair.dual .lc-main .lc-controls{gap:1px}.lc-chartpair.dual .lc-main .lc-mk{padding:0 3px}.lc-chartpair.dual .lc-main .lc-quotehead .lc-symbol{font-size:11px;padding-left:1px;padding-right:17px}}
+ @container(max-width:320px){
+  .lc-chartpair.dual .lc-main .lc-quotehead{grid-template-columns:1fr}
+  .lc-chartpair.dual .lc-main .lc-controls{grid-column:1;grid-row:3;justify-content:space-between}
+ }
+}
 @media (min-device-width:601px) and (any-pointer:coarse){
  .lc-side .lc-bookquote .lc-daypct{font-size:clamp(11px,var(--day-size,6.6cqw),25px)}
 }
