@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V180 · 全球行情终端</title>
+<title>V181 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -975,7 +975,7 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-feed time{font-weight:400;color:var(--ph-muted);font-size:10px;text-align:left}
  .ph-feed>div>span:nth-child(2){justify-self:end;text-align:right}
  .ph-feed>div>span{white-space:nowrap;letter-spacing:-.3px}
- .ph-feed>div>span:last-child{color:var(--ph-fg);font-size:10px}
+ .ph-feed>div>span:last-child{font-size:10px}
  .ph-feed .ph-large{background:color-mix(in srgb,currentColor 10%,transparent)}
  .lc-main .ph-mk{height:40px;width:calc(100% - var(--tape));z-index:5}
  .ph-route{display:block;position:absolute;top:5px;left:146px}
