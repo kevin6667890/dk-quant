@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V179 · 全球行情终端</title>
+<title>V180 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1009,6 +1009,24 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .lc-main .lc-quotehead .lc-bookquote{flex:0 0 34vw;width:34vw;box-sizing:border-box}
  .lc-main .lc-quotehead .ph-name{overflow:hidden}
  #chart-modal .lc-quotehead .lc-price{overflow:visible}
+ /* V180, the C2 header: name, price, change, high and low on one line; words without boxes below, a gold dot marks what is on. Back is the swipe. */
+ .lc-main .lc-quotehead .lc-controls .lc-close{display:none!important}
+ .lc-main .lc-quotehead{gap:7px;padding:4px 10px 4px 12px;box-sizing:border-box;border-bottom:1px solid var(--ph-line)}
+ .lc-main .lc-quotehead .lc-summary,.lc-main .lc-quotehead .ph-name{display:contents}
+ .lc-chartpair .lc-main .lc-quotehead .lc-symbol{order:1;flex:0 1 auto;min-width:44px}
+ .lc-main .lc-quotehead .lc-bookquote{order:2;align-items:flex-start}
+ .lc-main .lc-quotehead .lc-daypct{order:3;flex:none;font-size:14px!important}
+ .lc-main .lc-quotehead .ph-range{order:4;margin:0 0 0 auto}
+ .lc-main .ph-mk{box-sizing:border-box;border-bottom:1px solid var(--ph-line)}
+ .lc-main .ph-mk .lc-mk{top:5px;left:12px;height:30px;min-height:0;padding:0 4px;border:0!important;background:none!important;box-shadow:none!important;opacity:1;color:var(--ph-muted)!important;font:500 13px system-ui}
+ .lc-main .ph-mk .lc-mk[data-mk=st]{left:62px}.lc-main .ph-mk .lc-mk[data-mk=brief]{left:112px}
+ .lc-main .ph-mk .lc-mk[aria-pressed=true]{color:var(--ph-gold)!important;font-weight:700}
+ .lc-main .ph-mk .lc-mk[aria-pressed=true]::before{content:'';position:absolute;left:-4px;top:13px;width:4px;height:4px;border-radius:2px;background:currentColor}
+ .ph-route{left:auto;right:6px}.ph-route .ph-tf{left:auto;right:0}
+ .ph-route>button,.ph-head .ph-depth-title .lc-bookstep{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;min-width:44px;background:none!important;color:var(--ph-gold);font:600 14px system-ui}
+ .ph-route>button::before,.ph-head .ph-depth-title .lc-bookstep::after{content:'';width:12px;height:10px;flex:none;background:linear-gradient(currentColor,currentColor) 0 0/12px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 0 4px/9px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 0 8px/5px 1.5px no-repeat}
+ .ph-head .ph-depth-title .lc-bookstep::after{order:-1;border:0;margin:0}
+ .ph-head .ph-depth-title{height:40px;box-sizing:border-box;padding:0 6px;border-bottom:1px solid var(--ph-line)}
 }
 </style>
 </head>
@@ -2460,7 +2478,7 @@ function phSetInterval(p){
  if(!p.phFeed)return;
  const on=phoneMQ.matches&&phIntraday(p.interval);
  p.host.classList.toggle('ph-stream',on);
- p.phButton.textContent=p.interval+' ▾';
+ p.phButton.textContent=p.interval;
  p.phButton.setAttribute('aria-expanded','false');p.phTf.hidden=true;
  for(const b of p.phTf.children)b.setAttribute('aria-pressed',String(b.dataset.k===p.interval));
  if(on&&liveChart?.chart===p){paintDerivatives(liveChart);phPaint(liveChart);}
