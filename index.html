@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V182 · 全球行情终端</title>
+<title>V183 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -675,6 +675,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookquote{display:flex;align-items:center;gap:5px;min-width:0;max-height:56px;margin:0 0 6px}
 .lc-side .lc-bookpanel .lc-price{display:flex;align-items:center;flex:0 1 auto;min-width:0;height:clamp(34px,17.5cqw,64px);font-size:clamp(16px,var(--quote-fit,12cqw),58px);white-space:nowrap;overflow-wrap:normal;line-height:1;letter-spacing:-.035em;margin:0;overflow:hidden}
 .lc-daypct{flex:none;font-size:clamp(11px,4.5cqw,18px);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#aaa;line-height:1}
+@media (min-device-width:601px) and (any-pointer:coarse){
+ .lc-side .lc-bookquote .lc-daypct{font-size:clamp(11px,var(--day-size,6.6cqw),25px)}
+}
 .lc-daypct[data-dir=up]{color:var(--up)}.lc-daypct[data-dir=down]{color:var(--down)}
 /* V81: the book's type keeps pace with the tape below it when the panel is wide; phones set their own sizes */
 .lc-bookscroll{--book-row-h:clamp(34px,12.8cqw,41px);--bk:5.9cqw;--bk-max:18.9px;--bk-cash:4cqw;--bk-cash-max:12.8px}
@@ -785,6 +788,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .name::after{content:attr(data-cn);font-size:17px;font-weight:700;letter-spacing:0;color:#f6f6f6;white-space:nowrap}
  .market-layout.with-liq>.grid .spark{grid-row:1;grid-column:2;display:block;align-self:stretch;height:100%;padding:0}
  .market-layout.with-liq>.grid .plot31{height:100%;margin:0}
+ /* Phone only: follow the daily badge even if only the reference price changes. */
+ .tile .plot31{--line:var(--dk-flat,#e6e6e6)!important}
+ .tile.positive .plot31{--line:var(--up)!important}
+ .tile.negative .plot31{--line:var(--down)!important}
  .spark-svg .trace{stroke-width:1.9}.plot31 .tip31{width:5px;height:5px}
  .market-layout.with-liq>.grid .price{grid-row:1;grid-column:3;display:block;height:auto;flex:none;overflow:visible;text-align:right;font-size:18px!important;letter-spacing:-.2px}
  .market-layout.with-liq>.grid .top-pct{grid-row:1;grid-column:4;margin:0;padding:7px 0;border-radius:7px;text-align:center;font-size:15px;line-height:1.15;color:#fff;background:#2a2a2a}
@@ -1598,7 +1605,10 @@ function paintBookDay(c,p){
  if(c.dayPctEl.textContent!==v)c.dayPctEl.textContent=v;
  if(c.dayPctEl.dataset.dir!==dir)c.dayPctEl.dataset.dir=dir;
  const len=c.quoteLen||c.priceEl?.textContent.length||8,fitKey=len+'|'+v.length;
- if(c.quoteFitKey!==fitKey&&c.priceEl){c.quoteFitKey=fitKey;c.priceEl.style.setProperty('--quote-fit',Math.min(16,Math.max(65,145-v.length*5)/Math.max(1,len))+'cqw');}
+ if(c.quoteFitKey!==fitKey&&c.priceEl){c.quoteFitKey=fitKey;
+  // Leave room for long prices when the daily change gains digits.
+  c.dayPctEl.style.setProperty('--day-size',Math.max(4.5,6.6-.55*Math.max(0,v.length-6))+'cqw');
+  c.priceEl.style.setProperty('--quote-fit',Math.min(16,Math.max(65,145-v.length*5)/Math.max(1,len))+'cqw');}
 }
 function applyDailyMarketBases(){
  for(const a of assets){if(a.type!=='perp')continue;const s=state[a.id],b=dailyMarketBase(a.binance);if(s.prev!==b){s.prev=b;if(s.price!==null)schedulePaint(a.id);}}
