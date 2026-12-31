@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 76;
+const VERSION = 77;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -50,15 +50,46 @@ function snapshot(now, seenToo) {
   // g, since program 74: every large one of the last ten minutes, for the lines on the chart; in a rush r is full of small ones after a minute or two.
   const g = S.big.filter(x => x.t > now - BIG_MS).slice(-800).map(x => [x.venue, x.symbol, x.base, x.side, x.t, x.price, x.amount, flags(x)]);
   const s = []; for (const [k, t] of S.seen) if (t > now - 300000) s.push([k, t]);
-  return { t: now, since: S.since, b, r, g, s: s.slice(seenToo ? -40000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
+  return { noBfx: true, t: now, since: S.since, b, r, g, s: s.slice(seenToo ? -40000 : -1000), day: { start: d.start, h: d.h.map(x => x.map(cents)) } };
 }
 function save() {
   try { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(snapshot(Date.now(), true))); fs.renameSync(tmp, FILE); }
   catch (e) { log('save failed', e.message); }
 }
+// v77: Bitfinex position updates were counted repeatedly. Keep the raw audit trail.
+// Recent minutes come from the snapshot itself, including any unflushed events.
+function cleanLegacy(d, start) {
+  if (d.noBfx) return;
+  const first = Math.floor(d.t / 60000) - WINDOW_MIN + 1;
+  function deduct(t, side, amount) {
+    const h = d.day.h[Math.floor((t - start) / 3600000)], k = side === 'SELL' ? 0 : 1;
+    if (h && amount > 0) h[k] = Math.max(0, cents(h[k] - amount));
+  }
+  if (d.day?.start === start) {
+    for (const [minute, , venue, side, , amount] of d.b || [])
+      if (venue === 'Bitfinex') deduct(minute * 60000, side, amount);
+    for (let t = Math.floor(start / 86400000) * 86400000; t < first * 60000; t += 86400000) {
+      const f = path.join(path.dirname(FILE), 'liq', new Date(t).toISOString().slice(0, 10) + '.jsonl');
+      try {
+        const data = fs.existsSync(f) ? fs.readFileSync(f) : zlib.gunzipSync(fs.readFileSync(f + '.gz'));
+        for (const line of data.toString().split('\n')) {
+          if (!line.includes('"Bitfinex"')) continue;
+          let x; try { x = JSON.parse(line); } catch { continue; }
+          if (x[1] === 'Bitfinex' && x[0] >= start && x[0] < first * 60000 && !(x[8] & 1)) deduct(x[0], x[4], x[7]);
+        }
+      } catch (e) { log('legacy liquidation archive unavailable', e.message); }
+    }
+  }
+  d.b = (d.b || []).filter(x => x[2] !== 'Bitfinex');
+  d.r = (d.r || []).filter(x => x[0] !== 'Bitfinex');
+  if (d.g) d.g = d.g.filter(x => x[0] !== 'Bitfinex');
+  d.s = (d.s || []).filter(x => !String(x[0]).startsWith('Bitfinex|'));
+  d.noBfx = true;
+}
 function restore() {
   let d; try { d = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return; }
   const now = Date.now(), first = Math.floor(now / 60000) - WINDOW_MIN + 1, today = day(now);
+  cleanLegacy(d, today.start);
   if (d.day?.start === today.start) today.h.forEach((h, i) => { for (const k of [0, 1]) if (d.day.h[i]?.[k] > 0) h[k] = d.day.h[i][k]; });
   for (const [minute, , venue, side, n, amount, unknown] of d.b || []) if (minute >= first) S.buckets.set([minute, venue, side].join('|'), { minute, venue, side, n, amount, unknown });
   for (const [venue, symbol, base, side, t, price, amount, f] of d.r || []) if (t > now - KEEP_MS) S.rows.push({ venue, symbol, base, side, t, price, amount, orderOnly: !!(f & 1), delayed: !!(f & 2), estimated: !!(f & 4) });
@@ -75,6 +106,7 @@ const sideOf = v => ['BUY', 'SELL'].includes(String(v).toUpperCase()) ? String(v
 const timeOf = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? (n < 1e11 ? n * 1000 : n) : Date.parse(v); };
 let queue = [], flushTimer = 0; const live = [], LIVE = path.join(path.dirname(FILE), 'hl-live.jsonl'); // kept for the time until the hour's file is there
 function event(x) {
+  if (x.venue === 'Bitfinex') return;
   const now = Date.now();
   if (!x.symbol || !sideOf(x.side) || !Number.isFinite(x.t) || x.t < started - 120000 || x.t < now - 600000 || x.t > now + 120000 || !(x.price > 0)) return;
   x.base = baseOf(x.base || x.symbol); if (!x.base) return;
@@ -264,16 +296,6 @@ function startSimple() {
     url: 'wss://ws.bitget.com/v3/ws/public', ping: () => 'ping',
     subs: () => [J({ op: 'subscribe', args: [{ instType: 'usdt-futures', topic: 'liquidation' }, { instType: 'usdc-futures', topic: 'liquidation' }] })],
     handle(q) { if (q.arg?.topic === 'liquidation') for (const a of q.data || []) if (['buy', 'sell'].includes(a.side)) event({ venue: 'Bitget', symbol: a.symbol, side: a.side === 'buy' ? 'SELL' : 'BUY', t: +a.ts, price: +a.price, amount: +a.amount, estimated: false }); },
-  });
-  connect('Bitfinex', 'Bitfinex', {
-    url: 'wss://api-pub.bitfinex.com/ws/2', subs: () => [J({ event: 'subscribe', channel: 'status', key: 'liq:global' })],
-    handle(q) {
-      if (!Array.isArray(q) || !Array.isArray(q[1])) return;
-      for (const a of Array.isArray(q[1][0]) ? q[1] : [q[1]]) {
-        if (a[0] !== 'pos' || +a[8] !== 1) continue; const qty = +a[5], p = +a[11]; if (!qty) continue; const s = String(a[4]).replace(/^t/, '');
-        fill('Bitfinex', s, qty > 0 ? 'SELL' : 'BUY', a[2], p, Math.abs(qty), /(USD|UST|USDT|USDC)(F0)?$/.test(s) ? Math.abs(qty) * p : null, [a[1], a[2], qty, a[8]].join('|'), { estimated: true });
-      }
-    },
   });
   connect('HTX', 'HTX', {
     url: 'wss://api.hbdm.com/linear-swap-notification', subs: () => [J({ op: 'sub', topic: 'public.*.liquidation_orders', business_type: 'swap', cid: 'market-liq' })],

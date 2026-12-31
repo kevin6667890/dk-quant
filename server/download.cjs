@@ -17,7 +17,7 @@ module.exports = function createDownload(api) {
     for (const p of files) {
       if (!fs.existsSync(p)) continue; const src = p.endsWith('.gz') ? fs.createReadStream(p).pipe(zlib.createGunzip()) : fs.createReadStream(p);
       for await (const l of readline.createInterface({ input: src, crlfDelay: Infinity })) {
-        if (l[0] !== '[') continue; let x; try { x = JSON.parse(l); } catch { continue; } if (x[0] < d.start || x[0] >= d.end) continue; rows++;
+        if (l[0] !== '[') continue; let x; try { x = JSON.parse(l); } catch { continue; } if (x[1] === 'Bitfinex' || x[0] < d.start || x[0] >= d.end) continue; rows++;
         text += [clock.format(x[0]), x[1], x[2], x[3], x[4] === 'SELL' ? '多单' : '空单', x[5], x[6], x[7], [x[8] & 1 && '只有委托', x[8] & 2 && '晚到', x[8] & 4 && '数量是估的'].filter(Boolean).join(' ')].map(cell).join() + '\r\n'; if (text.length > 60000) await push();
       }
     }

@@ -20,7 +20,7 @@ module.exports = function createBoard(api) {
   let list = [];
   const refresh = () => { const now = Date.now(); if (!list.length || now >= list[0].end) { list = bounds(); for (const m of [days, late]) for (const k of m.keys()) if (k < list.at(-1).start) m.delete(k); } return list; };
   function count(t, venue, base, side, usd, orderOnly) {
-    if (orderOnly || !base) return; const b = refresh().find(x => t >= x.start && t < x.end); if (!b) return;
+    if (venue === 'Bitfinex' || orderOnly || !base) return; const b = refresh().find(x => t >= x.start && t < x.end); if (!b) return;
     let d = days.get(b.start); if (!d) days.set(b.start, d = blank()); into(d, t, venue, base, side, usd);
   }
   function into(d, t, venue, base, side, usd) {
