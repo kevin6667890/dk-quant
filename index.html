@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V181 · 全球行情终端</title>
+<title>V182 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1006,17 +1006,32 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-name .lc-symbol{overflow:hidden;text-overflow:ellipsis}
  #ph-picker:not([open]){display:none}
  .ph-range{flex:none;margin:0 8px 0 3px;font-variant-numeric:tabular-nums}
- .lc-main .lc-quotehead .lc-bookquote{flex:0 0 34vw;width:34vw;box-sizing:border-box}
+ .lc-main .lc-quotehead .lc-bookquote{flex:0 1 34vw;width:34vw;box-sizing:border-box}
  .lc-main .lc-quotehead .ph-name{overflow:hidden}
  #chart-modal .lc-quotehead .lc-price{overflow:visible}
  /* V180, the C2 header: name, price, change, high and low on one line; words without boxes below, a gold dot marks what is on. Back is the swipe. */
  .lc-main .lc-quotehead .lc-controls .lc-close{display:none!important}
  .lc-main .lc-quotehead{gap:7px;padding:4px 10px 4px 12px;box-sizing:border-box;border-bottom:1px solid var(--ph-line)}
  .lc-main .lc-quotehead .lc-summary,.lc-main .lc-quotehead .ph-name{display:contents}
- .lc-chartpair .lc-main .lc-quotehead .lc-symbol{order:1;flex:0 1 auto;min-width:44px}
+ .lc-chartpair .lc-main .lc-quotehead .lc-symbol{order:1;flex:none;min-width:44px;max-width:none}
  .lc-main .lc-quotehead .lc-bookquote{order:2;align-items:flex-start}
- .lc-main .lc-quotehead .lc-daypct{order:3;flex:none;font-size:14px!important}
- .lc-main .lc-quotehead .ph-range{order:4;margin:0 0 0 auto}
+ .lc-main .lc-quotehead .lc-daypct{order:3;flex:none;white-space:nowrap;font-size:18px!important}
+ .lc-main .lc-quotehead .ph-range{order:4;margin:0 0 0 auto;font-size:12px;gap:3px}
+ html[data-phone-light] .lc-quotehead .ph-range{color:#535b67}
+ .lc-quotehead .ph-range b{font-size:14px}
+ .lc-quotehead .ph-range span{gap:7px}
+ .lc-main .lc-quotehead.ph-tight{padding-inline:7px;gap:5px}
+ .lc-main .lc-quotehead.ph-tight .lc-daypct{font-size:16px!important}
+ .lc-quotehead.ph-tight .ph-range span{gap:4px}
+ #chart-modal .lc-quotehead.ph-small .lc-symbol{font-size:16px!important;padding-right:16px!important}
+ .lc-main .lc-quotehead.ph-small .lc-daypct{font-size:14px!important}
+ .lc-main .lc-quotehead.ph-small .ph-range{font-size:11px}
+ .lc-quotehead.ph-small .ph-range b{font-size:12px}
+ .lc-quotehead.ph-small .ph-range span{gap:3px}
+ .lc-main .lc-quotehead.ph-mini{gap:4px;padding-inline:5px}
+ #chart-modal .lc-quotehead.ph-mini .lc-symbol{font-size:14px!important}
+ .lc-main .lc-quotehead.ph-mini .lc-daypct{font-size:13px!important}
+ .lc-quotehead.ph-mini .ph-range b{font-size:11px}
  .lc-main .ph-mk{box-sizing:border-box;border-bottom:1px solid var(--ph-line)}
  .lc-main .ph-mk .lc-mk{top:5px;left:12px;height:30px;min-height:0;padding:0 4px;border:0!important;background:none!important;box-shadow:none!important;opacity:1;color:var(--ph-muted)!important;font:500 13px system-ui}
  .lc-main .ph-mk .lc-mk[data-mk=st]{left:62px}.lc-main .ph-mk .lc-mk[data-mk=brief]{left:112px}
@@ -4340,17 +4355,32 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   bookHead.prepend(panel);
   head.querySelector('.ph-name .lc-daypct')?.remove();head.querySelector('.ph-name').append(c.dayPctEl);
   const el=c.priceEl,sel=head.querySelector('.lc-symbol'),pen=document.createElement('canvas').getContext('2d');
-  pen.font='750 20px system-ui';sel.style.width=Math.ceil(pen.measureText(sel.selectedOptions[0]?.textContent||'').width)+20+'px';
+  const box=el.closest('.lc-bookquote'),values=[...p.phRange.querySelectorAll('b')];
   let fitted='';
   const fit=e=>{
-   // Every digit counts as a 0: the size follows how long the price is, never which digits it has.
-   const shape=el.textContent.trim().replace(/\d/g,'0'),n=shape.length;
-   if(!e?.type&&shape===fitted)return;fitted=shape;
-   el.classList.toggle('short',n<8);el.classList.toggle('long',n>8);
+   // Tabular digits: only remeasure when a field changes shape, not on each tick.
+   const symbol=sel.selectedOptions[0]?.textContent||'',shape=el.textContent.trim().replace(/\d/g,'0');
+   const key=[symbol,shape,c.dayPctEl.textContent,...values.map(b=>b.textContent)].join('|').replace(/\d/g,'0');
+   if(!e?.type&&key===fitted)return;
+   if(!head.clientWidth)return;
+   fitted=key;
+   const nameSize=size=>{
+    pen.font='750 '+size+'px system-ui';
+    sel.style.width=Math.ceil(pen.measureText(symbol).width)+(size===20?20:18)+'px';
+   };
+   const labels=short=>values.forEach((b,i)=>{b.parentNode.firstChild.nodeValue=short?(i?'低':'高'):(i?'最低':'最高');});
+   head.classList.remove('ph-tight','ph-small','ph-mini');labels(false);nameSize(20);
+   el.classList.toggle('short',shape.length<8);el.classList.toggle('long',shape.length>8);
    pen.font='750 40px system-ui';
-   el.style.fontSize=Math.min(40,innerWidth*.086,innerWidth*13/Math.max(1,pen.measureText(shape).width))+'px';
+   const w=Math.max(1,pen.measureText(shape).width),base=Math.min(40,innerWidth*.086,innerWidth*13/w);
+   const size=()=>Math.min(base,Math.floor((box.getBoundingClientRect().width-2)*40/w));
+   if(size()<Math.min(base,25))head.classList.add('ph-tight');
+   if(size()<Math.min(base,23)){head.classList.add('ph-small');nameSize(16);}
+   if(size()<18){head.classList.add('ph-mini');labels(true);nameSize(14);}
+   el.style.fontSize=Math.max(1,size())+'px';
   };
-  const watch=new MutationObserver(fit);watch.observe(el,{childList:true,characterData:true,subtree:true});
+  const watch=new MutationObserver(fit);
+  for(const node of [el,c.dayPctEl,...values])watch.observe(node,{childList:true,characterData:true,subtree:true});
   window.addEventListener('resize',fit);c.extraCleanup.push(()=>{watch.disconnect();window.removeEventListener('resize',fit)});
   fit();phSetInterval(p);
   for(const x of livePanels)if(x.ind){for(const i of ['stoch','oi','cvd'])x.ind[i]=true;queueLive(x);}
