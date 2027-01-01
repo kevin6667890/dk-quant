@@ -5,7 +5,7 @@ const HOUR = 3600000, MIN = 60000, T0 = Date.UTC(2027, 0, 4, 10, 20); // twenty 
 // A world of exchanges A, B, C. set(venue, bid, ask, size): price and depth; every tick quotes and books are sent again.
 function world(o = {}) {
   const w = { t: o.t || T0, paid: { A: [], B: [], C: [], A现货: [] }, m: {}, trades: [], events: [], spec: {}, alive: {} }, names = ['A', 'B', 'C'], fee = { A: .0005, B: .0005, C: .001, A现货: .001 };
-  w.make = () => E({ ...('steady' in o ? {} : { steady: 0 }), names, spot: { A现货: 'A' }, fee, spec: (v, c) => w.spec[v + c] === undefined ? { step: 1, min: 1, usd: 5 } : w.spec[v + c], alive: v => w.alive[v] !== false, log() { }, trade: x => w.trades.push(x), event: x => w.events.push(x) }); w.e = w.make();
+  w.make = () => E({ ...('steady' in o ? {} : { steady: 0 }), names, spot: { A现货: 'A' }, fee, off: w.off || o.off, spec: (v, c) => w.spec[v + c] === undefined ? { step: 1, min: 1, usd: 5 } : w.spec[v + c], alive: v => w.alive[v] !== false, log() { }, trade: x => w.trades.push(x), event: x => w.events.push(x) }); w.e = w.make();
   w.set = (v, bid, ask, size = 1e6, r, next, h) => { const x = w.m[v] ||= { r: 0, next: T0 + 40 * MIN, h: 8, vol: 5e6 }; x.b = [[bid, size]]; x.a = [[ask, size]]; if (r != null) x.r = r; if (next) x.next = next; if (h) x.h = h; };
   w.send = (books = true) => { for (const v in w.m) { const x = w.m[v]; while (x.next <= w.t) { w.paid[v].push([x.next, w.real ? x.r : 0]); x.next += x.h * HOUR; } w.e.quote(v, [['X', x.b[0][0], x.a[0][0], x.vol, x.r, x.next, x.h]], w.t); if (books) { w.e.levels(v, 'X', x.b, x.a, w.t, w.t); w.e.touch('X', v); } } };
   w.past = (gaps, base = 1) => { for (const v in w.m) { const p = base * Math.exp((gaps[v] || 0) / 100), h0 = Math.floor(w.t / HOUR), l = n => Array.from({ length: n }, (_, i) => i); w.e.history(v, 'X', l(75).map(i => [(h0 - i) * HOUR, p]), l(180).map(i => [(Math.floor(h0 / 4) - i) * 4 * HOUR, p]), w.t); } };
@@ -163,6 +163,14 @@ is('common step', [E.lot(1, 100), E.lot(.1, .01), E.lot(6, 4), E.lot(.001, 1000)
   const w = world(), sp = o => ({ step: 1, min: 1, usd: 5, ...o }); w.set('A', 1.02, 1.0202, 1e6, .002); w.set('B', .9998, 1, 1e6, -.001); w.spec.CX = sp({ rwa: true }); w.start(); w.past({}); w.go(9000); is('one exchange calls it a share: no', w.pos().length, 0); w.spec.CX = sp(); w.spec.BX = sp({ shutAt: w.t + 12 * HOUR }); w.go(9000); is('nothing new may be opened from tonight on: no', w.pos().length, 0); w.spec.BX = sp({ shutAt: w.t + 48 * HOUR }); w.go(9000); is('in two days: yes', w.pos('gap').length, 1); w.spec.BX = sp({ shutAt: w.t + HOUR }); w.go(20000); is('what is held is held on', w.pos('gap').length, 1);
   const p = w.pos('gap')[0]; p.rwa = true; const v = w.e.view(w.t); is('a share that is still held is not in the account', [v.rules[0].all, v.rules[0].open, v.shares.open, v.pos[0].w], [0, 0, 1, 1]); w.spec.AX = sp({ rwa: true }); w.set('A', 1.0004, 1.0006); w.go(3000); w.go(6 * MIN, 5000); is('but it is closed by its rule', [w.trades[0].why, w.trades[0].rwa], ['closed', 1]); const x = w.e.view(w.t); is('and counted apart', [x.rules[0].n, x.shares.n, x.shares.net > 0], [0, 1, true]);
   const e = w.make(), t = w.trades[0]; e.load({ v: E.RV, book: { gap: { hi: 9, dd: 99 } } }, [{ ...t, id: 1, net: -50, t1: 1000 }, { ...t, id: 2, rwa: 0, net: -7, t1: 2000 }], [[500, 0, 0, 0, 0, 0, 0], [1500, -51, 0, 0, 0, 0, 0]]); const y = e.view(w.t); is('the first night again, without them: account, fall and curve', [y.rules[0].net, y.rules[0].dd, y.shares.net, e.curve().map(p => p[1])], [-7, 7, -50, [0, -1]]);
+}
+// ---- Rules that are switched off ----
+{
+  const set = w => { w.set('A', 1.02, 1.0202, 1e6, .002); w.set('B', .9998, 1, 1e6, -.001); w.start(); w.past({}); w.go(9000); return w; }, off = ['gap', 'fund', 'spot'];
+  const on = set(world()), no = set(world({ off })); is('switched on it opens, switched off it does not', [on.pos('gap').length > 0, no.pos('gap').length + no.pos('fund').length + no.pos('spot').length, no.e.save().stat.signals > on.e.save().stat.signals], [true, 0, false]);
+  const n = on.pos().length, st = JSON.parse(JSON.stringify(on.e.save())); on.off = off; on.e = on.make(); on.e.load(st, [], []); is('what it held is still there', on.pos().length, n);
+  on.set('A', 1, 1.0002, 1e6, 0); on.set('B', .9998, 1, 1e6, 0); on.go(30 * MIN); is('and is closed by its own rule, and nothing new comes', [on.pos('gap').length, on.trades.some(t => t.rule === 'gap' && t.why)], [0, true]);
+  is('the page is told', on.e.view(on.t).rules.filter(r => r.hint.startsWith('已关')).map(r => r.k), off);
 }
 // ---- The exchanges' answers become real coins ----
 (async () => {
