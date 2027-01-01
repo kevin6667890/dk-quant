@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V184 · 全球行情终端</title>
+<title>V185 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2898,7 +2898,7 @@ function drawLive(c){if(!chartAlive(c))return;c.lastDraw=performance.now();const
  arr.forEach((b,i)=>{const xx=edge(i)+barW(i)/2,col=b.c>=b.o?up:dn;g.strokeStyle=DKPhoneTheme.ink(col);g.fillStyle=DKPhoneTheme.ink(col);if(!fast||i!==arr.length-1){g.beginPath();g.moveTo(xx,y(b.h));g.lineTo(xx,y(b.l));g.stroke();g.fillRect(edge(i),Math.min(y(b.o),y(b.c)),barW(i),Math.max(1,Math.abs(y(b.o)-y(b.c))));}});if(mk?.s)g.globalAlpha=.45;for(const [v,col] of overlays)line(v,col,y);g.restore();
  arr.forEach((b,i)=>{if(fast&&i===arr.length-1)return;g.fillStyle=DKPhoneTheme.ink(b.c>=b.o?up:dn);g.globalAlpha=.45;g.fillRect(edge(i),volBottom-b.v/maxV*(volBottom-volTop),barW(i),b.v/maxV*(volBottom-volTop));g.globalAlpha=1;});
  // V140: the volume of the last candle, or the one under the crosshair, on the scale beside the bars.
- let volText='';const paintVol=b=>{const t=compactNum(b.v),col=b.c>=b.o?up:dn;if(volText===t+col)return;volText=t+col;const y0=Math.max(bottom+10,volTop),mid=(y0+volBottom)/2,two=volBottom-y0>=32;g.save();g.clearRect(pw+1,y0,axis,volBottom-y0);g.textBaseline='middle';if(two){g.font='12px system-ui';g.fillStyle=DKPhoneTheme.ink('#8e8e8e');g.fillText('VOL',pw+4,mid-10);}g.font=(big?16:14)+'px system-ui';g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,pw+4,two?mid+7:mid,Math.max(1,axis-6));g.restore();};
+ let volText='';const paintVol=b=>{const t=compactNum(b.v),col=b.c>=b.o?up:dn;if(volText===t+col)return;volText=t+col;const y0=Math.max(bottom+10,volTop),mid=(y0+volBottom)/2;g.save();g.clearRect(pw+1,y0,axis,volBottom-y0);g.textBaseline='middle';g.font=(big?16:14)+'px system-ui';g.fillStyle=DKPhoneTheme.ink(col);g.fillText(t,pw+4,mid,Math.max(1,axis-6));g.restore();};
  paintVol(focus);
  if(!fast&&!c.offset&&price>=lo&&price<=hi){const yy=y(price);g.strokeStyle=DKPhoneTheme.ink('#9e9e9e');g.setLineDash([4,4]);g.beginPath();g.moveTo(0,yy);g.lineTo(pw,yy);g.stroke();g.setLineDash([]);}
  const oiStep=c.oiStep||300000,oiKey=[c.gen,c.bars.length,c.bars[0].t,c.bars.at(-1).t,Math.floor(Date.now()/oiStep)].join('|');
