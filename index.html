@@ -725,7 +725,6 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookratio .lc-bookstep{position:relative;flex:none;box-sizing:border-box;height:1.45em;min-height:0;margin:-.15em 0;padding:0 8px;border:0;border-radius:4px;background:#232323;color:#e2e2e2;font:inherit;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lc-bookstep::before{content:"";position:absolute;inset:-9px -14px}.lc-bookstep::after{content:"";display:inline-block;margin-left:5px;border:3.5px solid transparent;border-top-color:#8f8f8f;transform:translateY(2px)}.lc-bookstep[aria-expanded=true]{background:#2a2110;color:#f4c465}
 .lc-stepmenu{position:absolute;z-index:6;left:50%;transform:translateX(-50%);width:98px;padding:3px;border:1px solid #3d3d3d;border-radius:9px;background:#171717;box-shadow:0 10px 28px #000c}.lc-stepmenu button{display:block;width:100%;height:34px;min-height:0;border:0;border-radius:6px;background:none;color:#dcdcdc;font-size:15px;font-weight:600;line-height:1;font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer}.lc-stepmenu button[aria-checked=true]{background:#2a2110;color:#f4c465}
-.lc-bookpanel .lc-bookrow.far{opacity:.48}
 .lc-bookgrip{position:relative;flex:none;height:9px;margin:1px 0 -5px;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}.lc-bookgrip::before{content:"";position:absolute;inset:-9px 0 -12px;z-index:3}.lc-bookgrip::after{content:"";position:absolute;left:50%;top:3px;width:42px;height:4px;margin-left:-21px;border-radius:2px;background:#4b4b4b}.lc-bookgrip.on::after{background:#f4c465}
 .lc-bookratio-track{position:relative;height:5px;border-radius:3px;background:var(--down);overflow:hidden;margin-bottom:8px}
 .lc-bookpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -2335,7 +2334,7 @@ function bookFx(c,side){
    const H=l.h/depthRows(),flip=phoneMQ.matches&&l===L.a;
    l.bars.forEach((r,i)=>{
     if(i>=l.count)return;const j=flip?4-i:i,y=px(j*H),h=px((j+1)*H)-y,w=l.w*r.size.at(now);
-    g.globalAlpha=r.far?.0624:.13;g.fillStyle=DKPhoneTheme.ink(l.main);g.fillRect(l.left?0:l.w-w,y,w,h);
+    g.globalAlpha=.13;g.fillStyle=DKPhoneTheme.ink(l.main);g.fillRect(l.left?0:l.w-w,y,w,h);
     const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=DKPhoneTheme.ink(col[r.dir]);const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
    });
    const o=l.show.b==null?0:l.show.at(now);
