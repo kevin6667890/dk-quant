@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V185 · 全球行情终端</title>
+<title>V186 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -472,6 +472,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .market-liq .ml-split{align-items:baseline;gap:6px;font-size:clamp(11px,5cqw,14px)}.market-liq .ml-split .ml-v{display:inline;margin-left:2px;font-size:clamp(13px,7.1cqw,22px)}
 .market-liq .liq-stat b.long{font-size:clamp(20px,13cqw,38px)}
 .ml-window{position:absolute;top:13px;right:10px;font-size:clamp(17px,8.4cqw,24px);font-weight:600;line-height:1.2;color:#b0b0b0;white-space:nowrap}
+.ml-window{top:10px;font-size:14px}
+.ml-big{position:absolute;z-index:3;top:min(42px,15.4cqw);right:9px;display:flex;align-items:center;gap:4px;height:26px;min-height:0;padding:0;border:0;background:none;color:#9aa0a8;font:650 13px system-ui;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ml-big::before{content:"";position:absolute;inset:-9px -9px -7px -12px}
+.ml-big svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.ml-big[aria-pressed=true]{color:#f5c56b}.ml-big[aria-pressed=true] svg{fill:currentColor}
 </style>
 <style>
 /* V83: liquidation leaderboard, laid over the quote cards. No transitions or animations here. */
@@ -977,6 +982,7 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  #market-liq .liq-stat{width:calc(100% - var(--rank));padding:5px 12px 10px;flex:none;box-sizing:border-box}
  #market-liq .liq-stat b[data-ml-total]{font-size:clamp(24px,6.7vw,30px)}
  #market-liq .ml-split{flex-wrap:wrap;gap:2px}
+ #market-liq .ml-big{top:11px;right:12px;color:var(--ph-muted)}#market-liq .ml-big[aria-pressed=true]{color:var(--ph-gold)}
  #market-liq .ml-split,#market-liq .ml-v{font-size:clamp(11px,3.15vw,14px)}
  #market-liq .liq-stat canvas{height:70px}
  #market-liq .ph-rank{display:flex;flex-direction:column;justify-content:space-between;position:absolute;top:0;right:0;width:var(--rank);background:none;color:var(--ph-fg);border:0;border-left:1px solid var(--ph-line);border-bottom:1px solid var(--ph-line);padding:5px 10px;font-size:clamp(11px,3vw,14px);min-height:0;font-variant-numeric:tabular-nums}
@@ -3157,11 +3163,24 @@ const mlMoneyShort=n=>!Number.isFinite(n)?'—':'$'+(n<1000?(n<100?n.toFixed(2):
 function mlCount(el,v){if(!el)return;const from=el.mlV??0;if(el.mlTarget===v)return;el.mlTarget=v;cancelAnimationFrame(el.mlRaf);
  if(v<=from||reducedMotion.matches||document.hidden){el.mlV=v;const t=mlMoney(v);if(el.textContent!==t)el.textContent=t;return;}
  const t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/500),e=1-Math.pow(1-k,3);el.mlV=from+(v-from)*e;const t=mlMoney(el.mlV);if(el.textContent!==t)el.textContent=t;if(k<1)el.mlRaf=requestAnimationFrame(step);};el.mlRaf=requestAnimationFrame(step);}
-function mlPanel(isGlobal){return `<div class="liq-stat" role="button" tabindex="0" aria-label="切换强平统计时间：1 小时 / 4 小时 / 今日"><div><span class="ml-window" data-ml-window></span><b data-ml-total>$0</b><div class="ml-split"><span class="ml-long">多 <span class="ml-v" data-ml-long>$0</span></span><span class="ml-short">空 <span class="ml-v" data-ml-short>$0</span></span></div><div class="ml-ratio"><i data-ml-ratio></i></div></div><canvas data-ml-chart></canvas></div><div class="lc-liquid ml-rows" data-ml-rows>等待强平推送…</div>`;}
+// V186: the filter. The list alone then shows today's (Toronto) liquidations of half a million dollars and more; totals, bars and sounds stay those of all.
+// The server keeps the whole day (board.cjs, op huge); what comes meanwhile is added here at once.
+const ML_BIG=5e5,mlHuge=new Map();let mlBig=safeStorage.get('dk_liq_big')==='1',mlHugeDay=0,mlHugeGot=0;
+function mlHugeAdd(x){const day=marketDay().start;if(mlHugeDay!==day){mlHugeDay=day;mlHugeGot=0;mlHuge.clear();}if(x.orderOnly||!(x.amount>=ML_BIG)||x.t<day)return;const k=[x.venue,x.base,x.side,x.t,Math.round(x.amount)].join('|');if(!mlHuge.has(k))mlHuge.set(k,x.uid?x:{...x,uid:++mlUid});}
+function mlHugeAsk(){if(mlBig&&SV.ready&&!document.hidden)try{SV.ws.send('{"op":"huge"}');}catch{}}
+function mlHugeTake(q){if(q.day!==marketDay().start||!Array.isArray(q.l))return;for(const a of q.l)if(Array.isArray(a)&&/^[\w -]+$/.test(a[1])&&a[0]>0&&a[3]>0)mlHugeAdd({t:a[0],venue:a[1],base:mlBase(a[2]),symbol:String(a[2]),side:a[4]?'SELL':'BUY',amount:a[3],price:NaN});if(q.ready)mlHugeGot=q.day;}
+function mlSetBig(root,on){
+ mlBig=on;safeStorage.set('dk_liq_big',on?'1':'0');root.querySelector('[data-ml-big]').setAttribute('aria-pressed',String(on));
+ const el=root.querySelector('[data-ml-rows]');for(const k of ['mlDripTimer','mlTrimTimer']){clearTimeout(root[k]);root[k]=0;}
+ root.mlShown?.clear();root.mlQueued?.clear();if(root.mlQueue)root.mlQueue.length=0;root.mlMove=null;root.mlBeat=0;el.textContent='';el.scrollTop=0;mlHugeAsk();mlListUpdate(root,Date.now());
+}
+setInterval(mlHugeAsk,60000);document.addEventListener('visibilitychange',mlHugeAsk);
+function mlPanel(isGlobal){return `<div class="liq-stat" role="button" tabindex="0" aria-label="切换强平统计时间：1 小时 / 4 小时 / 今日"><div><span class="ml-window" data-ml-window></span><b data-ml-total>$0</b><div class="ml-split"><span class="ml-long">多 <span class="ml-v" data-ml-long>$0</span></span><span class="ml-short">空 <span class="ml-v" data-ml-short>$0</span></span></div><div class="ml-ratio"><i data-ml-ratio></i></div></div><canvas data-ml-chart></canvas><button type="button" class="ml-big" data-ml-big aria-pressed="${mlBig}" aria-label="只看今天 50 万美元以上的爆仓"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12L9.6 8v5.2L6.4 11.6V8z"/></svg>50万+</button></div><div class="lc-liquid ml-rows" data-ml-rows>等待强平推送…</div>`;}
 function mlSetWindow(root,w){mlWindow=w;safeStorage.set('dk_liq_window',String(w));cancelAnimationFrame(root.mlBarRaf);root.mlBarPx=null;mlPaint(root,Date.now());window.dkSeg?.();}
 function mlBind(root,base){root.mlBase=base;root.mlPaused=false;root.mlDirty=true;mlHoldList(root);
  const stat=root.querySelector('.liq-stat'),flip=()=>mlSetWindow(root,mlWindow===60?240:mlWindow===240?'day':60);
- stat.onclick=flip;stat.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}};}
+ stat.onclick=flip;stat.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flip();}};
+ const big=root.querySelector('[data-ml-big]');big.onclick=e=>{e.stopPropagation();mlSetBig(root,!mlBig);};big.onkeydown=e=>e.stopPropagation();}
 // Alert sound: every coin again since V84. Fixed thresholds and full volume; market-wide statistics are unchanged.
 //   ≥ $10K: one note · ≥ $250K: two notes · ≥ $1M: three low, thick notes · cascade: its own four-note call.
 //   Long liquidations (多单爆) fall in pitch, short liquidations (空单爆) rise.
@@ -3223,7 +3242,7 @@ async function mlPlay(p){
  ML.ringUntil=Date.now()+Math.max(700,(end-a.currentTime)*1000);mlSoundPaint(true);setTimeout(mlSoundPaint,ML.ringUntil-Date.now()+30);
  ML.playing.push(v);setTimeout(()=>{for(const o of oscs){try{o.disconnect();}catch{}}voice.disconnect();},(end-a.currentTime+.4)*1000);
 }
-function mlEvent(x){if(!ML.active||!x.symbol||!['SELL','BUY'].includes(x.side)||!Number.isFinite(x.t)||x.t<ML.start-120000||x.t>Date.now()+120000||!(x.price>0))return;const base=mlBase(x.base||x.symbol);if(!base)return;x.base=base;x.amount=Number.isFinite(x.amount)&&x.amount>0?x.amount:null;const key=x.id?[x.venue,x.symbol,x.side,x.id].join('|'):[x.venue,x.symbol,x.side,x.t,x.price,x.amount,x.qty].join('|');if(ML.seen.has(key))return;ML.seen.set(key,x.t);if(ML.seen.size>10000)ML.seen.delete(ML.seen.keys().next().value);x.uid=++mlUid;ML.rows.unshift(x);if(ML.rows.length>1000)ML.rows.length=1000;ML.version++;if(!ML.nudge)ML.nudge=setTimeout(()=>{ML.nudge=0;const r=$('market-liq');if(r&&!r.hidden&&ML.active&&!liveChart&&!document.hidden)mlListUpdate(r,Date.now());},60);if(x.orderOnly)return;const minute=Math.floor(x.t/60000);for(const b of ['all']){const k=[minute,b,x.venue,x.side].join('|');let v=ML.buckets.get(k);if(!v)ML.buckets.set(k,v={minute,base:b,venue:x.venue,side:x.side,n:0,amount:0,unknown:0});v.n++;v.amount+=x.amount||0;v.unknown+=x.amount===null?1:0;}mlDayAdd(x.t,x.side,x.amount||0);noteBig(x);if(!x.delayed&&Date.now()-x.t<15000&&x.amount>=SOUND.min)mlAlert(base,x.amount>=SOUND.big?3:x.amount>=SOUND.mid?2:1,x.side);mlCascade(x);}
+function mlEvent(x){if(!ML.active||!x.symbol||!['SELL','BUY'].includes(x.side)||!Number.isFinite(x.t)||x.t<ML.start-120000||x.t>Date.now()+120000||!(x.price>0))return;const base=mlBase(x.base||x.symbol);if(!base)return;x.base=base;x.amount=Number.isFinite(x.amount)&&x.amount>0?x.amount:null;const key=x.id?[x.venue,x.symbol,x.side,x.id].join('|'):[x.venue,x.symbol,x.side,x.t,x.price,x.amount,x.qty].join('|');if(ML.seen.has(key))return;ML.seen.set(key,x.t);if(ML.seen.size>10000)ML.seen.delete(ML.seen.keys().next().value);x.uid=++mlUid;mlHugeAdd(x);ML.rows.unshift(x);if(ML.rows.length>1000)ML.rows.length=1000;ML.version++;if(!ML.nudge)ML.nudge=setTimeout(()=>{ML.nudge=0;const r=$('market-liq');if(r&&!r.hidden&&ML.active&&!liveChart&&!document.hidden)mlListUpdate(r,Date.now());},60);if(x.orderOnly)return;const minute=Math.floor(x.t/60000);for(const b of ['all']){const k=[minute,b,x.venue,x.side].join('|');let v=ML.buckets.get(k);if(!v)ML.buckets.set(k,v={minute,base:b,venue:x.venue,side:x.side,n:0,amount:0,unknown:0});v.n++;v.amount+=x.amount||0;v.unknown+=x.amount===null?1:0;}mlDayAdd(x.t,x.side,x.amount||0);noteBig(x);if(!x.delayed&&Date.now()-x.t<15000&&x.amount>=SOUND.min)mlAlert(base,x.amount>=SOUND.big?3:x.amount>=SOUND.mid?2:1,x.side);mlCascade(x);}
 function mlTimer(fn,ms){const id=setTimeout(()=>{ML.timers.delete(id);fn();},ms);ML.timers.add(id);return id;}
 async function mlFetch(url,g){const c=new AbortController();ML.controllers.add(c);const id=setTimeout(()=>c.abort(),7000);try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!ML.active||g!==ML.gen)throw Error('stopped');return data;}finally{clearTimeout(id);ML.controllers.delete(c);}}
 function mlConnect(key,venue,url,subscribe,handle,ping,desc='',attempt=0){if(!ML.active)return;const gen=ML.gen;let ws;const rec={venue,desc,state:'连接中',ws:null,last:Date.now(),ping:0,watch:0};ML.links.set(key,rec);try{ws=new WebSocket(url);rec.ws=ws;}catch{rec.state='连接失败';mlTimer(()=>{if(ML.active&&gen===ML.gen)mlConnect(key,venue,url,subscribe,handle,ping,desc,attempt+1);},5000);return;}const active=()=>ML.active&&gen===ML.gen&&ML.links.get(key)===rec;ws.onopen=()=>{if(!active())return;rec.last=Date.now();rec.opened=rec.last;rec.state=subscribe?'等待确认':'已连接';if(subscribe)subscribe(ws,rec);if(ping)rec.ping=setInterval(()=>{if(ws.readyState===1)ws.send(ping());},20000);};ws.onmessage=async e=>{if(!active())return;rec.last=Date.now();if(e.data==='pong')return;let q;try{let raw=e.data;if(typeof raw!=='string'){if(venue!=='HTX'||typeof DecompressionStream==='undefined')return;raw=await new Response(raw.stream().pipeThrough(new DecompressionStream('gzip'))).text();}q=JSON.parse(raw);}catch{return;}if(!active())return;if(q.error||q.event==='error'||q.success===false){rec.state='订阅异常';rec.issue=String(q.error?.message||q.error?.msg||q.error||q.message||'订阅被拒绝').slice(0,160);return;}if(q.event==='subscribe'||q.event==='subscribed'||q.success===true&&q.op==='subscribe'){rec.state='已订阅';rec.issue='';return;}try{if(handle(q,rec))rec.state='收到事件';}catch{}};rec.watch=setInterval(()=>{if(!active())return;if(ws.readyState===0&&Date.now()-rec.last>25000||ping&&ws.readyState===1&&Date.now()-rec.last>70000)ws.close();},5000);ws.onerror=()=>{rec.state='连接异常';ws.close();};ws.onclose=()=>{clearInterval(rec.ping);clearInterval(rec.watch);if(!active())return;rec.state='重连中';mlTimer(()=>{if(active())mlConnect(key,venue,url,subscribe,handle,ping,desc,rec.opened&&Date.now()-rec.opened>60000?0:attempt+1);},!rec.opened&&attempt>=8&&[...ML.links.values()].some(r=>r!==rec&&r.ws?.readyState===1)?600000:Math.min(30000,2000*2**Math.min(attempt,4)));};}
@@ -3275,7 +3294,7 @@ function mlAdopt(d){
  const oldest=ML.rows.length?ML.rows[ML.rows.length-1].t:d.t;
  if(ML.rows.length<500)for(const x of mine.rows)if(x.t<Math.min(oldest,d.since))ML.rows.push(x);
  // V143: what is on the chart stays there; a new connection only adds what this page has missed (d.g: all large ones of ten minutes).
- for(const [venue,symbol,base,side,t,price,amount] of d.g||[])noteBig({venue,symbol,base:mlBase(base||symbol),side,t,price,amount});for(const x of ML.rows)noteBig(x);
+ for(const [venue,symbol,base,side,t,price,amount] of d.g||[])noteBig({venue,symbol,base:mlBase(base||symbol),side,t,price,amount});for(const x of ML.rows){noteBig(x);mlHugeAdd(x);}
  ML.since=Math.min(ML.since,mine.since);ML.version++;return true;
 }
 function mlServer(){
@@ -3289,13 +3308,14 @@ function mlServer(){
  try{ws=SV.ws=new WebSocket(ML_SERVER);}catch{gone();return;}
  ws.onmessage=e=>{
   if(SV.ws!==ws)return;SV.last=Date.now();SV.msgs=(SV.msgs||0)+1;let q;try{q=JSON.parse(e.data);}catch{return;}
-  if(q.k==='snap'){window.dkOff=!!q.off;if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct&&!(SV.bad>0))mlDirectStop();homeReady();if(liveChart)flowAsk();}
+  if(q.k==='snap'){window.dkOff=!!q.off;if(q.d)q.d.t=Math.min(q.d.t,Date.now());if(!mlAdopt(q.d))return;SV.ready=true;SV.tries=0;clearTimeout(SV.fallback);SV.fallback=0;if(ML.direct&&!(SV.bad>0))mlDirectStop();homeReady();mlHugeAsk();if(liveChart)flowAsk();}
   else if(q.k==='h'){
    // Late heartbeats, or a server that lost its main venues: also listen directly. Events seen twice count once.
    const bad=Date.now()-q.t>6000||q.bad;SV.bad=bad?Math.max(1,(SV.bad||0)+1):Math.min(-1,(SV.bad||0)-1);
    if(SV.ready&&SV.bad>=2)mlDirect();else if(SV.ready&&SV.bad<=-3&&ML.direct)mlDirectStop();
   }
   else if(q.k==='b'||q.k==='t'||q.k==='f')flowMessage(q);
+  else if(q.k==='huge')mlHugeTake(q);
   else if(q.k==='p')window.dkPush?.(q);
   else if(q.k==='y')window.dkSync?.(q);
   else if(q.k==='w')window.dkFollow?.(q);
@@ -3329,34 +3349,35 @@ function mlPaint(root,now){if(!root||root.hidden||!root.querySelector('[data-ml-
  mlListUpdate(root,now);}
 // Liquidation list: whatever has come within a beat (ML_BEAT_MS) goes in together, and the whole list slides down once by as many rows:
 // one movement for one row and for thirty, finished before the next begins. A finger or mouse resting on the list holds it.
-const ML_LIST_MAX=50,ML_BEAT_MS=250,ML_SLIDE_MS=200;let mlUid=0;
+const ML_LIST_MAX=50,ML_BEAT_MS=250,ML_SLIDE_MS=200;let mlUid=0;const mlMost=()=>mlBig?300:ML_LIST_MAX,mlCut=now=>mlBig?marketDay(now).start-1:now-30*60000;
 function phStrength(n){return n>=1e6?44:n>=5e5?35:n>=1e5?28:n>=1e4?21:n>=1e3?14:8.5}
 function mlRowHTML(x){const v=x.amount||0,col=x.side==='SELL'?'var(--down)':'var(--up)',tier=v>=1e6?4:v>=1e5?3:v>=1e4?2:v>=1e3?1:0,strength=['6%','15%','30%','48%','65%'][tier];return `<div class="liq-row liq-tier-${tier}" data-uid="${x.uid}" data-t="${x.t}" title="${esc(x.symbol)} · 价格 ${mlPrice(x.price)}" style="--liq-color:${col};--liq-strength:${strength};--ph-strength:${phStrength(v)}%;--ph-money:${x.side==='SELL'?'#00684b':'#be1537'}"><span><em class="ml-sym">${esc(x.base)}</em><small style="color:${col}">${x.venue} ${x.side==='SELL'?'多':'空'}</small></span><span title="${x.orderOnly?'强平挂单':x.delayed?'延迟':x.estimated&&x.amount!==null?'估算金额':x.amount===null?'面值未知':''}"><strong>${mlMoneyShort(x.amount)}</strong>${x.orderOnly?'<small>挂单</small>':x.delayed?'<small>延迟</small>':x.amount===null?'<small>未知</small>':''}</span><span>${nowTime(x.t)}</span></div>`}
 function mlListUpdate(root,now){
  const el=root.querySelector('[data-ml-rows]');if(!el||root.mlPaused||root.mlHold)return;
- const base=root.mlBase||'all',cut=now-30*60000,want=[];
- for(const x of ML.rows){if((base==='all'||x.base===base)&&x.t>cut){want.push(x);if(want.length>=120)break;}}
- want.sort((a,b)=>b.t-a.t);want.length=Math.min(want.length,ML_LIST_MAX);
+ const base=root.mlBase||'all',cut=mlCut(now),want=[];
+ if(mlBig){if(mlHugeDay!==cut+1){mlHugeAdd({});mlHugeAsk();}for(const x of mlHuge.values())if((base==='all'||x.base===base)&&x.t>cut)want.push(x);}
+ else for(const x of ML.rows){if((base==='all'||x.base===base)&&x.t>cut){want.push(x);if(want.length>=120)break;}}
+ want.sort((a,b)=>b.t-a.t);want.length=Math.min(want.length,mlMost());
  const shown=root.mlShown||(root.mlShown=new Set()),queued=root.mlQueued||(root.mlQueued=new Set()),queue=root.mlQueue||(root.mlQueue=[]),keep=new Set(want.map(x=>x.uid));
  for(const x of want.filter(x=>!shown.has(x.uid)&&!queued.has(x.uid)).sort((a,b)=>a.t-b.t)){queued.add(x.uid);queue.push(x);}
  // V131: rows that new ones push out stay until these have slid in (mlTrim). Taken away first, they left their place black for the length of the slide.
  if(root.mlMove?.playState!=='running')for(const node of [...el.querySelectorAll('.liq-row')]){const u=+node.dataset.uid;if(!keep.has(u)&&(!queue.length||+node.dataset.t<=cut)){node.remove();shown.delete(u);}}
- if(!el.querySelector('.liq-row')&&!queue.length){if(el.textContent!=='尚未收到符合条件的事件')el.textContent='尚未收到符合条件的事件';return;}
+ if(!el.querySelector('.liq-row')&&!queue.length){const say=!mlBig?'尚未收到符合条件的事件':mlHugeGot===mlHugeDay?'今天还没有 50 万以上的爆仓':SV.ready||!ML.direct?'正在读取今天的大单…':'服务器没连上，只能看到刚收到的大单';if(el.textContent!==say)el.textContent=say;return;}
  if(!root.mlDripTimer&&queue.length)mlDrip(root);
 }
-function mlTrim(root,el){clearTimeout(root.mlTrimTimer);root.mlTrimTimer=0;while(el.children.length>ML_LIST_MAX){const last=el.lastElementChild;root.mlShown.delete(+last.dataset.uid);last.remove();}}
+function mlTrim(root,el){clearTimeout(root.mlTrimTimer);root.mlTrimTimer=0;while(el.children.length>mlMost()){const last=el.lastElementChild;root.mlShown.delete(+last.dataset.uid);last.remove();}}
 function mlDrip(root){
  root.mlDripTimer=0;const el=root.querySelector('[data-ml-rows]'),queue=root.mlQueue||[];
  if((root.id==="market-liq"&&(liveChart||document.hidden))||!el||!queue.length||root.mlPaused||root.mlHold)return;
  const wait=Math.max((root.mlBeat||0)+ML_BEAT_MS-performance.now(),root.mlMove?.playState==='running'?20:0);if(wait>0){root.mlDripTimer=setTimeout(()=>mlDrip(root),wait);return;}
  root.mlBeat=performance.now();if(root.mlTrimTimer)mlTrim(root,el);const old=new Map();if(!el.querySelector('.liq-row'))el.textContent='';else[...el.children].forEach((n,i)=>old.set(n,i));
- const cut=Date.now()-30*60000,fresh=[];
+ const cut=mlCut(Date.now()),fresh=[];
  for(const x of queue.splice(0)){root.mlQueued.delete(x.uid);if(x.t<=cut)continue;
   const t=document.createElement('template');t.innerHTML=mlRowHTML(x);const node=t.content.firstElementChild;
   // newest first, even when a delayed venue reports an older event
   let before=null;for(const c of el.children){if(+c.dataset.t<x.t){before=c;break;}}
   el.insertBefore(node,before);root.mlShown.add(x.uid);fresh.push(node);}
- const rows=[...el.children];if(!fresh.length||!old.size||!rows.slice(0,ML_LIST_MAX).some(n=>old.has(n))){mlTrim(root,el);return;} // the first filling, or everything new after an absence: just there
+ const rows=[...el.children];if(!fresh.length||!old.size||!rows.slice(0,mlMost()).some(n=>old.has(n))){mlTrim(root,el);return;} // the first filling, or everything new after an absence: just there
  for(const n of fresh){n.classList.add('enter');n.addEventListener('animationend',()=>n.classList.remove('enter'),{once:true});}
  if(reducedMotion.matches||!el.clientHeight){mlTrim(root,el);return;}
  clearTimeout(root.mlTrimTimer);root.mlTrimTimer=setTimeout(()=>mlTrim(root,el),ML_SLIDE_MS+30);

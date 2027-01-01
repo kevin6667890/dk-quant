@@ -4,14 +4,14 @@
 // Hyperliquid comes by the hour and late (hl.cjs), so its hours are counted apart and an hour read again replaces itself. Hours
 // before the first record of the other venues are left out, or it would stand alone there.
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), readline = require('readline');
-const DAYS = 7, TOP = 8, COINS = 12;
+const DAYS = 7, TOP = 8, COINS = 12, HUGE = 5e5, MOST = 300; // from HUGE dollars on every single one is kept, for the page's filter
 // 1000PEPE, SHIB1000 and the like are the same coin as PEPE, SHIB.
 const coin = b => b === 'ANTHROPIC' ? 'ANT' : b.replace(/^(10{3,6}|1M)(?=[A-Z])/, '').replace(/(?<=[A-Z])1000$/, '');
 
 // api: { dir, log, dayOf(t) -> { start, end } }
 module.exports = function createBoard(api) {
   const days = new Map(), late = new Map(), cache = new Map(); let ready = false, first = null;
-  const blank = () => ({ all: [0, 0, 0, 0], v: new Map(), c: new Map(), top: [] });
+  const blank = () => ({ all: [0, 0, 0, 0], v: new Map(), c: new Map(), top: [], huge: [] });
   const put = (a, long, usd) => { a[long ? 0 : 1] += usd; a[2]++; if (usd > a[3]) a[3] = usd; };
   const row = (m, k) => m.get(k) || (m.set(k, [0, 0, 0, 0]), m.get(k));
   function bounds() { // newest first
@@ -25,6 +25,7 @@ module.exports = function createBoard(api) {
   }
   function into(d, t, venue, base, side, usd) {
     const v = usd > 0 ? usd : 0, long = side === 'SELL', c = coin(base); put(d.all, long, v); put(row(d.v, venue), long, v); put(row(d.c, c), long, v);
+    if (v >= HUGE) { d.huge.push([t, venue, base, Math.round(v), long ? 1 : 0]); if (d.huge.length > 4 * MOST) d.huge = d.huge.sort((a, b) => b[0] - a[0]).slice(0, MOST); }
     if (v > 0 && (d.top.length < TOP || v > d.top.at(-1)[3])) { d.top.push([t, venue, c, v, long ? 1 : 0]); d.top.sort((a, b) => b[3] - a[3]); d.top.length = Math.min(TOP, d.top.length); }
   }
   async function hour(t, file) {
@@ -68,9 +69,14 @@ module.exports = function createBoard(api) {
     const c = best(o.c), text = JSON.stringify({ k: 'board', d, ready, hl: late.size ? Math.max(...late.keys()) + 3600000 : undefined, hlPart: soon.all[2] || undefined, from: use.at(-1).start, to: Math.min(Date.now(), use[0].end), first, all: o.all.map(Math.round), v: best(o.v), c: c.slice(0, COINS), coins: c.length, top: o.top.sort((a, b) => b[3] - a[3]).slice(0, TOP).map(x => [x[0], x[1], x[2], Math.round(x[3]), x[4]]) });
     cache.set(d, { at: Date.now(), text }); return text;
   }
+  // Today's large ones, newest first. Hyperliquid's come with their hour's file.
+  function huge() {
+    const b = refresh()[0], l = [...(days.get(b.start)?.huge || [])]; for (const [t, d] of late) if (t >= b.start && t < b.end) l.push(...d.huge);
+    return JSON.stringify({ k: 'huge', ready, day: b.start, l: l.sort((x, y) => y[0] - x[0]).slice(0, MOST) });
+  }
   return {
     load, hour, part, first: () => first, add: x => count(x.t, x.venue, x.base, x.side, x.amount, x.orderOnly),
-    message(ws, q) { if (q.op !== 'board') return false; if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(answer([0, 1, 7].includes(q.d) ? q.d : 0)); return true; },
+    message(ws, q) { if (q.op === 'huge') { if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(huge()); return true; } if (q.op !== 'board') return false; if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(answer([0, 1, 7].includes(q.d) ? q.d : 0)); return true; },
     status: () => ({ ready, days: days.size, first: first && new Date(first).toISOString(), today: Math.round((days.get(refresh()[0].start)?.all || [0, 0]).slice(0, 2).reduce((a, b) => a + b, 0)) }),
   };
 };

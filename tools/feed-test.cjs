@@ -27,5 +27,12 @@ const told = [], sent = [], Q = require('../server/quotes.cjs')({ connect: (k, n
     for (const s of ['BTCUSDT', 'ETHUSDT']) [5, 9, 2, 6].forEach((p, i) => conn['q:' + s].handle({ data: { e: 'aggTrade', s, p: String(p), T: Date.now(), a: i, l: i } })); await new Promise(r => setTimeout(r, 250));
     is('of a tenth of a second the high, the low and the last price', sent.map(q => q.x.map(([s, f]) => [s, f.map(x => x[0])])), [[['BTCUSDT', [9, 2, 6]], ['ETHUSDT', [9, 2, 6]]]]); is('and the coin with an alert goes to the phones', told, [['ETHUSDT', 9], ['ETHUSDT', 2], ['ETHUSDT', 6]]);
   }
+  { // ---- board.cjs: today's large ones ----
+    const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'dk-board-')), now = Date.now(), start = now - 3600000, row = (t, v, b, usd, f = 0) => JSON.stringify([t, v, b + 'USDT', b, 'SELL', 1, 1, usd, f, 5]), day = new Date(now).toISOString().slice(0, 10);
+    fs.writeFileSync(path.join(d, day + '.jsonl'), [row(now - 50000, 'Binance', 'BTC', 600000.4), row(now - 40000, 'OKX', 'ETH', 499999), row(now - 30000, 'OKX', 'ETH', 900000, 1), row(now - 7200000, 'OKX', 'OLD', 900000), row(now - 20000, 'Bitfinex', 'ETH', 900000)].join('\n') + '\n');
+    const hl = path.join(d, 'hl.gz'); fs.writeFileSync(hl, require('zlib').gzipSync(row(now - 45000, 'Hyperliquid', 'HYPE', 700000) + '\n')); const B = require('../server/board.cjs')({ dir: d, log() { }, dayOf: t => t >= start ? { start, end: start + 864e5 } : { start: start - 864e5 * Math.ceil((start - t) / 864e5), end: start - 864e5 * Math.floor((start - t) / 864e5) - 0 } });
+    await B.load(); await B.hour(now - 50000, hl); await B.hour(now - 50000, hl); B.add({ t: now, venue: 'Bybit', base: 'SOL', side: 'BUY', amount: 5e5 }); B.add({ t: now, venue: 'Bybit', base: 'SOL', side: 'BUY', amount: 4e5 });
+    let got; is('asked for', B.message({ readyState: 1, bufferedAmount: 0, send: t => got = JSON.parse(t) }, { op: 'huge' }), true); is('half a million and more, of today, newest first, an hour read twice once', got.l.map(x => [x[1], x[2], x[3], x[4]]), [['Bybit', 'SOL', 500000, 0], ['Hyperliquid', 'HYPE', 700000, 1], ['Binance', 'BTC', 600000, 1]]);
+  }
   console.log(wrong ? wrong + ' wrong' : 'all right'); process.exit(wrong ? 1 : 0);
 })();
