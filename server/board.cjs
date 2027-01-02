@@ -21,8 +21,15 @@ module.exports = function createBoard(api) {
   const refresh = () => { const now = Date.now(); if (!list.length || now >= list[0].end) { list = bounds(); for (const m of [days, late]) for (const k of m.keys()) if (k < list.at(-1).start) m.delete(k); } return list; };
   function count(t, venue, base, side, usd, orderOnly) {
     if (venue === 'Bitfinex' || orderOnly || !base) return; const b = refresh().find(x => t >= x.start && t < x.end); if (!b) return;
-    let d = days.get(b.start); if (!d) days.set(b.start, d = blank()); into(d, t, venue, base, side, usd);
+    let d = days.get(b.start); if (!d) days.set(b.start, d = blank()); into(d, t, venue, base, side, usd); quarter(t, base, side, usd);
   }
+  // Per coin and quarter of an hour, for the last 50 hours (story.cjs). Without Hyperliquid, which comes late.
+  const spells = new Map(), QUARTER = 900000;
+  function quarter(t, base, side, usd) {
+    const k = Math.floor(t / QUARTER); if (!(usd > 0) || t < Date.now() - 50 * 3600000) return; let m = spells.get(k); if (!m) { spells.set(k, m = new Map()); for (const x of spells.keys()) if (x < Date.now() / QUARTER - 200) spells.delete(x); }
+    const c = coin(base), a = m.get(c) || [0, 0]; a[side === 'SELL' ? 0 : 1] += usd; m.set(c, a);
+  }
+  function spell(base, from, to) { const c = coin(base), o = [0, 0]; for (const [k, m] of spells) if (k * QUARTER >= from && k * QUARTER < to) { const a = m.get(c); if (a) { o[0] += a[0]; o[1] += a[1]; } } return o; } // [longs, shorts] in dollars
   function into(d, t, venue, base, side, usd) {
     const v = usd > 0 ? usd : 0, long = side === 'SELL', c = coin(base); put(d.all, long, v); put(row(d.v, venue), long, v); put(row(d.c, c), long, v);
     if (v >= HUGE) { d.huge.push([t, venue, base, Math.round(v), long ? 1 : 0]); if (d.huge.length > 4 * MOST) d.huge = d.huge.sort((a, b) => b[0] - a[0]).slice(0, MOST); }
@@ -75,7 +82,7 @@ module.exports = function createBoard(api) {
     return JSON.stringify({ k: 'huge', ready, day: b.start, l: l.sort((x, y) => y[0] - x[0]).slice(0, MOST) });
   }
   return {
-    load, hour, part, first: () => first, add: x => count(x.t, x.venue, x.base, x.side, x.amount, x.orderOnly),
+    load, hour, part, spell, first: () => first, add: x => count(x.t, x.venue, x.base, x.side, x.amount, x.orderOnly),
     message(ws, q) { if (q.op === 'huge') { if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(huge()); return true; } if (q.op !== 'board') return false; if (ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(answer([0, 1, 7].includes(q.d) ? q.d : 0)); return true; },
     status: () => ({ ready, days: days.size, first: first && new Date(first).toISOString(), today: Math.round((days.get(refresh()[0].start)?.all || [0, 0]).slice(0, 2).reduce((a, b) => a + b, 0)) }),
   };
