@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V190 · 全球行情终端</title>
+<title>V191 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -4096,15 +4096,31 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  $('diag-copy').onclick=async()=>{const t=diagText();try{await navigator.clipboard.writeText(t);toast('诊断已复制')}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{document.execCommand('copy');toast('诊断已复制')}catch{toast('复制失败，请手动选择文字')}a.remove();}};
  $('diag-clear').onclick=()=>{write(LOG,[]);box.textContent=diagText();};
  // ---- forced refresh + update check ----
+ // Registration is independent of notification support or permission.
+ const homeWorker=(async()=>{
+  try{
+   const sw=navigator.serviceWorker;if(!sw)return false;
+   const seed=!sw.controller;
+   await sw.register('sw.js');
+   const reg=await sw.ready;
+   return await new Promise(resolve=>{
+    const ch=new MessageChannel();
+    const finish=v=>{clearTimeout(timer);ch.port1.close();resolve(v)};
+    const timer=setTimeout(()=>finish(false),1200);
+    ch.port1.onmessage=e=>finish(e.data===true);
+    reg.active.postMessage({type:'dk-home',seed},[ch.port2]);
+   });
+  }catch{return false}
+ })();
  const btn=$('reload');
- async function get(url,cache){const a=new AbortController(),t=setTimeout(()=>a.abort(),8000);try{const r=await fetch(url,{cache,signal:a.signal});return r.ok?await r.text():null}catch{return null}finally{clearTimeout(t)}}
+ async function get(url,cache){const a=new AbortController(),t=setTimeout(()=>a.abort(),8000);try{const r=await fetch(url,{cache,signal:a.signal,headers:cache==='reload'&&url===location.pathname?{'X-DK-Renew':'1'}:{}});return r.ok?await r.text():null}catch{return null}finally{clearTimeout(t)}}
  async function latest(){const m=(await get(location.pathname+'?check='+Date.now(),'no-store'))?.match(/<title>\s*(V\d+)/);return m?m[1]:null}
  // The plain URL has its own cache entry, and iPadOS reopens that one: refresh it too, or an old build comes back.
  // Every address this page has been opened with (home-screen icons may keep an old ?N) has a separate entry.
  const fromRefresh=/[?&]v=/.test(location.search),entries=new Set([location.pathname,location.pathname.replace(/[^/]*$/,''),location.pathname.replace(/[^/]*$/,'index.html'),location.pathname+'?40',...(read('dk_entries')||[])]);
  if(!/[?&](v|check)=/.test(location.search)&&location.search.length<40)entries.add(location.pathname+location.search);
  write('dk_entries',[...entries].slice(-8));
- const renew=()=>Promise.all([...entries].slice(-8).map(u=>get(u,'reload')));
+ const renew=()=>Promise.all([...new Set([location.pathname,...[...entries].slice(-8)])].map(u=>get(u,'reload')));
  // The refresh button of an older build does not renew them, so the new build does it on arrival.
  if(fromRefresh)renew();
  async function go(v,quiet){saveLive();await renew();write('dk_reload',{from:CUR,to:v||'',t:Date.now(),quiet:!!quiet});leaving=true;beat(true);window.dkKeepLook?.();location.replace(location.pathname+'?v='+Date.now()+location.hash);}
@@ -4113,7 +4129,8 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   btn.classList.add('has-update');btn.title='有新版本 '+v+'，点击刷新';
   // On opening only: move to the newer build once per version per 10 minutes, so a stale cache can never loop.
   // V144: on a phone the new build is fetched and waits for the next opening; opening twice in a row was a second black flash.
-  if(phoneMQ.matches){renew();return;}
+  // A controlled iPad also picks the new version up on its next navigation.
+  if(phoneMQ.matches||await Promise.race([homeWorker,new Promise(r=>setTimeout(()=>r(false),1800))])){renew();return;}
   const last=read('dk_auto_update');if(opening!==true||last?.v===v&&Date.now()-last.t<600000)return;
   write('dk_auto_update',{v,t:Date.now()});btn.classList.add('spin');go(v);}
  check(true);setInterval(check,300000);
