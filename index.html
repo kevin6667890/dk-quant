@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V188 · 全球行情终端</title>
+<title>V189 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1094,6 +1094,75 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-route>button::before,.ph-head .ph-depth-title .lc-bookstep::after{content:'';width:12px;height:10px;flex:none;background:linear-gradient(currentColor,currentColor) 0 0/12px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 0 4px/9px 1.5px no-repeat,linear-gradient(currentColor,currentColor) 0 8px/5px 1.5px no-repeat}
  .ph-head .ph-depth-title .lc-bookstep::after{order:-1;border:0;margin:0}
  .ph-head .ph-depth-title{height:40px;box-sizing:border-box;padding:0 6px;border-bottom:1px solid var(--ph-line)}
+}
+</style>
+<script>
+(() => {
+ const root=document.documentElement;
+ if(!(navigator.maxTouchPoints||matchMedia('(any-pointer:coarse)').matches))return;
+ root.classList.add('dk-touch');
+ const vp=document.querySelector('meta[name=viewport]');
+ vp.content+=',maximum-scale=1,user-scalable=no';
+ const editable='input,textarea,[contenteditable=true],[data-dk-copy],.ac-h [data-wallet]';
+ document.addEventListener('copy',e=>{
+  const sel=getSelection(),a=sel?.anchorNode?.parentElement?.closest('.ac-h [data-wallet]');
+  if(!a||sel.isCollapsed||!a.contains(sel.focusNode)||!e.clipboardData)return;
+  e.clipboardData.setData('text/plain',a.dataset.wallet);e.preventDefault();
+ });
+ document.addEventListener('contextmenu',e=>{
+  if(!e.target.closest(editable))e.preventDefault();
+ });
+ // Stop native page zoom, leaving chart pointer events and tap timing alone.
+ document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+ document.addEventListener('touchmove',e=>{
+  if(e.touches.length>1&&e.cancelable&&!e.target.closest('.lc-canvas'))e.preventDefault();
+ },{passive:false});
+ const vv=window.visualViewport;
+ let frame;
+ function reveal(){
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(()=>{
+   const field=document.activeElement;
+   const editing=field?.matches('input,textarea,[contenteditable=true]');
+   // Give the last field in a fixed scroll panel room to clear the keyboard.
+   const inset=editing&&vv?Math.max(0,innerHeight-vv.height-vv.offsetTop):0;
+   if(inset>60)root.style.setProperty('--dk-keyboard',inset+'px');
+   else root.style.removeProperty('--dk-keyboard');
+   if(!editing)return;
+   const r=field.getBoundingClientRect(),top=vv?.offsetTop||0,bottom=top+(vv?.height||innerHeight);
+   if(r.top<top+8||r.bottom>bottom-8)field.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+   // A fixed modal can extend below the software keyboard even after scrollIntoView.
+   for(let p=field.parentElement;p&&p!==document.body;p=p.parentElement){
+    if(!/auto|scroll/.test(getComputedStyle(p).overflowY))continue;
+    const b=field.getBoundingClientRect(),box=p.getBoundingClientRect();
+    const delta=Math.max(0,b.bottom-Math.min(bottom,box.bottom)+8)||Math.min(0,b.top-Math.max(top,box.top)-8);
+    if(!delta)break;
+    p.scrollTop+=delta;
+   }
+  });
+ }
+ document.addEventListener('focusin',reveal);
+ document.addEventListener('focusout',reveal);
+ vv?.addEventListener('resize',reveal);
+ vv?.addEventListener('scroll',reveal);
+})();
+</script>
+<style>
+html.dk-touch,html.dk-touch body{overscroll-behavior:none;touch-action:pan-x pan-y}
+html.dk-touch{overflow-x:hidden;overflow-y:auto}
+html.dk-touch body{overflow:visible;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dk-touch :is(input,textarea,[contenteditable=true],[data-dk-copy],.ac-h [data-wallet]){
+ -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
+}
+.dk-touch :is(input,textarea,[contenteditable=true]){font-size:max(16px,1em)!important}
+html.dk-touch[style*="--dk-keyboard"] :is(.settings-box,#pnl-dialog,#liq-board):focus-within{
+ padding-bottom:calc(var(--dk-keyboard) + 20px)!important
+}
+.dk-touch .ac-h [data-wallet]{-webkit-user-select:all;user-select:all}
+.dk-touch :is(.settings-box,#pnl-dialog,#liq-board,.ml-rows,#grid,.lc-tape,.lc-liquid){overscroll-behavior:none}
+@media (max-width:600px) and (max-device-width:600px){
+ html.dk-touch,html.dk-touch body{height:100dvh;min-height:0;overflow:hidden}
+ html.dk-touch body{position:fixed;inset:0}
 }
 </style>
 </head>
@@ -4644,7 +4713,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  function render(text=''){
   const msg=note?`<p class="push-msg">${esc(note)}</p>`:'';
   if(!S){box.innerHTML='<p class="push-msg">币种、收藏的账户这些设置，在一台上改了，其他设备跟着变。</p>'+(typing?`<div class="push-row"><input type="text" inputmode="numeric" maxlength="7" autocomplete="off" placeholder="6 位配对码" aria-label="配对码" value="${esc(text)}" style="flex:1;letter-spacing:.2em"><button type="button" class="action primary" data-s="join">配对</button><button type="button" class="action" data-s="back">取消</button></div><p class="push-msg">这台设备的设置会换成那一台的。</p>`:'<div class="diag-actions"><button type="button" class="action primary" data-s="start">以这台为准，开启同步</button><button type="button" class="action" data-s="type">我有配对码</button></div>')+msg;}
-  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:var(--dk-gold,#ffd27a)">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。零点净值加密后会传，没在零点开着的设备靠它算今日盈亏。</p>';
+  else box.innerHTML=`<p class="push-msg">${on?'同步已开启':'正在连接…'} · ${S.n} 台设备</p>`+(code?`<p class="push-msg">在另一台设备打开“设置 → 设备同步 → 我有配对码”，输入：</p><p data-dk-copy style="font:750 34px system-ui;letter-spacing:.18em;margin:6px 0;color:var(--dk-gold,#ffd27a)">${code.text.slice(0,3)} ${code.text.slice(3)}</p><p class="push-msg">5 分钟内有效，只能用一次。</p>`:'')+`<div class="diag-actions"><button type="button" class="action primary" data-s="code">${code?'换一个配对码':'添加设备'}</button><button type="button" class="action" data-s="leave">这台退出同步</button></div>`+msg+'<p class="push-msg">各种周期、卡片位置、持仓、成本价、交易所密钥和推送规则不同步，各台自己管。零点净值加密后会传，没在零点开着的设备靠它算今日盈亏。</p>';
   if(typing&&!S)box.querySelector('input').onkeydown=e=>{if(e.key==='Enter')join();};
  }
  box.onclick=e=>{const a=e.target.closest('[data-s]')?.dataset.s;if(!a)return;holding=0;if(a==='start')start();else if(a==='type'){typing=true;note='';render();box.querySelector('input').focus();}else if(a==='back'){typing=false;note='';render();}else if(a==='join')join();else if(a==='code'){note='';post({a:'code'});}else if(a==='leave'){if(!confirm('这台设备退出同步？设置会留在这里，但不再跟着变。'))return;if(on)post({a:'leave'});S=seen=mine=null;window.dkPnl?.far(null);on=false;code=null;note='';safeStorage.set('dk_sync','null');render();}};
