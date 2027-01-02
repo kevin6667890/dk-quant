@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 79;
+const VERSION = 80;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -276,7 +276,7 @@ const download = require('./download.cjs')({ log, late: d => hl.files().filter((
   const now = Date.now(), name = t => { const q = parts(t); return [q.year, q.month, q.day].map(v => String(v).padStart(2, '0')).join('-'); }, l = [dayOf(now)], back = () => l.unshift(dayOf(l[0].start - 3600000));
   if (kind === '1') { back(); l.pop(); } else if (kind === '7') while (l.length < 7) back(); else if (kind !== '0') { const m = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== m) { l.shift(); break; } } if (kind === 'l') { l.length = 1; back(); l.pop(); const p = name(l[0].start + 3600000).slice(0, 7); while (l.length < 32) { back(); if (name(l[0].start + 3600000).slice(0, 7) !== p) { l.shift(); break; } } } }
   return l.map(d => ({ ...d, day: name(d.start + 3600000) })); } });
-const sync = require('./sync.cjs')({ file: path.join(path.dirname(FILE), 'sync.json'), log, sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
+const sync = require('./sync.cjs')({ keep: ['0xf08193e61aedd3139bcb0c95c773e3c65de9e39e'], file: path.join(path.dirname(FILE), 'sync.json'), log, sendTo: (c, text) => { if (c.readyState === 1) c.send(text); } });
 const hyper = require('./hyper.cjs'), snap = side({ log, name: 'snap', files: ['snap-run.cjs'], env: 'DK_SNAP', dir: path.dirname(FILE), first: 90000, off: hyper.LIVE || !!process.env.DK_NO_SNAP });
 const whales = !hyper.LIVE ? hyper.quiet(snap) : require('./whales.cjs')({ connect, log, clients: () => wss.clients, dir: path.join(path.dirname(FILE), 'whales'), version: VERSION, liq: x => event(x), tap: t => flow.tap('Hyperliquid', t.coin, t.tid, t.px, t.sz, t.time, t.side === 'B') });
 const traders = require('./traders.cjs')({ log, dir: path.join(path.dirname(FILE), 'traders'), ask: b => whales.low(b), holding: u => whales.holding(u), live: () => live });

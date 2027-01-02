@@ -8,6 +8,8 @@ const FIELDS = ['symbols', 'order', 'move', 'period', 'liqw', 'bookoff', 'marks'
 module.exports = function createSync(api) {
   const J = JSON.stringify, groups = new Map(), codes = new Map(), live = new Map(), stat = { saved: 0, joined: 0 }; let dirty = false, tries = [], made = [];
   try { for (const [id, g] of Object.entries(JSON.parse(fs.readFileSync(api.file, 'utf8')))) groups.set(id, g); } catch { }
+  // Accounts the owner asked to have kept, added once and only while there is one group, his. Taken out by him, they stay out.
+  let given = 0; if (groups.size === 1) for (const g of groups.values()) for (const u of api.keep || []) { if (g.given?.includes(u)) { given++; continue; } const l = Array.isArray(g.set.fav) ? g.set.fav : []; if (!l.includes(u)) { if (l.length >= 30) { api.log('favourites are full'); continue; } g.set.fav = [u, ...l]; } (g.given ||= []).push(u); given++; dirty = true; }
   const idOf = key => crypto.createHash('sha256').update('dk-sync ' + key).digest('hex'), members = id => live.get(id) || live.set(id, new Set()).get(id);
   function save() { if (!dirty) return; dirty = false; try { fs.writeFileSync(api.file + '.tmp', J(Object.fromEntries(groups)), { mode: 0o600 }); fs.renameSync(api.file + '.tmp', api.file); } catch (e) { api.log('sync not saved', e.message); } }
   setInterval(save, 5000).unref();
@@ -37,5 +39,5 @@ module.exports = function createSync(api) {
     }
     return true;
   }
-  return { message, closed: leave, save, status: () => ({ groups: groups.size, online: [...live.values()].reduce((a, m) => a + m.size, 0), ...stat }) };
+  return { message, closed: leave, save, status: () => ({ groups: groups.size, given, online: [...live.values()].reduce((a, m) => a + m.size, 0), ...stat }) };
 };
