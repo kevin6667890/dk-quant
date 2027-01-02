@@ -12,9 +12,9 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 写法：
 - 大白话，短句，像朋友聊天，不端着，不用“投资者”“市场情绪”“多空博弈”这种套话。
 - title：一句话，16 个字以内，讲最要紧的那件事和现在的状态。
-- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字。按时间顺序，重点放在最大的那一两波，小波动不用报流水账。最后一段讲现在的位置：价格、头上脚下的均线。
+- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。按时间顺序，重点放在最大的那一两波，小波动不用报流水账。最后一段讲现在的位置：价格，MA60、MA200 和布林中轨在头上还是脚下，一两句说完。
 - 因果看先后：新闻里给了“前1小时”和“后1小时”的涨跌。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
-- 和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事，别只说“受消息影响”。
+- 和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
 - 持仓、爆仓、量、主动买卖，只挑能说明问题的讲一两个。下跌时持仓减少是多头在离场，上涨时持仓减少是空头在离场，持仓增加是有人在新开仓。
 - 所有数字照抄 JSON 里的，不许自己加减换算，不许估。时间写成 17:37 这样，跨天才加“昨天”。价格不写小数（一百以下的除外）。
 - 不预测，不说接下来会怎样，不给操作建议，不写免责声明，不用“可能、或许、如果、一旦、关注”这类词。
@@ -59,7 +59,7 @@ module.exports = function createStory(api) {
       走法: L.map(([a, b]) => { const l = part(a.t, b.t); return { 从: T(a.t), 价: money(a.p), 到: T(b.t), 到价: money(b.p), '涨跌%': pc(a.p, b.p), 量是平时几倍: +(sum(l, x => x.q) / l.length / usual).toFixed(1), '主动买占%': Math.round(100 * sum(l, x => x.bq) / sum(l, x => x.q)) || undefined, '持仓变化%': b.t - a.t >= 2 * Q ? dO(a.t, b.t) : undefined, 爆仓: liq(Math.floor(a.t / Q) * Q, Math.max(b.t, a.t + Q)) }; }),
       最急的几波: fast.map(([i]) => { const a = w[i], b = w[i + 11], l = w.slice(i, i + 12), e = b.t + M5; return { 从: T(a.t), 价: money(a.o), 到: T(e), 到价: money(b.c), '涨跌%': pc(a.o, b.c), 量是平时几倍: +(sum(l, x => x.q) / 12 / usual).toFixed(1), '持仓变化%': dO(a.t, e), 爆仓: liq(Math.floor(a.t / Q) * Q, e), 开始前40分钟内的消息: heard(a.t - 40 * MIN, a.t + 5 * MIN), 走的过程中出的消息: heard(a.t + 5 * MIN, e) }; }),
       每两小时收盘: Array.from({ length: 12 }, (_, i) => from + (i + 1) * 120 * MIN).filter(t => t <= end).map(t => [T(t), money(P(m, t - M5) && m.findLast(x => x.t <= t - M5).c)]),
-      '4小时图': { MA20: side(m20), MA60: side(ma(60)), MA200: side(ma(200)), 布林上轨: money(m20 + 2 * sd), 布林下轨: money(m20 - 2 * sd) },
+      '4小时图': { 布林中轨: side(m20), MA60: side(ma(60)), MA200: side(ma(200)), 布林上轨: money(m20 + 2 * sd), 布林下轨: money(m20 - 2 * sd) },
       ...(gold && P(gold, from) ? { '同期黄金涨跌%': pc(P(gold, from), gold.findLast(b => b.t < end).c) } : {}), ...(btc ? { '同期BTC涨跌%': pc(P(btc, from), btc.findLast(b => b.t < end).c) } : {}),
       新闻: seen.map(x => ({ 时间: T(x.time), 星: x.n, 事: x.zh, 当时价: money(P(m, x.time) || c), '前1小时%': move(x.time - 60 * MIN, x.time), '后1小时%': move(x.time, x.time + 60 * MIN) })),
     } };
@@ -67,7 +67,7 @@ module.exports = function createStory(api) {
   // What is wrong with a text, or '' : figures that were not given, words that do not belong, length.
   function wrong(x, data) {
     if (!x || typeof x.title !== 'string' || !Array.isArray(x.p) || x.p.some(s => typeof s !== 'string')) return '格式不对'; const all = x.title + '\n' + x.p.join('\n'), given = J(data), plain = s => s.replace(/(\d),(?=\d{3})/g, '$1');
-    if (x.title.length < 4 || x.title.length > 26 || x.p.length < 2 || x.p.length > 6 || all.length < 80 || all.length > 420) return '长度不对，标题 16 字以内，正文 120 到 260 字'; const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
+    const body = x.p.join('').length; if (x.title.length < 4 || x.title.length > 28) return `标题现在 ${x.title.length} 个字，要 16 个字以内`; if (x.p.length < 2 || x.p.length > 6) return '要 3 到 5 段'; if (body < 80 || body > 430) return `正文现在 ${body} 个字，${body > 430 ? '太长，删掉小波动，只留最要紧的，压到 260 个字以内' : '太短'}`; const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
     const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
     const have = (plain(given.replace(/\d\d:\d\d/g, ' ')).match(/\d+(\.\d+)?/g) || []).map(Number), said = plain(all.replace(/\d{1,2}:\d\d/g, ' ').replace(/MA ?\d+/g, ' ')).match(/\d+(\.\d+)?/g) || [];
     for (const s of said) { const n = +s, half = .5 * 10 ** -(s.split('.')[1]?.length || 0); if (Number.isInteger(n) && n <= 12) continue; if (!have.some(y => Math.abs(y - n) <= Math.max(half, n >= 1000 ? n * 6e-4 : 0) + 1e-9)) return `数字 ${s} 不在材料里`; } return '';
