@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V194 · 全球行情终端</title>
+<title>V195 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -87,7 +87,9 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .tile{-webkit-user-select:none}
 }
 /* ===== Page shell & toolbar ===== */
-.app{height:100dvh;min-height:0;max-width:2440px;margin:auto;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) 7px max(9px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
+/* V195: opened from the iPad's home screen, iOS takes the status bar off 100dvh and leaves it so; a page as tall as 100vh makes it give the whole screen. */
+:root{--full:100dvh}@media (display-mode:standalone) and (min-device-width:601px){:root{--full:100vh}html,body{min-height:100vh}}
+.app{height:var(--full);min-height:0;max-width:2440px;margin:auto;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) 7px max(9px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
 .compact-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto;min-height:40px}
 .brand::before{content:"";display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:2px;background:var(--accent);vertical-align:middle;transform:translateY(-2px)}
 .brand{margin-right:0;padding-left:4px;font-size:22px;font-weight:700;letter-spacing:.5px;color:#f2f2f2;white-space:nowrap;user-select:none}
@@ -171,7 +173,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .spark-svg{min-height:95px}
 }
 @media(max-width:1099px){
- .app{height:auto;min-height:100dvh}
+ .app{height:auto;min-height:var(--full)}
  .grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto}
  .tile{min-height:215px}
  .price{height:72px}
@@ -204,7 +206,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .chart-modal{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;padding:5px;background:#000000e0}
 .chart-modal.visible{display:flex}
 .modal-open{overflow:hidden}
-.chart-dialog{display:flex;flex-direction:column;width:100%;height:calc(100dvh - 10px);overflow:hidden;background:#000;border:1px solid #1e1e1e;border-radius:8px}
+.chart-dialog{display:flex;flex-direction:column;width:100%;height:calc(var(--full) - 10px);overflow:hidden;background:#000;border:1px solid #1e1e1e;border-radius:8px}
 .chart-dialog-head{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 9px;border-bottom:1px solid #3b3b3b}
 .chart-dialog-head strong{font-size:16px}
 .chart-dialog-head small{color:#a9a9a9;font-size:11px}
@@ -249,7 +251,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .lc-bookrow span:last-child{text-align:right}
 @media(max-width:760px){
  .chart-modal{padding:0}
- .chart-dialog{height:100dvh}
+ .chart-dialog{height:var(--full)}
  .lc-price{font-size:32px}
  .lc-work{flex-direction:column}
  .lc-main{flex:none;height:480px}
@@ -341,7 +343,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .market-layout.with-liq>.grid .spark-svg{min-height:54px}
 }
 @media(min-width:700px){
- .app.split-open{height:100dvh;min-height:0}
+ .app.split-open{height:var(--full);min-height:0}
  .market-layout.with-liq>.market-liq{width:clamp(210px,calc(var(--liq-share,.215)*100%),520px);flex:none;align-self:stretch}
  .market-layout.with-liq>.liq-resize{display:block}
  .market-layout.with-liq .liq-head{flex-wrap:nowrap;gap:4px}
