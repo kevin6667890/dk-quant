@@ -12,7 +12,13 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 写法：
 - 大白话，短句，像朋友聊天，不端着，不用“投资者”“市场情绪”“多空博弈”这种套话。
 - title：一句话，16 个字以内，讲最要紧的那件事和现在的状态。
-- p：3 到 4 段，每段 1 到 3 句，每段最多 80 个字，写完数一遍，超了就删。材料很多，绝大部分不用写，挑最要紧的三四件事。第一段先讲现在：现在什么价、刚过去这几小时（看“最近几小时”）发生了什么，再用一两句说位置：4 小时图的 MA60、MA200 和布林中轨在头上还是脚下，；均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。后面几段再倒回去，按时间先后讲是怎么走到这里的，重点放在最大的那一两波，小波动不用报流水账。如果材料里写着这是昨天一整天，就全部按时间先后讲，位置放最后一段。
+- lead：80 个字以内，只讲现在：什么价、刚过去这几小时（看“最近几小时”）怎么走的，4 小时图的 MA60、MA200 和布林中轨在头上还是脚下。均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。如果材料里写着这是昨天一整天，就讲全天涨跌、收在哪里和位置。
+- steps：这段时间里最要紧的 3 到 6 件事，一件一格，按时间从早到晚排。材料很多，绝大部分不用写，小波动不要。最近几小时要是有动静，最后一格就讲它；没动静不用凑。每格：
+  t：这件事开始的时间，例 "15:12"，只写时分，照抄材料里的时间。这格是讲一条新闻的，就写新闻出来的时间。
+  h：小标题，4 到 12 个字，直接说发生了什么，例“油轮被击中，开始急跌”“弹了一下就没劲”。不要标点结尾。
+  b：一两句，70 个字以内，讲清楚这件事和价格怎么走的。不要重复小标题，不要重复 lead 里的话。
+  n：这格讲的那条新闻的“序号”，没有就写 0。一格最多一条新闻，不同的事不要挤在一格。
+  k：最要紧的那一格写 1，别的写 0，只有一格能写 1。
 - 因果看先后：新闻里给了“前1小时”的涨跌，和消息出来以后两小时内最低、最高走到哪、几点到的。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
 - 说“没怎么动”之前，先看消息出来以后两小时内的最低和最高，真没动才能说。消息出来隔了一阵才动的，就写隔了一阵才动，不要硬说是它带的。
 - “本品种”为 true 的新闻是这个品种自己的消息，必须讲，星多的先讲，写上几点出的。它自己的消息比战事这类大环境更要紧。和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
@@ -20,7 +26,7 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 - 所有数字照抄 JSON 里的，不许自己加减换算，不许估。时间写成 17:37 这样，跨天才加“昨天”。价格不写小数（一百以下的除外）。
 - 不预测，不说接下来会怎样，不给操作建议，不写免责声明，不用“可能、或许、如果、一旦、关注”这类词。
 语气示范（只学语气，数字和事情都不要用）：“下午先跌了一波，那会儿还没开打。真正接上消息是 17:37，打击令一出来当场踩到低点。后面弹了一下就没劲了。十点多消息更吓人，价格却没再创新低。”
-只输出 JSON：{"title":"","p":["",""]}`;
+只输出 JSON：{"title":"","lead":"","steps":[{"t":"","h":"","b":"","n":0,"k":0}]}`;
 
 const { rate } = require('./news.cjs');
 // api: { log, read(path) -> Binance's answer, news() -> headlines, spell(base, from, to) -> [longs, shorts], fetch?, now?, key? }
@@ -59,7 +65,7 @@ module.exports = function createStory(api) {
     const ends = (l, p) => { const a = l.reduce((x, b) => b.l < x.l ? b : x), b = l.reduce((x, y) => y.h > x.h ? y : x); return { 最低: [T(a.t), money(a.l), pc(p, a.l)], 最高: [T(b.t), money(b.h), pc(p, b.h)] }; };
     const after = t => { const l = m.filter(b => b.t >= t - M5 && b.t < Math.min(t + 120 * MIN, end)); return l.length < 2 ? {} : { '之后两小时内[时间,价,比当时%]': ends(l, l[0].o) }; };
     const late = v === 'day' ? null : Array.from({ length: 8 }, (_, i) => end - (8 - i) * 30 * MIN).map(t => { const l = part(t, t + 30 * MIN); return { 从: T(t), 开: money(l[0].o), 高: money(Math.max(...l.map(b => b.h))), 低: money(Math.min(...l.map(b => b.l))), 收: money(l.at(-1).c), 量是平时几倍: +(sum(l, x => x.q) / l.length / usual).toFixed(1), 爆仓: liq(t, t + 30 * MIN) }; }), z0 = midnight(end - 1), today = w.filter(b => b.t >= z0), t0 = today.length > 11 && v !== 'day' ? ends(today, today[0].o) : undefined;
-    return { end, from, data: {
+    return { end, from, news: seen, at: s => { const i = Array.from({ length: 1471 }, (_, i) => end - i * MIN).find(t => { const a = at(t); return a.hour + ':' + a.minute === s; }); return i >= from - 30 * MIN ? i : null; }, data: {
       品种: sym === 'XAUUSDT' ? '黄金' : base, 这段: T(from) + ' 到 ' + T(end), ...(v === 'day' ? { 说明: '这是昨天一整天，已经过完了，最后一段讲收在哪里，用“收在”，不要说“现在”', 收盘价: money(c) } : { 现在时间: T(end), 现在价: money(c) }), 开始价: money(w[0].o), '涨跌%': pc(w[0].o, c),
       最高: { 价: money(hi.h), 时间: T(hi.t), 说明: since(1, hi.h) }, 最低: { 价: money(lo.l), 时间: T(lo.t), 说明: since(-1, lo.l) }, '持仓变化%': dO(from, end), 爆仓: liq(from, end),
       ...(late ? { 最近几小时: { 每半小时: late, '最低[时间,价,比四小时前%]': ends(part(end - 240 * MIN, end), part(end - 240 * MIN, end)[0].o).最低, '最高': ends(part(end - 240 * MIN, end), part(end - 240 * MIN, end)[0].o).最高 }, '今天零点以来[时间,价,比零点%]': t0 } : {}),
@@ -68,26 +74,35 @@ module.exports = function createStory(api) {
       每两小时收盘: Array.from({ length: 12 }, (_, i) => from + (i + 1) * 120 * MIN).filter(t => t <= end).map(t => [T(t), money(P(m, t - M5) && m.findLast(x => x.t <= t - M5).c)]),
       '4小时图': { 布林中轨: side(m20), MA60: side(ma(60)), MA200: side(ma(200)), 布林上轨: money(m20 + 2 * sd), 布林下轨: money(m20 - 2 * sd) },
       ...(gold && P(gold, from) ? { '同期黄金涨跌%': pc(P(gold, from), gold.findLast(b => b.t < end).c) } : {}), ...(btc ? { '同期BTC涨跌%': pc(P(btc, from), btc.findLast(b => b.t < end).c) } : {}),
-      新闻: seen.map(x => ({ 时间: T(x.time), 星: x.n, 事: x.zh, 当时价: money(P(m, x.time) || c), '前1小时%': move(x.time - 60 * MIN, x.time), '后1小时%': move(x.time, x.time + 60 * MIN), ...(x.v[2] ? { 本品种: true } : {}), ...after(x.time) })),
+      新闻: seen.map((x, i) => ({ 序号: i + 1, 时间: T(x.time), 星: x.n, 事: x.zh, 当时价: money(P(m, x.time) || c), '前1小时%': move(x.time - 60 * MIN, x.time), '后1小时%': move(x.time, x.time + 60 * MIN), ...(x.v[2] ? { 本品种: true } : {}), ...after(x.time) })),
     } };
   }
   // What is wrong with a text, or '' : figures that were not given, words that do not belong, length.
   function wrong(x, data, last) {
-    if (!x || typeof x.title !== 'string' || !Array.isArray(x.p) || x.p.some(s => typeof s !== 'string')) return '格式不对'; const all = x.title + '\n' + x.p.join('\n'), given = J(data), plain = s => s.replace(/(\d),(?=\d{3})/g, '$1');
-    const body = x.p.join('').length; if (x.title.length < 4 || x.title.length > 28) return `标题现在 ${x.title.length} 个字，要 16 个字以内`; if (x.p.length < 2 || x.p.length > 6) return '要 3 到 5 段'; if (body < 80) return '正文太短'; if (body > (last ? 620 : 430)) return `太长了，每段最多 80 个字，现在各段是 ${x.p.map(s => s.length).join('、')} 个字。整句整句地删，别只改措辞，只留 3 到 4 段`; const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
+    if (!x || typeof x.title !== 'string' || typeof x.lead !== 'string' || !Array.isArray(x.steps) || x.steps.some(q => !q || ['t', 'h', 'b'].some(k => typeof q[k] !== 'string'))) return '格式不对'; const all = [x.title, x.lead, ...x.steps.flatMap(q => [q.t, q.h, q.b])].join('\n'), given = J(data), plain = s => s.replace(/(\d),(?=\d{3})/g, '$1');
+    if (x.title.length < 4 || x.title.length > 28) return `标题现在 ${x.title.length} 个字，要 16 个字以内`; if (x.steps.length < 2 || x.steps.length > 7) return 'steps 要 3 到 6 格'; if (x.lead.length < 15 || x.lead.length > (last ? 170 : 125)) return `lead 现在 ${x.lead.length} 个字，要 80 个字以内`;
+    for (const q of x.steps) { if (!/^\d{1,2}:\d\d$/.test(q.t)) return `t 只写时分，“${q.t}”不对`; if (q.h.length < 2 || q.h.length > 18) return `小标题“${q.h}”要 4 到 12 个字`; if (q.b.length < 8 || q.b.length > (last ? 150 : 105)) return `${q.t} 那格的 b 现在 ${q.b.length} 个字，要 70 个字以内，整句整句地删`; }
+    const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
     if (/MA ?\d|布林/.test(all) && !/4 ?小时/.test(all)) return '均线和布林要写明是“4 小时图”的'; const own = (data.新闻 || []).filter(x => x.本品种 && x.星 >= 3); if (own.length && !own.some(x => all.includes(x.时间.slice(-5).replace(/^0/, '')))) { const x = own.reduce((a, b) => b.星 > a.星 ? b : a); return `漏了这个品种自己的消息，必须讲，写上时间：${x.时间} ${x.事}`; } const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
     const have = (plain(given.replace(/\d\d:\d\d/g, ' ')).match(/\d+(\.\d+)?/g) || []).map(Number), said = plain(all.replace(/\d{1,2}:\d\d/g, ' ').replace(/MA ?\d+/g, ' ')).match(/\d+(\.\d+)?/g) || [];
     for (const s of said) { const n = +s, half = .5 * 10 ** -(s.split('.')[1]?.length || 0); if (Number.isInteger(n) && n <= 12) continue; if (!have.some(y => Math.abs(y - n) <= Math.max(half, n >= 1000 ? n * 6e-4 : 0) + 1e-9)) return `数字 ${s} 不在材料里`; } return '';
   }
   async function ask(k, talk) {
-    const r = await go(ASK, { method: 'POST', signal: AbortSignal.timeout(45000), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k }, body: J({ model: 'deepseek-flash', thinking: { type: 'disabled' }, temperature: .3, max_tokens: 1200, response_format: { type: 'json_object' }, messages: talk }) });
+    const r = await go(ASK, { method: 'POST', signal: AbortSignal.timeout(45000), headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k }, body: J({ model: 'deepseek-flash', thinking: { type: 'disabled' }, temperature: .3, max_tokens: 1500, response_format: { type: 'json_object' }, messages: talk }) });
     if (!r.ok) { if (r.status === 401) badKey = k; rest = now() + (r.status === 402 ? 30 : 2) * MIN; throw Error('DeepSeek HTTP ' + r.status); } const q = await r.json(); stat.tokens += q.usage?.total_tokens || 0; used++; stat.asked++; return q.choices[0].message.content;
+  }
+  // The steps in order of time, each with the headline it is about; p is for pages before V199, which show paragraphs.
+  function tidy(x, news, at) {
+    const comma = s => s.replace(/(?<![\d.,])\d{5,}(?![\d,])/g, n => (+n).toLocaleString('en-US')).trim(), hm = s => s.padStart(5, '0'), used = new Set();
+    const steps = x.steps.map(q => { const y = news[q.n - 1], ok = y && !used.has(y._id) && Math.abs(y.time - at(hm(q.t))) < 90 * MIN; if (ok) used.add(y._id); return { at: at(hm(q.t)), t: hm(q.t), h: comma(q.h).replace(/[。，]$/, ''), b: comma(q.b), ...(+q.k === 1 ? { k: 1 } : {}), ...(ok ? { id: y._id, v: y.v.slice(0, 2) } : {}) }; }).filter(q => q.at).sort((a, b) => a.at - b.at);
+    let key = false; for (const q of steps) if (q.k) { if (key) delete q.k; key = true; }
+    return { title: comma(x.title).replace(/。$/, ''), lead: comma(x.lead), steps, p: [comma(x.lead), ...steps.map(q => q.t + ' ' + q.h + '。' + q.b)] };
   }
   async function write(sym, v) {
     const k = key(), d = new Date(now()).toISOString().slice(0, 10); if (d !== day) { day = d; used = 0; } if (!k || k === badKey || now() < rest || used >= MOST) throw Error('resting');
-    const { end, from, data } = await facts(sym, v), talk = [{ role: 'system', content: TASK }, { role: 'user', content: J(data) }]; let bad = '';
+    const { end, from, data, news, at } = await facts(sym, v), talk = [{ role: 'system', content: TASK }, { role: 'user', content: J(data) }]; let bad = '';
     for (let i = 0; i < 3; i++) {
-      const s = await ask(k, talk); let x = null; try { x = JSON.parse(s); } catch { } bad = wrong(x, data, i === 2); if (!bad) { stat.done++; const comma = s => s.replace(/(?<![\d.,])\d{5,}(?![\d,])/g, n => (+n).toLocaleString('en-US')).trim(); return { end, from, title: comma(x.title).replace(/。$/, ''), p: x.p.map(comma).filter(Boolean) }; }
+      const s = await ask(k, talk); let x = null; try { x = JSON.parse(s); } catch { } bad = wrong(x, data, i === 2); if (!bad) { stat.done++; return { end, from, ...tidy(x, news, at) }; }
       stat.again++; stat.why = bad; talk.push({ role: 'assistant', content: s }, { role: 'user', content: bad + '。改掉这处，重新输出完整 JSON。' });
     }
     stat.refused++; throw Error('refused: ' + bad);
