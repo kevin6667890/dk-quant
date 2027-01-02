@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V189 · 全球行情终端</title>
+<title>V190 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -655,6 +655,61 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
 .ses svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ses u{font:600 12px system-ui;letter-spacing:0;text-decoration:none}
 .tile[data-dim="1"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.8}.tile[data-dim="2"]:not(.alerted) :is(.price,.delta-row,.top-pct,.spark){opacity:.5}
+@media (max-width:600px) and (max-device-width:600px){
+ #liq-board .lb-head{display:grid;grid-template-columns:1fr auto 42px;gap:4px 8px}
+ #liq-board .lb-head>*{order:0;margin:0}
+ #liq-board .lb-head .lb-tabs{grid-row:2;grid-column:1/-1;border:0;border-bottom:1px solid var(--ph-line);border-radius:0}
+ #liq-board .lb-head small{grid-row:3;grid-column:1/-1;font-size:12px;color:var(--ph-muted);line-height:1.6}
+ #liq-board .lb-head button,#liq-board .rk-nav button,#liq-board .ac-phone button{background:none!important;border:0;color:var(--ph-muted);height:44px;padding:0 4px;position:relative}
+ #liq-board .lb-head button[aria-pressed=true],#liq-board .lb-dl[aria-expanded=true]{color:var(--ph-gold)!important;font-weight:700}
+ #liq-board .lb-tabs button{flex:1;font-size:16px}
+ #liq-board .lb-tabs button:after{content:"";position:absolute;bottom:0;left:32%;right:32%;height:3px;background:currentColor;transform:scaleX(0);border-radius:4px}
+ #liq-board .lb-tabs button[aria-pressed=true]:after{transform:scaleX(1)}
+ @media(prefers-reduced-motion:no-preference){#liq-board .lb-tabs button:after{transition:transform .14s}}
+ #liq-board .rk{font-size:14px;color:var(--ph-fg);font-variant-numeric:tabular-nums}
+ .rk-line,.rk-nav{display:flex;align-items:center;justify-content:space-between;gap:6px}
+ .rk-total{font-size:clamp(28px,8vw,38px);letter-spacing:-.6px}
+ .rk small{color:var(--ph-muted);font-size:13px}
+ .rk-mix{height:7px;margin:8px 0;border-radius:3px;background:var(--up);overflow:hidden}
+ .rk-mix div{height:100%;background:var(--down)}
+ .rk-best{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:17px;font-weight:650;padding:16px 0;border-bottom:1px solid var(--ph-line)}
+ .rk-best span{font-size:15px;color:var(--ph-muted);font-weight:500}
+ .rk-best b{margin-left:auto;font-size:18px}
+ .rk-nav{justify-content:flex-start;gap:12px}
+ #liq-board .rk-nav button{font:500 15px system-ui}
+ #liq-board :is(.rk-nav,.ac-phone) button[aria-pressed=true]{color:var(--ph-fg)!important;font-weight:700}
+ #liq-board .rk .lb-row{grid-template-columns:18px minmax(0,1fr) auto 15% 21%;gap:3px 4px;min-height:58px;padding:8px 0}
+ #liq-board .rk .lb-row span{display:block;font-size:clamp(12px,3.45vw,15px)}
+ #liq-board .rk .lb-row .m{font-size:clamp(14px,3.9vw,17px)}
+ #liq-board .rk .lb-row.h{min-height:28px;padding:3px 0}
+ #liq-board .rk .lb-row.h span{font-size:12px}
+ #liq-board .rk .lb-row.h span:first-of-type{display:none}
+ #liq-board .rk .lb-bar{grid-area:2/2/3/4;background:var(--ph-line);height:5px;opacity:1}
+ #liq-board .rk .lb-row.t{grid-template-columns:22px minmax(0,1fr) 24% 33%;position:relative;isolation:isolate;min-height:62px}
+ #liq-board .rk .lb-row.t:before{content:"";position:absolute;right:0;inset-block:6px;width:var(--size);background:linear-gradient(90deg,transparent,var(--tone));opacity:.17;z-index:-1}
+ #liq-board .rk .lb-row.t .m{grid-column:4;grid-row:1/3;padding:0 6px;text-align:right}
+ #liq-board .rk .lb-row.t span:not(.m):not(:last-child){grid-area:1/3;text-align:left}
+ #liq-board .rk .lb-row.t span:last-child{grid-area:2/2/3/4;text-align:left}
+ #liq-board .ac-phone.ac-sg{border:0;border-radius:0;justify-content:flex-start;gap:16px;margin:0;background:none}
+ #liq-board .ac-phone.ac-sg button{flex:none;font-size:15px}
+ #liq-board .ac-r.ph-account,.ac-label{display:grid;grid-template-columns:40% 27% 1fr;align-items:center;gap:4px;text-align:right}
+ #liq-board .ph-account{min-height:67px;font-size:14px}
+ #liq-board .ph-account>span:first-child,.ac-label span:first-child{text-align:left}
+ #liq-board .ph-account small{display:block;color:var(--ph-muted);font-size:12px;margin-top:4px}
+ #liq-board .ph-account b{font:650 15px system-ui}
+ #liq-board .ph-account .n{font-size:clamp(14px,4vw,18px);padding:0;text-align:right}
+ .ac-label{font-size:12px;color:var(--ph-muted);padding:7px 0}
+ #liq-board .ar-top{display:block;margin:6px 0}
+ #liq-board .ar-top .strategy{display:grid;grid-template-columns:minmax(0,1fr) 14% 16% 25%;align-items:center;gap:3px;min-height:46px;border:0;border-radius:0;border-bottom:1px solid var(--ph-line);font-size:14px;text-align:right;width:100%;padding:5px 3px;color:var(--ph-fg)}
+ #liq-board .strategy small{color:inherit;display:flex;white-space:normal;font-size:14px;gap:4px;text-align:left}
+ #liq-board .strategy b{font-size:15px}
+ #liq-board .strategy em{font:500 11px system-ui;color:var(--ph-muted);white-space:nowrap}
+ #liq-board .strategy[aria-pressed=true]{box-shadow:inset 3px 0 var(--ph-gold);background:var(--ph-sel)}
+ #liq-board .strategy .detail{grid-column:1/-1;text-align:left;font-size:12px}
+ #liq-board .strategy.h{font-size:12px;min-height:24px;color:var(--ph-muted)}
+ #liq-board .ar-box [hidden],#liq-board .ar-box>div:not(:has(>div:not([hidden]))){display:none}
+ #liq-board .strategy.h small{font-size:12px}
+}
 /* V160, iPads and computers: a filling in the line's own colour, a larger title with its sun or moon in the middle, dark red or green after the close, the liquidation box black with a faint light from the side that lost more. */
 @media not all and (max-width:600px) and (max-device-width:600px){
  .market-layout.with-liq>.grid .spark-svg .area{fill:var(--under);opacity:1}
@@ -1095,6 +1150,21 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  .ph-head .ph-depth-title .lc-bookstep::after{order:-1;border:0;margin:0}
  .ph-head .ph-depth-title{height:40px;box-sizing:border-box;padding:0 6px;border-bottom:1px solid var(--ph-line)}
 }
+@media (max-width:600px) and (max-device-width:600px){
+
+ body[data-tab=liq] .compact-toolbar{grid-template-columns:minmax(55px,1fr) minmax(135px,175px) 53px 44px;gap:4px}
+ body[data-tab=liq] #ph-seg{grid-column:2;grid-row:1;grid-template-columns:repeat(3,1fr);background:none!important;gap:0;padding:0}
+ body[data-tab=liq] #ph-seg button{background:none!important;border-radius:0!important;position:relative;height:44px;color:var(--ph-muted)!important}
+ body[data-tab=liq] #ph-seg button[aria-pressed=true]{color:var(--ph-gold)!important}
+ #ph-seg button::after{content:"";position:absolute;bottom:2px;left:25%;width:50%;height:3px;border-radius:3px;background:currentColor;transform:scaleX(0)}
+ #ph-seg button[aria-pressed=true]::after{transform:scaleX(1)}
+ @media(prefers-reduced-motion:no-preference){#ph-seg button::after{transition:transform .14s}}
+ body[data-tab=liq] .compact-toolbar :is(#board-open,.snd-btn){background:none!important;border:0!important;padding:0;min-width:0;height:44px}
+ body[data-tab=liq] #board-open{grid-column:3;color:var(--ph-gold)!important;display:flex;align-items:center;justify-content:center;gap:5px}
+ body[data-tab=liq] #board-open::before{content:"";width:15px;height:16px;background:linear-gradient(currentColor,currentColor) left bottom/3px 55%,linear-gradient(currentColor,currentColor) center bottom/3px 100%,linear-gradient(currentColor,currentColor) right bottom/3px 73%;background-repeat:no-repeat}
+ body[data-tab=liq] .compact-toolbar .snd-btn{grid-column:4}
+
+}
 </style>
 <script>
 (() => {
@@ -1173,7 +1243,10 @@ html.dk-touch[style*="--dk-keyboard"] :is(.settings-box,#pnl-dialog,#liq-board):
 // V147: on iPads too, for twelve hours (dimmed after half an hour), and before the page reloads itself for a new version. Computers are left alone.
 (()=>{const UA=navigator.userAgent;if(!(/iP(ad|hone|od)|Android/.test(UA)||/Mac/.test(UA)&&navigator.maxTouchPoints>1||matchMedia('(max-width:600px) and (max-device-width:600px)').matches))return;const KEY='dk_last_look';
  let k=null;try{k=JSON.parse(localStorage.getItem(KEY)||'null');}catch{}
- if(k&&!!k.light===DKPhoneTheme.light&&Date.now()-k.at<43200000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
+ // Never cover a fresh phone liquidation page with an expired board snapshot.
+ const oldLiq=k&&!k.chart&&/data-tab="liq"/.test(k.body)&&matchMedia('(max-width:600px) and (max-device-width:600px)').matches&&Date.now()-k.at>300000;
+ if(oldLiq)window.dkTabBack=true;
+ if(!oldLiq&&k&&!!k.light===DKPhoneTheme.light&&Date.now()-k.at<43200000&&k.w===innerWidth){const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n'),f=document.createElement('iframe');f.setAttribute('sandbox','');f.title='';f.setAttribute('aria-hidden','true');f.id='last-look';
   f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9999;background:#000;color-scheme:dark;opacity:0;pointer-events:none';if(DKPhoneTheme.light){f.style.background='#fff';f.style.colorScheme='light'}f.onload=()=>{f.style.opacity=1;};const old=Date.now()-k.at>1800000;
   f.srcdoc='<!doctype html><html lang="zh-CN"'+(DKPhoneTheme.light?' data-phone-light':'')+'><head><meta charset="utf-8"><meta name="color-scheme" content="'+(DKPhoneTheme.light?'light':'dark')+'"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'+css+'\n*{transition:none!important;animation:none!important}'+(old?'body{opacity:.45}':'')+'</style></head><body '+k.body+'>'+k.html+'</body></html>';
   document.body.append(f);
@@ -2412,7 +2485,7 @@ function bookFx(c,side){
    const H=l.h/depthRows(),flip=phoneMQ.matches&&l===L.a;
    l.bars.forEach((r,i)=>{
     if(i>=l.count)return;const j=flip?4-i:i,y=px(j*H),h=px((j+1)*H)-y,w=l.w*r.size.at(now);
-    g.globalAlpha=.13;g.fillStyle=DKPhoneTheme.ink(l.main);g.fillRect(l.left?0:l.w-w,y,w,h);
+    g.globalAlpha=.13;g.fillStyle=DKPhoneTheme.ink(l.main);g.fillRect(phoneMQ.matches||l.left?0:l.w-w,y,w,h);
     const x=(now-r.flash)/420;if(r.dir&&!r.far&&x<1){g.globalAlpha=.2*(1-easeOut(Math.max(0,x)));g.fillStyle=DKPhoneTheme.ink(col[r.dir]);const m=px(l.w/2);g.fillRect(m,y+1,l.w-m,h-2);}
    });
    const o=l.show.b==null?0:l.show.at(now);
@@ -4570,6 +4643,7 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
  // V110: accounts.js draws the "账户" tab, an account and the story of one liquidation; it is loaded the first time.
  // V121: arb.js draws the "套利" tab, the arbitrage simulation; loaded the first time as well.
  const scripts={},load=f=>scripts[f]||=new Promise((ok,no)=>{const e=document.createElement('script');e.src=f+'?'+(document.title.match(/V\d+/)?.[0]||'');e.onload=ok;e.onerror=()=>{scripts[f]=null;e.remove();no(Error('没加载出来，检查网络后再点一次'));};document.head.append(e);}),accounts=()=>load('accounts.js');
+ let rankPart=0;
  function pick(d,what){window.dkAcc?.close();window.dkArb?.close();const from=day;day=d;got=0;top5=null;note.textContent='';for(const b of el.querySelectorAll('.lb-tabs button'))b.setAttribute('aria-pressed',b.dataset.d===String(d));say('读取中…');el.scrollTop=0;
   if(d==='acc')accounts().then(()=>{if(el.hidden&&!parked||day!=='acc')return;shown='';window.dkAcc.leave=x=>pick(x);window.dkAcc.show(body,note,what&&{...what,back:{v:from==='acc'?'list':'board',d:from==='acc'?0:from}});}).catch(e=>{if(day==='acc')say(esc(e.message));});else if(d==='arb')load('arb.js').then(()=>{if(el.hidden&&!parked||day!=='arb')return;shown='';window.dkArb.show(body,note);if(parked)window.dkArb.close();}).catch(e=>{if(day==='arb')say(esc(e.message));});else ask();}
  // V114: accounts the user keeps, 30 at most (more would not fit into what the devices share).
@@ -4624,13 +4698,82 @@ if(typeof ResizeObserver==='function'){let lastBoardWidth=-1;const boardResize=n
   note.textContent=[q.d===7?'含今日':'多伦多零点起',late,hl].filter(Boolean).join(' · ');
   const key=JSON.stringify([q.all,q.c,q.v,q.top]);if(key===shown)return;
   if(!n){say('这段时间没有记录');return;}shown=key;const y=el.scrollTop;
+  if(phoneMQ.matches){
+   const share=a+b?Math.round(a/(a+b)*1000)/10:0;
+   const labels=['按币种','按交易所','单笔最大'];
+   const tabs=labels.map((name,i)=>`<button type="button" data-rank="${i}" aria-pressed="${i===rankPart}">${name}</button>`).join('');
+   const big=q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}" style="--tone:var(--${x[4]?'down':'up'});--size:${65*x[3]/Math.max(1,best[3])}%"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('');
+   const pane=rankPart===0?table('币种',q.c)+`<small>共 ${q.coins} 个，前 ${q.c.length} 名</small>`:rankPart===1?table('交易所',q.v.slice(0,8))+'<small>币安只公布一部分，OKX、Bybit、HTX 金额为估算。</small>':big;
+   const selected=body.contains(document.activeElement)?document.activeElement.dataset.rank:null;
+   body.innerHTML=`<div class="rk">
+    <div class="rk-line"><small>总爆仓 · USD</small><small>${num(n)} 笔</small></div>
+    <b class="rk-total">${usd(a+b)}</b>
+    <div class="rk-line" style="margin-top:12px"><span style="color:var(--down)">多单　${a+b?share+'%':'—'}</span><span style="color:var(--up)">${a+b?(100-share).toFixed(1)+'%':'—'}　空单</span></div>
+    <div class="rk-mix"><div style="width:${share}%"></div></div>
+    <div class="rk-line" style="font-size:18px"><b style="color:var(--down)">${usd(a)}</b><b style="color:var(--up)">${usd(b)}</b></div>
+    <div class="rk-best">最大单笔 ${best?`${esc(best[2])} <span>${esc(best[1])}</span><b style="color:var(--${best[4]?'down':'up'})">${best[4]?'多':'空'}　${usd(best[3])}</b>`:'—'}</div>
+    <div class="rk-nav">${tabs}</div>${pane}</div>`;
+   body.querySelector('.rk-nav').onclick=e=>{const id=e.target.dataset.rank;if(id==null||+id===rankPart)return;rankPart=+id;shown='';window.dkBoard(q);};
+   if(selected!=null)body.querySelector('[data-rank="'+selected+'"]')?.focus({preventScroll:true});
+   el.scrollTop=y;return;
+  }
   body.innerHTML=`<div class="lb-sum"><div><small>总爆仓</small><b>${usd(a+b)}</b></div><div><small>多单爆仓</small><b style="color:var(--down,#1fb26f)">${usd(a)}</b></div><div><small>空单爆仓</small><b style="color:var(--up,#f0485a)">${usd(b)}</b></div><div><small>笔数</small><b>${num(n)}</b></div><div><small>最大单笔${best?` · ${esc(best[2])} ${best[4]?'多':'空'} · ${esc(best[1])}`:''}</small><b style="color:${best?.[4]?'var(--down)':'var(--up)'}">${best?usd(best[3]):'—'}</b></div></div>
 <div class="lb-cols"><div><h3>按币种<em>共 ${q.coins} 个，前 ${q.c.length} 名</em></h3>${table('币种',q.c)}</div><div><h3>按交易所<em>币安只公布一部分，实际更多；OKX、Bybit、HTX 的金额是估的${q.hl?'；Hyperliquid 是全部，'+(window.dkOff?'实时列表里没有':'实时列表里只有当场查到的'):''}</em></h3>${table('交易所',q.v.slice(0,8))}<h3 class="lb-top">单笔最大<em>点一下看前后发生了什么</em></h3>${q.top.map((x,i)=>`<div class="lb-row t" role="button" tabindex="0" data-i="${i}"><i>${i+1}</i><b>${esc(x[2])}</b><span>${esc(x[1])}</span><span class="m ${x[4]?'l':'s'}">${x[4]?'多':'空'} ${usd(x[3])}</span><span>${at(x[0],q.d===7)}</span></div>`).join('')}</div></div>`;if(y&&el.scrollTop!==y)el.scrollTop=y;
  };
  window.dkBoardClose=()=>{if(el.hidden&&!parked)return false;show(false);return true;};
+ // Phone only. One clock across overlapping tab, visibility and page events.
+ let awayAt=null;
+ const resumeKey='dk_liq_return_v1',ttl=300000;
+ function leaveBoard(){
+  if(!phoneMQ.matches||el.hidden&&!parked)return;
+  awayAt??=Date.now();
+  try{sessionStorage.setItem(resumeKey,JSON.stringify({at:awayAt,day,y:parked?where:el.scrollTop,
+   part:body.querySelector('[data-part][aria-pressed=true]')?.dataset.part,
+   rule:body.querySelector('[data-rule][aria-pressed=true]')?.dataset.rule,
+   section:body.querySelector('[data-section][aria-pressed=true]')?.dataset.section,
+   list:body.querySelector('[data-rank][aria-pressed=true]')?.dataset.rank}));}catch{}
+ }
+ function resumeBoard(){
+  if(document.hidden||document.body.dataset.tab!=='liq'||awayAt===null)return;
+  const expired=Date.now()-awayAt>ttl;awayAt=null;
+  try{sessionStorage.removeItem(resumeKey)}catch{}
+  if(expired){day=0;show(false);box.hidden=true;dl.setAttribute('aria-expanded','false');window.dkRankPoll?.();}
+ }
+ if(phoneMQ.matches){
+  document.addEventListener('visibilitychange',()=>document.hidden?leaveBoard():resumeBoard());
+  addEventListener('pagehide',leaveBoard);addEventListener('pageshow',resumeBoard);
+  // On process recreation only restore a short-lived route, never cached financial data.
+  let route;
+  try{route=JSON.parse(sessionStorage.getItem(resumeKey));sessionStorage.removeItem(resumeKey)}catch{}
+  if(route&&Date.now()-route.at<=ttl&&[0,1,7,'acc','arb'].includes(route.day)){
+   addEventListener('DOMContentLoaded',()=>{
+    if(document.body.dataset.tab!=='liq')return;
+    day=route.day;show(true);
+    const observer=new MutationObserver(()=>{
+     if(el.hidden||day!==route.day)return stop();
+     for(const k of ['part','rule','rank','section']){
+      const v=route[k==='rank'?'list':k];if(!v)continue;
+      const item=[...body.querySelectorAll('[data-'+k+']')].find(b=>b.dataset[k]===v);
+      if(!item)return;
+      if(item.getAttribute('aria-pressed')!=='true')item.click();
+     }
+     if(!body.querySelector('.lb-note')&&el.scrollHeight-el.clientHeight>=route.y){el.scrollTop=route.y;stop();}
+    });
+    const stop=()=>observer.disconnect();observer.observe(body,{childList:true,subtree:true});setTimeout(stop,10000);
+    el.addEventListener('pointerdown',stop,{once:true});
+   },{once:true});
+  }
+ }
  // On a phone the board is part of the liquidation page: put aside with its place kept, asked nothing meanwhile, then shown again.
- window.dkBoardPark=()=>{if(el.hidden)return;where=el.scrollTop;parked=true;el.hidden=true;clearTimeout(timer);window.dkArb?.close();};
- window.dkBoardBack=()=>{if(!parked)return;parked=false;el.hidden=false;place();el.scrollTop=where;if(day==='acc')window.dkAcc?.back();else if(day==='arb')window.dkArb?.show(body,note);else{if(got)got=Date.now();ask();}};
+ window.dkBoardPark=()=>{if(el.hidden)return;leaveBoard();where=el.scrollTop;parked=true;el.hidden=true;clearTimeout(timer);window.dkArb?.close();};
+ window.dkBoardBack=()=>{resumeBoard();if(!parked)return;parked=false;el.hidden=false;place();el.scrollTop=where;if(day==='acc')window.dkAcc?.back();else if(day==='arb'){
+  window.dkArb?.show(body,note);
+  // The first response may arrive after the temporary loading label.
+  if(where&&body.querySelector('.lb-note')){
+   const target=where,watch=new MutationObserver(()=>{if(!el.hidden&&day==='arb')el.scrollTop=target;watch.disconnect();});
+   watch.observe(body,{childList:true});setTimeout(()=>watch.disconnect(),5000);
+  }
+ }else{if(got)got=Date.now();ask();}};
  // The records as a ZIP with one spreadsheet per day. On a phone or iPad the file goes to the share sheet, which needs a tap of its own.
  const dl=el.querySelector('.lb-dl'),box=el.querySelector('.lb-dlbox');let file=null,busy=false;
  const kinds=[['0','今日'],['1','昨日'],['7','近 7 天'],['m','本月'],['l','上月']],menu=(s='每一笔都有：时间、交易所、币种、多空、价格、数量、金额')=>{box.innerHTML='<div>'+kinds.map(([k,n])=>`<button type="button" data-dl="${k}">${n}</button>`).join('')+'</div><p>'+esc(s)+'</p>';};

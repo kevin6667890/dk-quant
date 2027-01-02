@@ -81,10 +81,18 @@ function fill(h){const e=box.closest('#liq-board'),y=e?.scrollTop;box.innerHTML=
 const line=([u,v,p,d,vol,,c,long,z])=>`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b>${v>0&&vol/v>100?'<i class="ac-g">高频</i>':''}<small>净值 ${usd(v)}${d===null?'':' · 回撤 '+Math.round(d*100)+'%'}</small></span><span>${c?`<small style="margin:0 0 2px">最大仓位</small><span class="m">${nm(c)} ${long?'多':'空'} ${usd(z)}</span>`:'<small>现在没看到仓位</small>'}</span><span class="n">${pn(p)}<i>›</i></span></button>`;
 // The kept ones are asked by this device itself, one after another.
 const kept=new Map();
+const compactPhone=()=>matchMedia('(max-width:600px) and (max-device-width:600px)').matches;
 function favs(){
  const l=dkFav.get()||[];if(!l.length)return '<p class="ac-n">还没有收藏。点进一个账户，按右上角的“收藏”。</p>';
  return l.map(u=>{const x=kept.get(u);if(!x)return `<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small>读取中…</small></span><span></span><span class="n"><i>›</i></span></button>`;if(x.error)return `<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small>没读到</small></span><span></span><span class="n"><i>›</i></span></button>`;
-  const q=x.p[{day:'perpDay',week:'perpWeek',month:'perpMonth'}[want.w]],h=q?.pnlHistory||[],f=fall(q,x.p[want.w]),big=x.pos[0];return line([u,x.v,h.length?h.at(-1)[1]-h[0][1]:0,f?f.deep:null,+q?.vlm||0,0,...(big?[big.coin,+big.szi>0,+big.positionValue]:[])]);}).join('');
+  const q=x.p[{day:'perpDay',week:'perpWeek',month:'perpMonth'}[want.w]],h=q?.pnlHistory||[],f=fall(q,x.p[want.w]),big=x.pos[0];if(compactPhone()){
+   const loss=f?f.deep:null,delta=h.length?h.at(-1)[1]-h[0][1]:0;
+   return `<button type="button" class="ac-r ph-account" data-u="${u}">
+    <span><b>${big?nm(big.coin)+(+big.szi>0?' 多':' 空'):'无持仓'}</b><small>${ad(u)}</small></span>
+    <span>${big?usd(+big.positionValue):'—'}<small>${loss==null?'':'回撤 '+Math.round(loss*100)+'%'}</small></span>
+    <span class="n">${usd(x.v)}<small>${h.length?pn(delta):'—'}</small></span></button>`;
+  }
+  return line([u,x.v,h.length?h.at(-1)[1]-h[0][1]:0,f?f.deep:null,+q?.vlm||0,0,...(big?[big.coin,+big.szi>0,+big.positionValue]:[])]);}).join('');
 }
 async function readKept(g){
  for(const u of dkFav.get()||[]){if(kept.get(u)?.at>Date.now()-3e5)continue;if(g!==turn||view.v!=='list'||want.part!=='fav'&&!root.dkOff)return;
@@ -96,10 +104,13 @@ function winners(){const q=got[want.w+want.lose];if(!q)return '<p class="ac-n">�
 // What is left of an account, asked again after five minutes while it is on the screen; half an hour old: not shown any more.
 const left=u=>{const x=seen.get(u);return x&&Date.now()-x[1]<18e5?usd(x[0]):'…';};
 function busts(){const q=got.busts;if(!q)return '<p class="ac-n">读取中…</p>';if(q.error)return `<p class="ac-n">${esc(q.error)}</p>`;if(!q.x.length)return '<p class="ac-n">近 24 小时还没有</p>';
- return q.x.slice(0,view.more?40:20).map(([t,,c,s,v,u,n,lost=null])=>`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small style="white-space:normal">${when(t)} · ${nm(c)} ${s==='SELL'?'多单':'空单'}${n>1?' · 分 '+n+' 次':''}</small></span><span><small style="margin:0 0 2px">仓位 ${usd(v)}</small><span class="m">剩 <span data-left="${u}">${left(u)}</span></span></span><span class="n">${lost===null?'<span style="color:var(--dk-muted,#8a8a8a);font-size:14px;font-weight:400">亏损还在算</span>':pn(-lost)}<i>›</i></span></button>`).join('')+(q.x.length>20&&!view.more?'<button type="button" class="ac-more" data-more>再看 20 个</button>':'');}
+ return q.x.slice(0,view.more?40:20).map(([t,,c,s,v,u,n,lost=null])=>compactPhone()?`<button type="button" class="ac-r ph-account" data-u="${u}">
+  <span><b>${nm(c)} ${s==='SELL'?'多单':'空单'}</b>${n>1?' <small style="display:inline">分'+n+'次</small>':''}<small>${ad(u)}</small></span>
+  <span>${usd(v)}<small data-left="${u}">${left(u)}</small></span>
+  <span class="n">${lost===null?'<small>计算中</small>':pn(-lost)}<small>${when(t)}</small></span></button>`:`<button type="button" class="ac-r" data-u="${u}"><span><b>${ad(u)}</b><small style="white-space:normal">${when(t)} · ${nm(c)} ${s==='SELL'?'多单':'空单'}${n>1?' · 分 '+n+' 次':''}</small></span><span><small style="margin:0 0 2px">仓位 ${usd(v)}</small><span class="m">剩 <span data-left="${u}">${left(u)}</span></span></span><span class="n">${lost===null?'<span style="color:var(--dk-muted,#8a8a8a);font-size:14px;font-weight:400">亏损还在算</span>':pn(-lost)}<i>›</i></span></button>`).join('')+(q.x.length>20&&!view.more?'<button type="button" class="ac-more" data-more>再看 20 个</button>':'');}
 function list(){
- const off=!!root.dkOff;if(off&&(want.part==='win'||want.part==='lose'))want.part='bust';const q=got[want.w+want.lose];note.textContent=off?'Hyperliquid 每小时的完整记录，晚一两个小时':want.part==='fav'?'你收藏的，最多 30 个':q?.at?'Hyperliquid 永续合约 · '+when(q.at)+' 起核对，已核 '+q.done+' / '+q.all:'Hyperliquid 永续合约';
- fill(`<div class="ac-phone ac-sg">${(off?[]:[['win','赚钱的'],['lose','亏钱的']]).concat([['bust','刚爆的'],['fav','已收藏']]).map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}"><div class="ac-t"><h3>刚爆的<em>近 24 小时，按亏的钱排</em></h3></div>${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t">${off?'<h3>已收藏</h3>':`<span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的'],['fav','已收藏']],want.part==='fav'?'fav':want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}`}</div>${off||want.part==='fav'?news()+favs():winners()}</div></div>`);
+ const off=!!root.dkOff;if(off&&(want.part==='win'||want.part==='lose'))want.part='bust';const q=got[want.w+want.lose];note.textContent=off?(compactPhone()?'Hyperliquid · 每小时更新，延迟 1–2 小时':'Hyperliquid 每小时的完整记录，晚一两个小时'):want.part==='fav'?'你收藏的，最多 30 个':q?.at?'Hyperliquid 永续合约 · '+when(q.at)+' 起核对，已核 '+q.done+' / '+q.all:'Hyperliquid 永续合约';
+ fill(`<div class="ac-phone ac-sg">${(off?[]:[['win','赚钱的'],['lose','亏钱的']]).concat([['bust','刚爆的'],['fav','已收藏']]).map(([v,n])=>`<button type="button" data-part="${v}" aria-pressed="${want.part===v}">${n}</button>`).join('')}</div><div class="ac-cols"><div class="${want.part==='bust'?'on':''}">${compactPhone()?'<div class="ac-label"><span>合约 / 地址</span><span>仓位 / 剩余</span><span>24h 亏损 ↓ / 时间</span></div>':'<div class="ac-t"><h3>刚爆的<em>近 24 小时，按亏的钱排</em></h3></div>'}${busts()}</div><div class="${want.part==='bust'?'':'on'}"><div class="ac-t">${off?(compactPhone()?'':'<h3>已收藏</h3>'):`<span class="ac-side">${seg([['win','赚钱的'],['lose','亏钱的'],['fav','已收藏']],want.part==='fav'?'fav':want.lose?'lose':'win','part')}</span>${seg(W,want.w,'w')}`}</div>${off||want.part==='fav'?news()+(compactPhone()?`<div class="ac-label"><span>最大仓位 / 地址</span><span>金额 / 回撤</span><span>净值 / ${W.find(r=>r[0]===want.w)?.[1]}盈亏</span></div>`:'')+favs():winners()}</div></div>`);
 }
 let listed=0;
 // The iPad shows this page all day: read again every five minutes while it can be seen.

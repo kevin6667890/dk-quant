@@ -35,14 +35,51 @@ function doneRow(t){const k='d'+t.id,o=openRows.has(k);return `<div class="ar-r"
 const WHY={closed:'价差合上了',norm:'平时的价差变了',flip:'费率不划算了',stop:'亏到线了',time:'拿满时间',leg:'一条腿快爆了',reopen:'充提开了',shut:'充提关了',back:'从高点回落',done:'该收的收完了',gone:'合约要下架',single:'只成交一条腿'};
 const oppRow=o=>`<div class="ar-r"><div><b>${esc2(o.c)}${mark(o.r)}${o.shut?' <em class="w">充提关'+(o.shut===2?'(推断)':'')+'</em>':''}${o.k==='dry'?dry:''}</b><small>${pair(o.a,o.b)}</small></div><div><div class="m" style="color:${o.why?'var(--dk-gold,#ffbe3c)':UP}">${o.why||'条件够了，等盘口'}</div><small>${o.dev==null?'价差 '+pct(o.gap):'比平时 '+pct(o.dev)}</small></div><div class="n" style="color:${tone(o.net)}">${pct(o.net)}<small>一天 ${pct(o.day)}</small></div></div>`;
 function put(k,html){const e=body.querySelector('[data-p='+k+']');if(e&&parts[k]!==html){parts[k]=html;e.innerHTML=html;}}
+const compactPhone=()=>matchMedia('(max-width:600px) and (max-device-width:600px)').matches;
+// Display order only: the curve data is indexed by the original server rule order.
+const closedRules=new Set(['gap','fund','spot']);
+let section='pos';
+function selectSection(){
+ const holder=body?.querySelector('.ar-box');
+ if(!compactPhone()||!holder)return;
+ let tabs=body.querySelector('.ar-sections');
+ if(!tabs){
+  tabs=document.createElement('div');tabs.className='rk-nav ar-sections';
+  for(const [key,title] of [['pos','持仓'],['done','已平仓'],['opp','候选'],['ev','动态']]){
+   const btn=document.createElement('button');btn.type='button';btn.textContent=title;btn.dataset.section=key;
+   btn.onclick=()=>{section=key;selectSection()};tabs.append(btn);
+  }
+  holder.before(tabs);
+ }
+ for(const btn of tabs.children){
+  const key=btn.dataset.section,selected=key===section,rows=holder.querySelector('[data-p='+key+']');
+  btn.setAttribute('aria-pressed',String(selected));rows.hidden=!selected;rows.previousElementSibling.hidden=!selected;
+ }
+}
+function phoneRules(){
+ const closed=r=>closedRules.has(r.k);
+ return '<div class="strategy h"><small>策略</small><div>平仓</div><div>胜率</div><div>累计盈亏</div></div>'+
+  [...d.rules].sort((a,b)=>Number(closed(a))-Number(closed(b))).map(r=>{
+   const selected=only===r.k;
+   const detail=[r.n?'平均每笔 '+pct(r.avg):'本金 $'+d.capital.toLocaleString('en-US')];
+   if(r.open)detail.push('拿着 '+r.open);
+   if(r.k==='loan'&&(r.n||r.open))detail.push('大概借得到的那些 '+usd(r.easy||0));
+   if(r.n>3)detail.push('去掉最赚的 3 个币 '+usd(r.rest));
+   return `<button class="strategy" type="button" data-rule="${r.k}" aria-pressed="${selected}">
+    <small><i style="background:var(--dk-ar-${r.k},${COLORS[r.k]})"></i>${esc2(SHORT[r.k]||r.name)}${closed(r)?'<em>已关</em>':''}</small>
+    <div>${r.n}</div><div>${r.n?Math.round(100*r.win/r.n)+'%':'—'}</div>
+    <b style="color:${tone(r.all)}">${usd(r.all)}</b>${selected?'<span class="detail">'+detail.join(' · ')+'</span>':''}</button>`;
+  }).join('');
+}
 function draw(){
  if(!body||!d)return;if(down){clearTimeout(later);later=setTimeout(draw,500);return;} // a finger is on it: a button must not be exchanged under it
  if(!body.querySelector('[data-p=top]')){for(const k in parts)delete parts[k];body.innerHTML='<div class="ar-top" data-p="top"></div><div class="ar-cv"><canvas></canvas></div><p class="ar-line" data-p="line"></p><div class="lb-cols ar-box"><div><h3>拿着的<em data-p="n1"></em></h3><div data-p="pos"></div><h3>平掉的<em data-p="n2"></em></h3><div data-p="done"></div></div><div><h3>候选<em>还没进，黄字是差什么；右边是估计能剩多少，下面是费率</em></h3><div data-p="opp"></div><h3>刚发生的</h3><div data-p="ev"></div></div></div><button type="button" class="ar-how" data-how aria-expanded="false">这些数怎么来的</button><div data-p="how"></div>';}
  note.textContent='模拟，不下真单 · 跑了 '+span(d.t-d.since);const f=l=>only?l.filter(x=>(x.r||x.rule)===only):l;
- put('top',d.rules.map(r=>`<button type="button" data-rule="${r.k}" aria-pressed="${only===r.k}"><small><i style="background:var(--dk-ar-${r.k},${COLORS[r.k]})"></i>${r.name}</small><b style="color:${tone(r.all)}">${usd(r.all)}</b><span>${r.n?`平了 ${r.n} 笔，赚的占 ${Math.round(100*r.win/r.n)}%`:'还没有平掉的'}${r.open?` · 拿着 ${r.open}`:''}</span><span>${r.n?`平均每笔 ${pct(r.avg)}`:'本金 $'+d.capital.toLocaleString('en-US')}</span>${r.k==='loan'&&(r.n||r.open)?`<span>大概借得到的那些 ${usd(r.easy||0)}</span>`:''}${r.n>3?`<span>去掉最赚的 3 个币 ${usd(r.rest)}</span>`:''}</button>`).join(''));
+ put('top',compactPhone()?phoneRules():d.rules.map(r=>`<button type="button" data-rule="${r.k}" aria-pressed="${only===r.k}"><small><i style="background:var(--dk-ar-${r.k},${COLORS[r.k]})"></i>${r.name}</small><b style="color:${tone(r.all)}">${usd(r.all)}</b><span>${r.n?`平了 ${r.n} 笔，赚的占 ${Math.round(100*r.win/r.n)}%`:'还没有平掉的'}${r.open?` · 拿着 ${r.open}`:''}</span><span>${r.n?`平均每笔 ${pct(r.avg)}`:'本金 $'+d.capital.toLocaleString('en-US')}</span>${r.k==='loan'&&(r.n||r.open)?`<span>大概借得到的那些 ${usd(r.easy||0)}</span>`:''}${r.n>3?`<span>去掉最赚的 3 个币 ${usd(r.rest)}</span>`:''}</button>`).join(''));
  const bad=Object.entries(d.health.venues).filter(([,v])=>v.bad||v.quote==null||v.quote>40||v.books&&!v.live),wait=only?(r=>r.hint+(r.n?`。平掉的 ${r.n} 笔来自 ${r.ev} 波行情`:'')+(r.bad?`，其中 ${r.bad} 笔数据有缺，过关时不算`:'')+(r.n?`；手续费贵一半的话是 ${usd(r.hard)}`:'')+(r.dd>=1?`。从最高处最多跌过 $${Math.round(r.dd).toLocaleString('en-US')}`:''))(d.rules.find(r=>r.k===only)):'';
  put('line',(wait?esc2(wait)+'。':'')+`盯着 ${d.coins} 个币，细看 ${d.watch} 个；抢了 ${d.signals} 次，${d.missed} 次没抢到，${d.single} 次只成交一条腿${d.blind?`，${d.blind} 次缺行情没法算`:''}${d.shares?.n?`；股票类 ${d.shares.n} 笔 ${usd(d.shares.net)}，不做了，不算在上面`:''}。`+(bad.length?` <b>${bad.map(([k,v])=>k+(v.quote==null?' 没连上':' 有问题')).join('、')}</b>`:' 五家交易所都正常。'));
- const p=f([...d.pos,...d.wait]),x=f(d.done),o=f(d.opp);put('n1',p.length?p.length+' 个 · 本金写的是一边，赚亏是按现在的挂单估的':'');put('pos',p.map(posRow).join('')||'<div class="ar-none">现在没有拿着的。条件不够就不进，空着是正常的。</div>');put('n2',x.length?'点一下看细账':'');put('done',x.slice(0,30).map(doneRow).join('')||'<div class="ar-none">还没有平掉的。</div>');put('opp',o.map(oppRow).join('')||'<div class="ar-none">现在没有像样的候选。</div>');put('ev',(d.events||[]).slice(0,10).map(([t,s])=>`<div class="ar-ev"><span>${when(t)}</span>${esc2(s)}</div>`).join('')||'<div class="ar-none">还没有。</div>');
+ const p=f([...d.pos,...d.wait]),x=f(d.done),o=f(d.opp);put('n1',p.length?p.length+(compactPhone()?' 个 · 单边本金':' 个 · 本金写的是一边，赚亏是按现在的挂单估的'):'');put('pos',p.map(posRow).join('')||'<div class="ar-none">现在没有拿着的。条件不够就不进，空着是正常的。</div>');put('n2',x.length?'点一下看细账':'');put('done',x.slice(0,30).map(doneRow).join('')||'<div class="ar-none">还没有平掉的。</div>');put('opp',o.map(oppRow).join('')||'<div class="ar-none">现在没有像样的候选。</div>');put('ev',(d.events||[]).slice(0,10).map(([t,s])=>`<div class="ar-ev"><span>${when(t)}</span>${esc2(s)}</div>`).join('')||'<div class="ar-none">还没有。</div>');
+ if(compactPhone())selectSection();
  put('how',how?'六套规则各有 1 万美元的模拟本金，亏了就少，每笔每边最多 2,000。看到机会后等 0.15 秒，再按那一刻真实的挂单一层层吃，吃过的挂单一分钟内不再算，手续费按普通用户的吃单价算。只成交一边的，再等 0.15 秒按那时的挂单平掉，亏损照记；同一个币连着两次这样，停 6 小时。交易所断线时不编价格，等恢复了按真价平。费率用交易所公布的实际结算数，结算前后 1 分钟内进出的，只算要付的，不算能收的。<br>“借币卖现货”假设币借得到。OKX 只公布利率和额度，池子里还有没有币要登录才看得见。利息一天超过 0.15%，说明借的人太多，标“多半借不到”，单独看。<br>模拟不出来的有这些：下单被拒、别人抢在前面、咱们自己的单子把价格推走、钱在两家之间来不及挪。真做的时候只会比这里差。':'');chart();
 }
 function chart(){
