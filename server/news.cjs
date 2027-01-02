@@ -27,10 +27,12 @@ r 为 1 的，所有星级最多 1。只是“准备、威胁、考虑、据称�
 只输出 JSON，例：{"r":[{"i":0,"zh":"英伟达 CEO 黄仁勋被正式调查","r":0,"c":[-1,1],"g":[0,0],"s":[-1,3],"w":{"NVDA":[-1,5]}}]}`;
 
 const GOLD = /^(XAU|XAG|XAUT|PAXG)$/, STOCK = /^(NVDA|MU|SNDK|TSLA|AAPL|AMZN|GOOGL|MSFT|META|QQQ|SPY|INTC|AMD|TSM|COIN|HOOD|MSTR|PLTR|CRCL|ANT|SPCX|ZHIPU)$/;
+// Not left to the model: the strait closed or open again is five stars for every market.
+function sure(x) { const t = x.en || ''; if (!x.k || x.same || !/hormuz/i.test(t) || /\b(may|might|could|would|if|threat\w*|consider\w*|plans?|warns?|unless|not|denies|risk|fears?|partial\w*|will)\b/i.test(t)) return false; const shut = /\b(is|now|has been|been|officially|fully|declares?|announces?)\b.{0,24}\b(closed|shut|closure)\b/i.test(t), open = /\b(reopen(s|ed)|open again)\b/i.test(t); if (shut === open || x.n === 5) return false; x.d = shut ? [-1, 1, -1] : [1, -1, 1]; x.k = [5, 5, 5]; x.n = 5; return true; }
 // What a headline means for one contract: [direction, stars, its own news]. The page has the same in brief.js.
 function rate(x, sym) { const b = sym.replace(/USDT$/, '').replace(/^ANTHROPIC$/, 'ANT'), i = GOLD.test(b) ? 1 : STOCK.test(b) ? 2 : 0, all = [x.d?.[i] || 0, x.k?.[i] ?? x.n ?? 0, false], own = x.w?.[b]; return own && own[1] >= all[1] ? [own[0], own[1], true] : all; }
 // api: { dir, log, read(path) -> Binance's answer, wire?, fetch?, now?, key? }
-module.exports = createNews; module.exports.rate = rate;
+module.exports = createNews; module.exports.rate = rate; module.exports.sure = sure;
 function createNews(api) {
   const J = JSON.stringify, now = api.now || Date.now, go = api.fetch || fetch, kept = new Map(), stat = { read: 0, done: 0, failed: 0, tokens: 0, issue: '' }, FILE = path.join(api.dir, 'now.json');
   const wire = api.wire, seenWire = new Set(), words = t => new Set(t.toLowerCase().match(/[a-z0-9]{4,}|[\u4e00-\u9fff]{2}/g) || []);
@@ -79,6 +81,7 @@ function createNews(api) {
       const k = key(), d = new Date(now()).toISOString().slice(0, 10); if (d !== day) { day = d; used = 0; }
       while (k && k !== badKey && now() >= rest && used < DAILY) { const l = [...kept.values()].filter(due).sort((a, b) => a.time - b.time).slice(0, HEAP); if (!l.length) break; await heap(l, k); }
     } catch (e) { stat.failed++; bad = e.message; if (now() >= rest) rest = now() + 2 * MIN; }
+    { let first = true; for (const x of [...kept.values()].sort((a, b) => a.time - b.time)) { if (first && sure(x)) { dirty = true; } if (x.n === 5 && /hormuz/i.test(x.en)) first = false; } }
     try { await after(); } catch { }
     if (bad && bad !== stat.issue) api.log('news:', bad); stat.issue = bad; save(); busy = false;
   }
