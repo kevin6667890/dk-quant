@@ -12,7 +12,7 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 写法：
 - 大白话，短句，像朋友聊天，不端着，不用“投资者”“市场情绪”“多空博弈”这种套话。
 - title：一句话，16 个字以内，讲最要紧的那件事和现在的状态。
-- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。按时间顺序，重点放在最大的那一两波，小波动不用报流水账。最后一段讲现在的位置：价格，MA60、MA200 和布林中轨在头上还是脚下，一两句说完。
+- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。按时间顺序，重点放在最大的那一两波，小波动不用报流水账。最后一段讲现在的位置：价格，4 小时图的 MA60、MA200 和布林中轨在头上还是脚下，一两句说完；均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。
 - 因果看先后：新闻里给了“前1小时”和“后1小时”的涨跌。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
 - 和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
 - 持仓、爆仓、量、主动买卖，只挑能说明问题的讲一两个。下跌时持仓减少是多头在离场，上涨时持仓减少是空头在离场，持仓增加是有人在新开仓。
@@ -68,7 +68,7 @@ module.exports = function createStory(api) {
   function wrong(x, data) {
     if (!x || typeof x.title !== 'string' || !Array.isArray(x.p) || x.p.some(s => typeof s !== 'string')) return '格式不对'; const all = x.title + '\n' + x.p.join('\n'), given = J(data), plain = s => s.replace(/(\d),(?=\d{3})/g, '$1');
     const body = x.p.join('').length; if (x.title.length < 4 || x.title.length > 28) return `标题现在 ${x.title.length} 个字，要 16 个字以内`; if (x.p.length < 2 || x.p.length > 6) return '要 3 到 5 段'; if (body < 80 || body > 430) return `正文现在 ${body} 个字，${body > 430 ? '太长，删掉小波动，只留最要紧的，压到 260 个字以内' : '太短'}`; const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
-    const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
+    if (/MA ?\d|布林/.test(all) && !/4 ?小时/.test(all)) return '均线和布林要写明是“4 小时图”的'; const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
     const have = (plain(given.replace(/\d\d:\d\d/g, ' ')).match(/\d+(\.\d+)?/g) || []).map(Number), said = plain(all.replace(/\d{1,2}:\d\d/g, ' ').replace(/MA ?\d+/g, ' ')).match(/\d+(\.\d+)?/g) || [];
     for (const s of said) { const n = +s, half = .5 * 10 ** -(s.split('.')[1]?.length || 0); if (Number.isInteger(n) && n <= 12) continue; if (!have.some(y => Math.abs(y - n) <= Math.max(half, n >= 1000 ? n * 6e-4 : 0) + 1e-9)) return `数字 ${s} 不在材料里`; } return '';
   }
