@@ -209,7 +209,7 @@ if (typeof document !== 'undefined') (() => {
     return seen.sort((a, b) => a.t - b.t);
   }
   // Those judged by our server: three stars and more, its own news from two; the newest on top.
-  const choose = (l, sym, out) => l.filter(x => x.t >= out.from - 9e5 && x.t < Date.now()).map(x => ({ ...x, v: rate(x.raw, sym) })).filter(x => x.v[1] >= 3 || x.v[1] === 2 && x.v[2]).sort((a, b) => b.v[1] + b.v[2] * .5 - a.v[1] - a.v[2] * .5 || b.t - a.t).slice(0, 7).sort((a, b) => b.t - a.t);
+  const choose = (l, sym, out) => { const all = l.filter(x => x.t >= out.from - 9e5 && x.t < Date.now()).map(x => ({ ...x, v: rate(x.raw, sym) })).sort((a, b) => b.v[1] - a.v[1] || b.t - a.t), own = all.filter(x => x.v[2] && x.v[1] >= 2).slice(0, 5), rest = all.filter(x => !x.v[2] && x.v[1] >= 3).slice(0, own.length ? 3 : 6); return [...own, ...rest].sort((a, b) => b.t - a.t); };
   const stamp = t => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Toronto', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
   const paint = s => esc(s).replace(/MA200/g, '<i style="color:var(--dk-ma200,#cf93ef)">MA200</i>').replace(/MA60/g, '<i style="color:var(--dk-ma60,#78b4ff)">MA60</i>');
   async function draw(c) {

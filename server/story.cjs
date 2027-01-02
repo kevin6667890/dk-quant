@@ -15,7 +15,7 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 - p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。第一段先讲现在：现在什么价、刚过去这几小时（看“最近几小时”）发生了什么，再用一两句说位置：4 小时图的 MA60、MA200 和布林中轨在头上还是脚下，；均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。后面几段再倒回去，按时间先后讲是怎么走到这里的，重点放在最大的那一两波，小波动不用报流水账。如果材料里写着这是昨天一整天，就全部按时间先后讲，位置放最后一段。
 - 因果看先后：新闻里给了“前1小时”的涨跌，和消息出来以后两小时内最低、最高走到哪、几点到的。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
 - 说“没怎么动”之前，先看消息出来以后两小时内的最低和最高，真没动才能说。消息出来隔了一阵才动的，就写隔了一阵才动，不要硬说是它带的。
-- “自己的事”为 true 的新闻是这个品种自己的消息，优先讲。和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
+- “自己的事”为 true 的新闻是这个品种自己的消息，必须讲，星多的先讲，写上几点出的。它自己的消息比战事这类大环境更要紧。和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
 - 持仓、爆仓、量、主动买卖，只挑能说明问题的讲一两个。下跌时持仓减少是多头在离场，上涨时持仓减少是空头在离场，持仓增加是有人在新开仓。
 - 所有数字照抄 JSON 里的，不许自己加减换算，不许估。时间写成 17:37 这样，跨天才加“昨天”。价格不写小数（一百以下的除外）。
 - 不预测，不说接下来会怎样，不给操作建议，不写免责声明，不用“可能、或许、如果、一旦、关注”这类词。
@@ -51,7 +51,7 @@ module.exports = function createStory(api) {
     const since = (side, x) => { const l = h.filter(b => b.t + H4 <= from); let i = l.length - 1; while (i >= 0 && (side > 0 ? l[i].h < x : l[i].l > x)) i--; const d = Math.floor((from - (i < 0 ? l[0].t : l[i].t)) / DAY); return d >= 2 ? `${d} 天来最${side > 0 ? '高' : '低'}${i < 0 ? '（至少）' : ''}` : undefined; };
     const range = (hi.h / lo.l - 1) * 100; let least = Math.max(.25, range * .22), L = legs(w, least); while (L.length > 9) L = legs(w, least *= 1.25);
     const done = h.filter(b => b.t + H4 <= end), ma = n => done.length >= n ? sum(done.slice(-n), b => b.c) / n : null, side = x => x ? { 价: money(x), 位置: c >= x ? '在价格下面' : '在价格上面' } : undefined, m20 = ma(20), sd = Math.sqrt(sum(done.slice(-20), b => (b.c - m20) ** 2) / 20), liq = (a, b) => { const x = api.spell?.(base, a, b) || [0, 0]; return x[0] + x[1] < 1e5 ? undefined : { 多单爆: usd(x[0]), 空单爆: usd(x[1]) }; };
-    const seen = (api.news?.() || []).map(x => ({ ...x, v: rate(x, sym) })).map(x => ({ ...x, n: x.v[1] })).filter(x => (x.n >= 3 || x.n === 2 && x.v[2]) && x.time >= from - 30 * MIN && x.time < end).sort((a, b) => b.n - a.n || a.time - b.time).slice(0, 14).sort((a, b) => a.time - b.time), move = (a, b) => { const x = P(m, a), y = P(m, b); return b <= end && x && y ? pc(x, y) : undefined; };
+    const seen = (api.news?.() || []).map(x => ({ ...x, v: rate(x, sym) })).map(x => ({ ...x, n: x.v[1] })).filter(x => (x.n >= 3 || x.n === 2 && x.v[2]) && x.time >= from - 30 * MIN && x.time < end).sort((a, b) => b.n + b.v[2] - a.n - a.v[2] || b.time - a.time).slice(0, 12).sort((a, b) => a.time - b.time), move = (a, b) => { const x = P(m, a), y = P(m, b); return b <= end && x && y ? pc(x, y) : undefined; };
     // The fastest hours, and what had been heard just before each
     const fast = [], tries = []; for (let i = 0; i + 12 <= w.length; i++) tries.push([i, w[i + 11].c / w[i].o - 1]); tries.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])); for (const x of tries) { if (fast.length === 4 || Math.abs(x[1]) * 100 < range * .15) break; if (fast.every(y => Math.abs(y[0] - x[0]) >= 12)) fast.push(x); } fast.sort((a, b) => a[0] - b[0]);
     const heard = (a, b) => { const l = (api.news?.() || []).map(x => ({ ...x, n: rate(x, sym)[1] })).filter(x => x.n >= 2 && x.time >= a && x.time < b).sort((x, y) => y.n - x.n || x.time - y.time).slice(0, 2); return l.length ? l.map(x => T(x.time) + ' ' + x.zh) : '没有'; };
@@ -74,7 +74,7 @@ module.exports = function createStory(api) {
   function wrong(x, data) {
     if (!x || typeof x.title !== 'string' || !Array.isArray(x.p) || x.p.some(s => typeof s !== 'string')) return '格式不对'; const all = x.title + '\n' + x.p.join('\n'), given = J(data), plain = s => s.replace(/(\d),(?=\d{3})/g, '$1');
     const body = x.p.join('').length; if (x.title.length < 4 || x.title.length > 28) return `标题现在 ${x.title.length} 个字，要 16 个字以内`; if (x.p.length < 2 || x.p.length > 6) return '要 3 到 5 段'; if (body < 80 || body > 430) return `正文现在 ${body} 个字，${body > 430 ? '太长，删掉小波动，只留最要紧的，压到 260 个字以内' : '太短'}`; const b = all.match(BAN); if (b) return `不许出现“${b[0]}”`;
-    if (/MA ?\d|布林/.test(all) && !/4 ?小时/.test(all)) return '均线和布林要写明是“4 小时图”的'; const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
+    if (/MA ?\d|布林/.test(all) && !/4 ?小时/.test(all)) return '均线和布林要写明是“4 小时图”的'; const own = (data.新闻 || []).filter(x => x.自己的事 && x.星 >= 3); if (own.length && !own.some(x => all.includes(x.时间.slice(-5).replace(/^0/, '')))) { const x = own.reduce((a, b) => b.星 > a.星 ? b : a); return `漏了这个品种自己的消息，必须讲，写上时间：${x.时间} ${x.事}`; } const times = new Set(given.match(/\d\d:\d\d/g)); for (const t of all.match(/\d{1,2}:\d\d/g) || []) if (!times.has(t.padStart(5, '0'))) return `时间 ${t} 不在材料里`;
     const have = (plain(given.replace(/\d\d:\d\d/g, ' ')).match(/\d+(\.\d+)?/g) || []).map(Number), said = plain(all.replace(/\d{1,2}:\d\d/g, ' ').replace(/MA ?\d+/g, ' ')).match(/\d+(\.\d+)?/g) || [];
     for (const s of said) { const n = +s, half = .5 * 10 ** -(s.split('.')[1]?.length || 0); if (Number.isInteger(n) && n <= 12) continue; if (!have.some(y => Math.abs(y - n) <= Math.max(half, n >= 1000 ? n * 6e-4 : 0) + 1e-9)) return `数字 ${s} 不在材料里`; } return '';
   }

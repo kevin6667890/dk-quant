@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V197 · 全球行情终端</title>
+<title>V198 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -87,7 +87,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--selection);outline-
  .tile{-webkit-user-select:none}
 }
 /* ===== Page shell & toolbar ===== */
-/* V197: opened from the iPad's home screen, iOS takes the status bar off 100dvh and leaves it so; a page as tall as 100vh makes it give the whole screen. */
+/* V198: opened from the iPad's home screen, iOS takes the status bar off 100dvh and leaves it so; a page as tall as 100vh makes it give the whole screen. */
 :root{--full:100dvh}@media (display-mode:standalone) and (min-device-width:601px){:root{--full:100vh}html,body{min-height:100vh}}
 .app{height:var(--full);min-height:0;max-width:2440px;margin:auto;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) 7px max(9px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:7px}
 .compact-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto;min-height:40px}
