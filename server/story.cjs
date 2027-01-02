@@ -12,15 +12,17 @@ const TASK = `你是盯盘的人，把刚过去这段行情讲给一个懂行的
 写法：
 - 大白话，短句，像朋友聊天，不端着，不用“投资者”“市场情绪”“多空博弈”这种套话。
 - title：一句话，16 个字以内，讲最要紧的那件事和现在的状态。
-- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。按时间顺序，重点放在最大的那一两波，小波动不用报流水账。最后一段讲现在的位置：价格，4 小时图的 MA60、MA200 和布林中轨在头上还是脚下，一两句说完；均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。
-- 因果看先后：新闻里给了“前1小时”和“后1小时”的涨跌。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
-- 和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
+- p：3 到 5 段，每段 1 到 3 句，总共 120 到 260 个字，宁短勿长。第一段先讲现在：现在什么价、刚过去这几小时（看“最近几小时”）发生了什么，再用一两句说位置：4 小时图的 MA60、MA200 和布林中轨在头上还是脚下，；均线和布林必须写明是“4 小时图”的，他屏幕上开的多半是别的周期。后面几段再倒回去，按时间先后讲是怎么走到这里的，重点放在最大的那一两波，小波动不用报流水账。如果材料里写着这是昨天一整天，就全部按时间先后讲，位置放最后一段。
+- 因果看先后：新闻里给了“前1小时”的涨跌，和消息出来以后两小时内最低、最高走到哪、几点到的。消息出来之后才动的，才可以说是它带的；价格先动、消息在后的，照实说“先跌了，消息后到”。“最急的几波”里写着每一波开始前有没有消息，照它说。消息很大但价格没动，也照实说，这往往最值得讲。没有对得上的新闻，就说没看到消息，不要硬找理由。
+- 说“没怎么动”之前，先看消息出来以后两小时内的最低和最高，真没动才能说。消息出来隔了一阵才动的，就写隔了一阵才动，不要硬说是它带的。
+- “自己的事”为 true 的新闻是这个品种自己的消息，优先讲。和这个品种无关的新闻不要提。讲到一条新闻要说清是什么事、几点出的，别只说“受消息影响”。
 - 持仓、爆仓、量、主动买卖，只挑能说明问题的讲一两个。下跌时持仓减少是多头在离场，上涨时持仓减少是空头在离场，持仓增加是有人在新开仓。
 - 所有数字照抄 JSON 里的，不许自己加减换算，不许估。时间写成 17:37 这样，跨天才加“昨天”。价格不写小数（一百以下的除外）。
 - 不预测，不说接下来会怎样，不给操作建议，不写免责声明，不用“可能、或许、如果、一旦、关注”这类词。
 语气示范（只学语气，数字和事情都不要用）：“下午先跌了一波，那会儿还没开打。真正接上消息是 17:37，打击令一出来当场踩到低点。后面弹了一下就没劲了。十点多消息更吓人，价格却没再创新低。”
 只输出 JSON：{"title":"","p":["",""]}`;
 
+const { rate } = require('./news.cjs');
 // api: { log, read(path) -> Binance's answer, news() -> headlines, spell(base, from, to) -> [longs, shorts], fetch?, now?, key? }
 module.exports = function createStory(api) {
   const J = JSON.stringify, now = api.now || Date.now, go = api.fetch || fetch, kept = new Map(), stat = { asked: 0, done: 0, again: 0, refused: 0, tokens: 0, issue: '', why: '' }; let day = '', used = 0, rest = 0, badKey = '';
@@ -49,19 +51,23 @@ module.exports = function createStory(api) {
     const since = (side, x) => { const l = h.filter(b => b.t + H4 <= from); let i = l.length - 1; while (i >= 0 && (side > 0 ? l[i].h < x : l[i].l > x)) i--; const d = Math.floor((from - (i < 0 ? l[0].t : l[i].t)) / DAY); return d >= 2 ? `${d} 天来最${side > 0 ? '高' : '低'}${i < 0 ? '（至少）' : ''}` : undefined; };
     const range = (hi.h / lo.l - 1) * 100; let least = Math.max(.25, range * .22), L = legs(w, least); while (L.length > 9) L = legs(w, least *= 1.25);
     const done = h.filter(b => b.t + H4 <= end), ma = n => done.length >= n ? sum(done.slice(-n), b => b.c) / n : null, side = x => x ? { 价: money(x), 位置: c >= x ? '在价格下面' : '在价格上面' } : undefined, m20 = ma(20), sd = Math.sqrt(sum(done.slice(-20), b => (b.c - m20) ** 2) / 20), liq = (a, b) => { const x = api.spell?.(base, a, b) || [0, 0]; return x[0] + x[1] < 1e5 ? undefined : { 多单爆: usd(x[0]), 空单爆: usd(x[1]) }; };
-    const seen = (api.news?.() || []).filter(x => x.n >= 3 && x.time >= from - 30 * MIN && x.time < end).sort((a, b) => b.n - a.n || a.time - b.time).slice(0, 16).sort((a, b) => a.time - b.time), move = (a, b) => { const x = P(m, a), y = P(m, b); return b <= end && x && y ? pc(x, y) : undefined; };
+    const seen = (api.news?.() || []).map(x => ({ ...x, v: rate(x, sym) })).map(x => ({ ...x, n: x.v[1] })).filter(x => (x.n >= 3 || x.n === 2 && x.v[2]) && x.time >= from - 30 * MIN && x.time < end).sort((a, b) => b.n - a.n || a.time - b.time).slice(0, 14).sort((a, b) => a.time - b.time), move = (a, b) => { const x = P(m, a), y = P(m, b); return b <= end && x && y ? pc(x, y) : undefined; };
     // The fastest hours, and what had been heard just before each
     const fast = [], tries = []; for (let i = 0; i + 12 <= w.length; i++) tries.push([i, w[i + 11].c / w[i].o - 1]); tries.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])); for (const x of tries) { if (fast.length === 4 || Math.abs(x[1]) * 100 < range * .15) break; if (fast.every(y => Math.abs(y[0] - x[0]) >= 12)) fast.push(x); } fast.sort((a, b) => a[0] - b[0]);
-    const heard = (a, b) => { const l = (api.news?.() || []).filter(x => x.n >= 2 && x.time >= a && x.time < b).sort((x, y) => y.n - x.n || x.time - y.time).slice(0, 2); return l.length ? l.map(x => T(x.time) + ' ' + x.zh) : '没有'; };
+    const heard = (a, b) => { const l = (api.news?.() || []).map(x => ({ ...x, n: rate(x, sym)[1] })).filter(x => x.n >= 2 && x.time >= a && x.time < b).sort((x, y) => y.n - x.n || x.time - y.time).slice(0, 2); return l.length ? l.map(x => T(x.time) + ' ' + x.zh) : '没有'; };
+    const ends = (l, p) => { const a = l.reduce((x, b) => b.l < x.l ? b : x), b = l.reduce((x, y) => y.h > x.h ? y : x); return { 最低: [T(a.t), money(a.l), pc(p, a.l)], 最高: [T(b.t), money(b.h), pc(p, b.h)] }; };
+    const after = t => { const l = m.filter(b => b.t >= t - M5 && b.t < Math.min(t + 120 * MIN, end)); return l.length < 2 ? {} : { '之后两小时内[时间,价,比当时%]': ends(l, l[0].o) }; };
+    const late = v === 'day' ? null : Array.from({ length: 8 }, (_, i) => end - (8 - i) * 30 * MIN).map(t => { const l = part(t, t + 30 * MIN); return { 从: T(t), 开: money(l[0].o), 高: money(Math.max(...l.map(b => b.h))), 低: money(Math.min(...l.map(b => b.l))), 收: money(l.at(-1).c), 量是平时几倍: +(sum(l, x => x.q) / l.length / usual).toFixed(1), 爆仓: liq(t, t + 30 * MIN) }; }), z0 = midnight(end - 1), today = w.filter(b => b.t >= z0), t0 = today.length > 11 && v !== 'day' ? ends(today, today[0].o) : undefined;
     return { end, from, data: {
       品种: sym === 'XAUUSDT' ? '黄金' : base, 这段: T(from) + ' 到 ' + T(end), ...(v === 'day' ? { 说明: '这是昨天一整天，已经过完了，最后一段讲收在哪里，用“收在”，不要说“现在”', 收盘价: money(c) } : { 现在时间: T(end), 现在价: money(c) }), 开始价: money(w[0].o), '涨跌%': pc(w[0].o, c),
       最高: { 价: money(hi.h), 时间: T(hi.t), 说明: since(1, hi.h) }, 最低: { 价: money(lo.l), 时间: T(lo.t), 说明: since(-1, lo.l) }, '持仓变化%': dO(from, end), 爆仓: liq(from, end),
+      ...(late ? { 最近几小时: { 每半小时: late, '最低[时间,价,比四小时前%]': ends(part(end - 240 * MIN, end), part(end - 240 * MIN, end)[0].o).最低, '最高': ends(part(end - 240 * MIN, end), part(end - 240 * MIN, end)[0].o).最高 }, '今天零点以来[时间,价,比零点%]': t0 } : {}),
       走法: L.map(([a, b]) => { const l = part(a.t, b.t); return { 从: T(a.t), 价: money(a.p), 到: T(b.t), 到价: money(b.p), '涨跌%': pc(a.p, b.p), 量是平时几倍: +(sum(l, x => x.q) / l.length / usual).toFixed(1), '主动买占%': Math.round(100 * sum(l, x => x.bq) / sum(l, x => x.q)) || undefined, '持仓变化%': b.t - a.t >= 2 * Q ? dO(a.t, b.t) : undefined, 爆仓: liq(Math.floor(a.t / Q) * Q, Math.max(b.t, a.t + Q)) }; }),
       最急的几波: fast.map(([i]) => { const a = w[i], b = w[i + 11], l = w.slice(i, i + 12), e = b.t + M5; return { 从: T(a.t), 价: money(a.o), 到: T(e), 到价: money(b.c), '涨跌%': pc(a.o, b.c), 量是平时几倍: +(sum(l, x => x.q) / 12 / usual).toFixed(1), '持仓变化%': dO(a.t, e), 爆仓: liq(Math.floor(a.t / Q) * Q, e), 开始前40分钟内的消息: heard(a.t - 40 * MIN, a.t + 5 * MIN), 走的过程中出的消息: heard(a.t + 5 * MIN, e) }; }),
       每两小时收盘: Array.from({ length: 12 }, (_, i) => from + (i + 1) * 120 * MIN).filter(t => t <= end).map(t => [T(t), money(P(m, t - M5) && m.findLast(x => x.t <= t - M5).c)]),
       '4小时图': { 布林中轨: side(m20), MA60: side(ma(60)), MA200: side(ma(200)), 布林上轨: money(m20 + 2 * sd), 布林下轨: money(m20 - 2 * sd) },
       ...(gold && P(gold, from) ? { '同期黄金涨跌%': pc(P(gold, from), gold.findLast(b => b.t < end).c) } : {}), ...(btc ? { '同期BTC涨跌%': pc(P(btc, from), btc.findLast(b => b.t < end).c) } : {}),
-      新闻: seen.map(x => ({ 时间: T(x.time), 星: x.n, 事: x.zh, 当时价: money(P(m, x.time) || c), '前1小时%': move(x.time - 60 * MIN, x.time), '后1小时%': move(x.time, x.time + 60 * MIN) })),
+      新闻: seen.map(x => ({ 时间: T(x.time), 星: x.n, 事: x.zh, 当时价: money(P(m, x.time) || c), '前1小时%': move(x.time - 60 * MIN, x.time), '后1小时%': move(x.time, x.time + 60 * MIN), ...(x.v[2] ? { 自己的事: true } : {}), ...after(x.time) })),
     } };
   }
   // What is wrong with a text, or '' : figures that were not given, words that do not belong, length.

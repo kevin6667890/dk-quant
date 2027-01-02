@@ -39,5 +39,5 @@ module.exports = function createSync(api) {
     }
     return true;
   }
-  return { message, closed: leave, save, status: () => ({ groups: groups.size, given, online: [...live.values()].reduce((a, m) => a + m.size, 0), ...stat }) };
+  return { message, closed: leave, save, coins: () => [...new Set([...groups.values()].sort((a, b) => b.at - a.at).slice(0, 3).flatMap(g => Object.values(g.set.symbols || {}).filter(x => typeof x === 'string')))], status: () => ({ groups: groups.size, given, online: [...live.values()].reduce((a, m) => a + m.size, 0), ...stat }) };
 };

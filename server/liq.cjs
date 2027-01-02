@@ -8,7 +8,7 @@ let stalled = []; const stall = require('./stall.cjs')('后台', x => stalled ? 
 const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');
 const WebSocket = require('ws');
 
-const VERSION = 86;
+const VERSION = 87;
 const PORT = +process.env.PORT || 8787;
 const FILE = path.join(process.env.STATE_DIRECTORY || __dirname, 'liq-state.json');
 const ORIGINS = (process.env.ORIGINS || 'https://kevin6667890.github.io').split(',');
@@ -257,7 +257,7 @@ const home = require('./home.cjs')({ gone: p => journal.run(p), log, file: path.
 // Large positions on Hyperliquid, while they are opened (big.cjs). Written down only, for now.
 const big = require('./big.cjs')({ log, connect, dir: path.join(path.dirname(FILE), 'big'), info: async q => { const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw Error('HTTP ' + r.status); return r.json(); } });
 // Headlines in Chinese with stars (news.cjs); English without a key.
-const news = require('./news.cjs')({ log, dir: path.join(path.dirname(FILE), 'news'), read: home.read });
+const news = require('./news.cjs')({ log, dir: path.join(path.dirname(FILE), 'news'), read: home.read, wire: require('./wire.cjs')({ want: () => { try { return sync.coins(); } catch { return []; } } }) });
 // The last day told in words (story.cjs), when somebody has the brief open.
 const story = require('./story.cjs')({ log, read: home.read, news: news.list, spell: (...a) => board.spell(...a) });
 const oi = require('./oi.cjs')({ log, dir: path.join(path.dirname(FILE), 'oi'), read: home.read, coins: () => ['BTCUSDT', 'ETHUSDT', ...flow.coins()] });
@@ -442,7 +442,7 @@ function stop(why) { big.stop(); news.stop(); arb.stop(); heard.stop(); kept.sto
 process.on('SIGTERM', stop); process.on('SIGINT', stop);
 process.on('unhandledRejection', e => log('unhandled', e));
 // update.sh replaces this file after a syntax check; systemd then starts the new version.
-const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'hyper.cjs'), path.join(__dirname, 'profile.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'big.cjs'), path.join(__dirname, 'news.cjs'), path.join(__dirname, 'story.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
+const stamp = () => [__filename, path.join(__dirname, 'flow.cjs'), path.join(__dirname, 'flow-back.cjs'), path.join(__dirname, 'front.cjs'), path.join(__dirname, 'link.cjs'), path.join(__dirname, 'home.cjs'), path.join(__dirname, 'quotes.cjs'), path.join(__dirname, 'stall.cjs'), path.join(__dirname, 'hyper.cjs'), path.join(__dirname, 'profile.cjs'), path.join(__dirname, 'push.cjs'), path.join(__dirname, 'okx.cjs'), path.join(__dirname, 'hist.cjs'), path.join(__dirname, 'oi.cjs'), path.join(__dirname, 'big.cjs'), path.join(__dirname, 'news.cjs'), path.join(__dirname, 'wire.cjs'), path.join(__dirname, 'story.cjs'), path.join(__dirname, 'board.cjs'), path.join(__dirname, 'trades.cjs'), path.join(__dirname, 'whales.cjs'), path.join(__dirname, 'sync.cjs'), path.join(__dirname, 'download.cjs'), path.join(__dirname, 'journal.cjs'), path.join(__dirname, 'hl.cjs'), path.join(__dirname, 'hlread.cjs'), path.join(__dirname, 'levels.cjs'), path.join(__dirname, 'mem.cjs'), path.join(__dirname, 'lag.cjs'), path.join(__dirname, 'traders.cjs'), path.join(__dirname, 'follow.cjs'), path.join(__dirname, 'watch.cjs'), path.join(__dirname, 'live.cjs'), path.join(__dirname, 'engine.cjs'), path.join(__dirname, 'arb.cjs'), path.join(__dirname, 'event.cjs'), path.join(__dirname, 'depth.cjs')].map(f => fs.readFileSync(f, 'utf8')).join(), code = stamp();
 setInterval(() => { try { if (stamp() !== code) { log('new version, restarting'); stop('new version'); } } catch { } }, 5000);
 
 function journalState() {
