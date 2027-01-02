@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V187 · 全球行情终端</title>
+<title>V188 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -2617,8 +2617,8 @@ function paintDerivatives(c){
    const r=box.children[i+1],[ps,qs,usd]=r.children,pt=digits(p,dec),qt=q?compactNum(q):'—',cash=q?compactNum(notional):'—';
    const far=i>=Math.max(1,full);ui.fx.bar(k,i,Math.min(1,q/max),far);
    if(ps.textContent!==pt){ps.textContent=pt;r.style.setProperty('--book-price-fit',Math.min(9,37/pt.length)+'cqw');ui.fx.flash(k,i,'');}
-   if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',Math.min(9,36/qt.length)+'cqw');}
-   if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',Math.min(9,36/cash.length)+'cqw');}
+   if(qs.textContent!==qt){qs.textContent=qt;r.style.setProperty('--book-qty-fit',(qt.length<7?7.2:36/qt.length)+'cqw');/* V188: one size for 1.4万 and 1.44万 */}
+   if(usd.textContent!==cash){usd.textContent=cash;r.style.setProperty('--book-cash-fit',(cash.length<7?7.2:36/cash.length)+'cqw');}
    if(r.classList.contains('far')!==far)r.classList.toggle('far',far);
    values.set(p,q);
    if(!far&&before?.values.has(p)){
