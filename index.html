@@ -73,7 +73,7 @@ const DKPhoneTheme=globalThis.DKPhoneThemeAPI=(()=>{
 <script>if(/iP(ad|hone)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)try{if(!navigator.standalone){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),d=devicePixelRatio;for(const [w,h,o] of [[a,b,'portrait'],[b,a,'landscape']]){const c=document.createElement('canvas');c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.fillStyle=DKPhoneTheme.light?'#fff':'#000';g.fillRect(0,0,c.width,c.height);const l=document.createElement('link');l.rel='apple-touch-startup-image';l.media='(orientation:'+o+')';l.href=c.toDataURL('image/png');document.head.append(l);c.width=c.height=0;}}}catch{}</script>
 <link rel="preconnect" href="https://fapi.binance.com" crossorigin>
 <link rel="dns-prefetch" href="//fstream.binance.com">
-<title>V191 · 全球行情终端</title>
+<title>V192 · 全球行情终端</title>
 <style>
 /* ===== Base ===== */
 :root{--bg:#000000;--border:#1e1e1e;--text:#f2f2f2;--up:#f0485a;--down:#1fb26f;--accent:#d9a441;--selection:var(--accent)}
@@ -1028,10 +1028,10 @@ if(DKPhoneTheme.light)document.querySelectorAll('head style').forEach(DKPhoneThe
  #period,#reload{display:none!important}
  body[data-tab=home] :is(#ph-search,#ph-manage),#pnl-dialog #ph-mask{display:grid;place-items:center;background:none;border:0;color:var(--ph-fg);padding:0;width:44px;height:44px;min-height:0}
  #ph-reload{display:block;order:8;margin:10px 0}
- #ph-picker{background:var(--ph-panel);color:var(--ph-fg);border:1px solid var(--ph-line);border-radius:14px;width:min(92vw,420px);max-height:70dvh;padding:12px}
+ #ph-picker{background:var(--ph-panel);color:var(--ph-fg);border:1px solid var(--ph-line);border-radius:14px;width:min(92vw,420px);max-height:70dvh;padding:12px;position:fixed;inset:calc(var(--sat,0px) + 8px) 0 auto;margin:0 auto;box-sizing:border-box} /* V192: at the top, whatever is found and with the keyboard open */
  #ph-picker input{width:80%;background:none;border:0;color:inherit;padding:10px;font-size:16px}
  #ph-picker button{color:inherit;border:0;background:none;min-height:44px;font-size:16px}
- #ph-options{overflow-y:auto;max-height:48dvh;overscroll-behavior:contain}
+ #ph-options{overflow-y:auto;max-height:42dvh;overscroll-behavior:contain}
  #ph-options button{display:block;text-align:left;width:100%;border-top:1px solid var(--ph-line)}
  #market-liq{position:relative;--rank:34%}
  #market-liq .liq-stat{width:calc(100% - var(--rank));padding:5px 12px 10px;flex:none;box-sizing:border-box}
